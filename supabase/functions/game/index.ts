@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { shuffle } from '../../../src/lib/quartett-engine.ts'
-import { MIN_COMMUNITY_CARDS, MODES, STREET_STARTER_DECK, type RoomSettings } from '../../../src/lib/game-config.ts'
+import { MIN_DECK_CARDS, MODES, type RoomSettings } from '../../../src/lib/game-config.ts'
 import { ROOM_BROADCAST_EVENT, ROOM_CHANNEL_PREFIX, type GameRequest, type GameResponse } from '../../../src/lib/game-protocol.ts'
 import type { Card, Rarity } from '../../../src/types/index.ts'
 import {
@@ -70,25 +70,28 @@ type CardRow = {
   photographer_id: string; photographer_username: string | null; created_at: string
 }
 
-async function loadDeck(admin: SupabaseClient, settings: RoomSettings): Promise<{ cards: Card[]; usedFallback: boolean }> {
-  const { deckSize } = MODES[settings.mode]
-  if (settings.deck === 'community') {
-    const { data, error } = await admin.from('cards')
-      .select('id,name,description,rarity,image_url,location,city,country,stat_witterung,stat_flecken,stat_ambiente,stat_komfort,stat_charakter,photographer_id,photographer_username,created_at')
-      .eq('is_approved', true)
-      .limit(300)
-    if (error) console.error('community deck', error.message)
-    const cards: Card[] = ((data ?? []) as CardRow[]).map((row) => ({
-      id: row.id, name: row.name, description: row.description, rarity: row.rarity, image_url: row.image_url,
-      location: row.location, city: row.city, country: row.country,
-      stats: { witterung: row.stat_witterung, flecken: row.stat_flecken, ambiente: row.stat_ambiente, komfort: row.stat_komfort, charakter: row.stat_charakter },
-      photographer_id: row.photographer_id, photographer_username: row.photographer_username ?? 'Community',
-      created_at: row.created_at, is_approved: true, report_count: 0, attributes: [],
-    }))
-    if (cards.length >= MIN_COMMUNITY_CARDS) return { cards: shuffle(cards).slice(0, deckSize), usedFallback: false }
-    return { cards: shuffle(STREET_STARTER_DECK).slice(0, deckSize), usedFallback: true }
+/** The approved cards from the catalogue, shuffled and cut to the mode's deck size. */
+async function loadDeck(admin: SupabaseClient, settings: RoomSettings): Promise<Card[]> {
+  const { deckSize } = MODES[settings.mode] ?? MODES.classic
+  const { data, error } = await admin.from('cards')
+    .select('id,name,description,rarity,image_url,location,city,country,stat_witterung,stat_flecken,stat_ambiente,stat_komfort,stat_charakter,photographer_id,photographer_username,created_at')
+    .eq('is_approved', true)
+    .limit(500)
+  if (error) {
+    console.error('deck', error.message)
+    throw new GameError(503, 'Die Karten konnten gerade nicht geladen werden. Bitte versuch es gleich noch einmal.')
   }
-  return { cards: shuffle(STREET_STARTER_DECK).slice(0, deckSize), usedFallback: false }
+  const cards: Card[] = ((data ?? []) as CardRow[]).map((row) => ({
+    id: row.id, name: row.name, description: row.description, rarity: row.rarity, image_url: row.image_url,
+    location: row.location, city: row.city, country: row.country,
+    stats: { witterung: row.stat_witterung, flecken: row.stat_flecken, ambiente: row.stat_ambiente, komfort: row.stat_komfort, charakter: row.stat_charakter },
+    photographer_id: row.photographer_id, photographer_username: row.photographer_username ?? 'Community',
+    created_at: row.created_at, is_approved: true, report_count: 0, attributes: [],
+  }))
+  if (cards.length < MIN_DECK_CARDS) {
+    throw new GameError(409, `Für ein Spiel braucht es mindestens ${MIN_DECK_CARDS} freigegebene Karten im Katalog.`)
+  }
+  return shuffle(cards).slice(0, deckSize)
 }
 
 async function broadcast(url: string, serviceKey: string, room: RoomRecord, serverNow: number) {
@@ -157,7 +160,7 @@ Deno.serve(async (req: Request) => {
     }
 
     const tokenHash = request.action === 'peek' ? undefined : await sha256(request.token)
-    let deck: { cards: Card[]; usedFallback: boolean } | undefined
+    let deck: Card[] | undefined
 
     for (let attempt = 0; attempt < MAX_WRITE_ATTEMPTS; attempt += 1) {
       const { data, error } = await admin.from('game_rooms').select('code,host_id,settings,players,game,notice,version').eq('code', request.code).maybeSingle()

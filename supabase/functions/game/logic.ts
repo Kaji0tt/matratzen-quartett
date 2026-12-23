@@ -6,7 +6,7 @@ import {
   advance, autoPlay, createGame, MAX_PLAYERS, MIN_PLAYERS, playTrick, QuartettMoveError, renamePlayer,
   STAT_KEYS, TURN_MS, winners, type QuartettState, type StatKey,
 } from '../../../src/lib/quartett-engine.ts'
-import { DECKS, DEFAULT_ROOM_SETTINGS, MODES, type DeckId, type ModeId, type RoomSettings } from '../../../src/lib/game-config.ts'
+import { DEFAULT_ROOM_SETTINGS, MODES, type ModeId, type RoomSettings } from '../../../src/lib/game-config.ts'
 import {
   AWAY_TURN_MS, MAX_MEMBERS, type GameRequest, type PublicGame, type PublicRoom,
 } from '../../../src/lib/game-protocol.ts'
@@ -88,12 +88,8 @@ export function parseRequest(body: unknown): GameRequest {
     case 'settings': {
       const raw = field(input, 'settings')
       if (!raw || typeof raw !== 'object') throw new GameError(400, 'Ungültige Einstellungen.')
-      const { deck, mode } = raw as Record<string, unknown>
+      const { mode } = raw as Record<string, unknown>
       const settings: Partial<RoomSettings> = {}
-      if (deck !== undefined) {
-        if (typeof deck !== 'string' || !(deck in DECKS)) throw new GameError(400, 'Dieses Deck gibt es nicht.')
-        settings.deck = deck as DeckId
-      }
       if (mode !== undefined) {
         if (typeof mode !== 'string' || !(mode in MODES)) throw new GameError(400, 'Diesen Modus gibt es nicht.')
         settings.mode = mode as ModeId
@@ -168,12 +164,18 @@ export function publicGame(game: QuartettState, players: PlayerEntry[]): PublicG
   }
 }
 
+/** Rooms stored before a settings change may carry unknown or missing keys. */
+function roomSettings(settings: Partial<RoomSettings> | null | undefined): RoomSettings {
+  const mode = settings?.mode
+  return { mode: mode && mode in MODES ? mode : DEFAULT_ROOM_SETTINGS.mode }
+}
+
 export function publicRoom(room: RoomRecord): PublicRoom {
   return {
     code: room.code,
     version: room.version,
     hostId: room.hostId,
-    settings: room.settings,
+    settings: roomSettings(room.settings),
     notice: room.notice,
     players: room.players.map(({ id, name, joinedAt, away, left }) => ({ id, name, joinedAt, away, left })),
     game: room.game ? publicGame(room.game, room.players) : null,
@@ -223,7 +225,7 @@ export interface ApplyContext {
   /** sha256 of the caller's token, hex. */
   tokenHash?: string
   /** Loaded by the caller for `start`. */
-  deck?: { cards: Card[]; usedFallback: boolean }
+  deck?: Card[]
   random?: () => number
 }
 
@@ -310,7 +312,7 @@ export function applyAction(room: RoomRecord, request: GameRequest, context: App
     case 'settings': {
       if (playerId !== next.hostId) throw new GameError(403, 'Nur die Gastgeber:in kann das ändern.')
       if (game) throw new GameError(409, 'Während einer Runde lässt sich das nicht ändern.')
-      set({ settings: { ...next.settings, ...request.settings } })
+      set({ settings: roomSettings({ ...next.settings, ...request.settings }) })
       break
     }
     case 'start': {
@@ -320,18 +322,15 @@ export function applyAction(room: RoomRecord, request: GameRequest, context: App
       if (seats.length < MIN_PLAYERS) throw new GameError(409, `Für ein Spiel braucht es mindestens ${MIN_PLAYERS} Spieler:innen.`)
       if (!context.deck) throw new GameError(500, 'Das Deck konnte nicht geladen werden.')
       const random = context.random ?? Math.random
-      const mode = MODES[next.settings.mode]
-      game = createGame(seats.map(({ id, name }) => ({ id, name })), context.deck.cards, {
+      const mode = MODES[roomSettings(next.settings).mode]
+      game = createGame(seats.map(({ id, name }) => ({ id, name })), context.deck, {
         maxRounds: mode.maxRounds,
         targetTricks: mode.targetTricks,
         now,
         random,
         startingPlayerId: seats[Math.floor(random() * seats.length)].id,
       })
-      set({
-        game,
-        notice: context.deck.usedFallback ? 'Noch zu wenige Community-Funde – ihr spielt mit dem Straßen-Starter-Deck.' : null,
-      })
+      set({ game, notice: null })
       break
     }
     case 'pick': {

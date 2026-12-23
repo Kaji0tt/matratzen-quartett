@@ -3,12 +3,13 @@ import { test } from 'node:test'
 import {
   applyAction, catchUp, createRoom, GameError, handFor, parseRequest, publicRoom, turnDeadline,
 } from '../supabase/functions/game/logic.ts'
-import { STREET_STARTER_DECK } from '../src/lib/game-config.ts'
+import { DEMO_CARDS } from '../src/lib/demo-cards.ts'
 import { REVEAL_MS, TURN_MS } from '../src/lib/quartett-engine.ts'
 
 const HOST = { id: '11111111-1111-4111-8111-111111111111', token: 'a'.repeat(64), hash: 'hash-host' }
 const GUEST = { id: '22222222-2222-4222-8222-222222222222', token: 'b'.repeat(64), hash: 'hash-guest' }
-const deck = { cards: STREET_STARTER_DECK.slice(0, 8), usedFallback: false }
+// Eight distinct cards, like a small approved catalogue.
+const deck = Array.from({ length: 8 }, (_, index) => ({ ...DEMO_CARDS[index % DEMO_CARDS.length], id: `card-${index}` }))
 const noShuffle = () => 0.999999
 
 function act(room, request, context) {

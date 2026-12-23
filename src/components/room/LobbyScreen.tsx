@@ -5,11 +5,10 @@ import { PlayerAvatar } from '@/components/room/play-art'
 import { copyText, shareOrCopy } from '@/lib/share'
 import type { Room } from '@/hooks/use-room'
 import { toast } from '@/hooks/use-toast'
-import { DECKS, MODES, type DeckId, type ModeId } from '@/lib/game-config'
+import { DECK_INFO, MODES, type ModeId } from '@/lib/game-config'
 import { MAX_PLAYERS, MIN_PLAYERS } from '@/lib/quartett-engine'
 import { cleanPlayerName, inviteUrl, MAX_NAME_LENGTH } from '@/lib/room'
 
-const DECK_ORDER: DeckId[] = ['street', 'community']
 const MODE_ORDER: ModeId[] = ['classic', 'quick', 'sprint']
 
 function next<T>(options: T[], current: T): T {
@@ -142,15 +141,9 @@ export function LobbyScreen({ room, code, onRename, onLeave }: {
 
         {settings && (
           <div className="play-options">
-            <button
-              type="button"
-              className="play-option"
-              disabled={!room.isHost || room.savingSettings}
-              aria-label={`Deck: ${DECKS[settings.deck].label}${room.isHost ? ', tippen zum Wechseln' : ''}`}
-              onClick={() => room.updateSettings({ deck: next(DECK_ORDER, settings.deck) })}
-            >
-              <small>Deck</small><strong>{DECKS[settings.deck].label}</strong><span>{DECKS[settings.deck].hint}</span>
-            </button>
+            <div className="play-option play-option--static">
+              <small>Deck</small><strong>{DECK_INFO.label}</strong><span>{DECK_INFO.hint}</span>
+            </div>
             <button
               type="button"
               className="play-option"

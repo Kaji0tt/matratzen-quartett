@@ -8,6 +8,10 @@ project_id = "matratzen-quartett"
 # The handler verifies the user token with auth.getUser (also supports signing-key JWTs).
 verify_jwt = false
 
+[functions.game]
+# Guests play without an account: the handler checks a per-room player token instead of a JWT.
+verify_jwt = false
+
 [api]
 enabled = true
 # Port to use for the API URL.

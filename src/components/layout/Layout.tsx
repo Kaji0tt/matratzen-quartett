@@ -10,7 +10,7 @@ export function Layout() {
       <main className={pathname === '/submit' ? 'min-h-dvh' : 'min-h-dvh pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)]'}>
         <Outlet />
       </main>
-      {!['/', '/collection', '/auth', '/auth/register', '/submit'].includes(pathname) && (
+      {!['/', '/collection', '/auth', '/auth/register', '/submit'].includes(pathname) && !pathname.startsWith('/r/') && (
         <Link to="/" className="page-back" aria-label="Zurück zu Home" title="Zurück zu Home">
           <ArrowLeft aria-hidden="true" />
         </Link>

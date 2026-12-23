@@ -1,105 +1,139 @@
-import { Link, Outlet } from 'react-router-dom'
-import { ArrowRight, Coins, Crown, Plus, Swords } from 'lucide-react'
+import { useState, type FormEvent } from 'react'
+import { Link, Outlet, useNavigate } from 'react-router-dom'
+import { ArrowRight, Coins, Crown, Swords, Users } from 'lucide-react'
 import { AccountMenu } from '@/components/layout/AccountMenu'
-import { PlayingCards } from '@/components/ui/playing-cards'
-import { useFittedWordmark } from '@/hooks/use-fitted-wordmark'
+import { CreateRoomButton } from '@/components/room/CreateRoomButton'
+import { MattressArt, MiniCard } from '@/components/room/play-art'
+import { readRoomCodeInput } from '@/lib/room'
 import { useAuthStore } from '@/store/auth-store'
 import { useDemoGameStore } from '@/store/demo-game-store'
 
-function PreviewCard({ variant = 'purple' }: { variant?: 'purple' | 'blue' | 'gold' }) {
-  return (
-    <div className={`home-preview-card home-preview-card--${variant}`}>
-      <div className="home-preview-card__corners"><Crown /><Crown /></div>
-      <img src="/art/street-mattress.svg" alt="" />
-      <span className="home-preview-card__rarity">{variant === 'gold' ? 'LEGENDÄR' : 'SELTEN'}</span>
-    </div>
-  )
-}
-
 export function HomePage() {
+  const navigate = useNavigate()
+  const user = useAuthStore((state) => state.user)
   const profile = useAuthStore((state) => state.profile)
   const isLoading = useAuthStore((state) => state.isLoading)
   const demoCoins = useDemoGameStore((state) => state.coins)
-  const { brandRef, wordmarkRef } = useFittedWordmark()
+  const [code, setCode] = useState('')
+  const [codeError, setCodeError] = useState('')
+  const coins = profile?.coins ?? demoCoins
+
+  const joinRoom = (event: FormEvent) => {
+    event.preventDefault()
+    const roomCode = readRoomCodeInput(code)
+    if (!roomCode) {
+      setCodeError('Ein Raum-Code hat 5 Zeichen, zum Beispiel MQ7K2.')
+      return
+    }
+    navigate(`/r/${roomCode}`)
+  }
 
   return (
     <>
-    <div className="home-screen">
-      <header className="home-header">
-        <div className="home-brand" ref={brandRef}>
-          <h1 className="home-wordmark" ref={wordmarkRef} aria-label="Matratzen Quartett">
-            <Crown aria-hidden="true" />
-            <span className="home-wordmark__first">MATRATZEN<span className="home-subline">MATTRESS MATTERS</span></span>{' '}
-            <span>QUARTETT</span>
-          </h1>
-        </div>
-        <section className="home-profile" aria-label="Profilbereich">
-          <div className="home-account"><AccountMenu /></div>
-          <Link to="/shop" className="home-wallet" aria-label="Zum Demo-Münzen-Shop">
-            <Coins aria-hidden="true" />
-            <span role="status" aria-label={isLoading ? 'Kontostand wird geladen' : `${profile ? 'Münzen' : 'Demo-Münzen'}: ${profile?.coins ?? demoCoins}`}>
-              {isLoading ? '…' : (profile?.coins ?? demoCoins).toLocaleString('de-DE')}
-            </span>
-            <Plus aria-hidden="true" className="home-wallet__plus" />
-          </Link>
-        </section>
-      </header>
-
-      <div className="home-actions">
-      <section className="home-panel home-hero" aria-labelledby="submit-heading">
-        <div className="home-hero__skyline" aria-hidden="true" />
-        <div className="home-panel__content">
-          <span className="home-brush-label">EINREICHEN</span>
-          <h2 id="submit-heading" className="home-hero__title">Dein Fund.<br /><span>Deine Karte.</span></h2>
-          <Link to="/submit" className="home-cta"><Plus aria-hidden="true" />Matratze einreichen</Link>
-        </div>
-        <div className="home-hero__art" aria-hidden="true">
-          <span className="home-art-orbit" />
-          <PreviewCard />
-          <span className="home-spark home-spark--one" />
-          <span className="home-spark home-spark--two" />
-        </div>
-      </section>
-
-      <section className="home-panel home-duel" aria-label="Training">
-        <Swords className="home-duel__icon" aria-hidden="true" />
-        <div className="home-panel__content">
-          <span className="home-brush-label home-brush-label--small">TRAINING</span>
-          <Link to="/training" className="home-cta" aria-label="Jetzt spielen – Training gegen simulierten Gegner">Jetzt spielen<ArrowRight aria-hidden="true" /></Link>
-        </div>
-        <div className="home-duel__art" aria-hidden="true">
-          <span className="home-duel__slash" />
-          <div className="home-duel__back-card"><PreviewCard variant="blue" /></div>
-          <PreviewCard />
-          <span className="home-duel__vs">VS</span>
-        </div>
-      </section>
-      </div>
-
-      <div className="home-discover">
-        <Link to="/collection" className="home-panel home-collection">
-          <div className="home-collection__cards" aria-hidden="true">
-            <PreviewCard variant="blue" /><PreviewCard variant="gold" /><PreviewCard />
-          </div>
-          <span className="home-cta">Sammlung ansehen<ArrowRight aria-hidden="true" /></span>
-        </Link>
-
-        <Link to="/boosters" className="home-panel home-boosters">
-          <div className="home-booster-window" aria-hidden="true">
-          <div className="home-booster-art">
-            <span className="home-booster-art__halo" />
-            <div className="home-booster-pack">
-              <div className="home-booster-pack__brand"><Crown /><span>MATRATZEN</span><strong>QUARTETT</strong></div>
-              <PlayingCards className="home-booster-pack__cards" />
-              <span className="home-booster-pack__label">5 KARTEN · 1 PACK</span>
+      <div className="play-screen">
+        <div className="play-shell">
+          <header className="play-home__header">
+            <div className="play-home__brand">
+              <Crown aria-hidden="true" />
+              <span><span>MATRATZEN</span><br />QUARTETT</span>
             </div>
+            <div className="play-home__meta">
+              <Link to="/shop" className="play-wallet" aria-label={isLoading ? 'Münzen werden geladen' : `${profile ? 'Münzen' : 'Demo-Münzen'}: ${coins}, zum Shop`}>
+                <Coins aria-hidden="true" />
+                {isLoading ? '…' : coins.toLocaleString('de-DE')}
+              </Link>
+              <div className="play-home__account"><AccountMenu /></div>
+            </div>
+          </header>
+
+          <div className="play-fan" aria-hidden="true">
+            <MiniCard rarity="rare" name="Lattenrost Ost" meters={[70, 45, 85]} />
+            <MiniCard rarity="legendary" name="Sperrmüll-Thron" meters={[90, 75, 95]} />
+            <MiniCard rarity="epic" name="Hinterhof-King" meters={[80, 60, 92]} />
           </div>
+
+          <h1 className="play-home__title">Quartett mit<br /><span>Straßenmatratzen</span></h1>
+          <p className="play-home__lead">Lade Freunde per Link ein und spielt sofort – ohne Anmeldung.</p>
+
+          <ol className="play-steps" aria-label="So startest du ein Spiel">
+            <li><b>1</b>Erstellen</li>
+            <li><b>2</b>Link teilen</li>
+            <li><b>3</b>Spielen</li>
+          </ol>
+
+          <CreateRoomButton className="play-cta play-home__create">
+            <Users aria-hidden="true" />Spiel erstellen
+          </CreateRoomButton>
+
+          <form className="play-join-form" onSubmit={joinRoom} noValidate>
+            <label htmlFor="room-code" className="sr-only">Raum-Code oder Einladungslink</label>
+            <input
+              id="room-code"
+              value={code}
+              onChange={(event) => { setCode(event.target.value); setCodeError('') }}
+              placeholder="Code eingeben"
+              autoComplete="off"
+              autoCapitalize="characters"
+              spellCheck={false}
+              aria-invalid={codeError ? true : undefined}
+              aria-describedby={codeError ? 'room-code-error' : undefined}
+            />
+            <button type="submit" className="play-secondary">Beitreten</button>
+          </form>
+          {codeError && <p id="room-code-error" className="play-field-error" role="alert">{codeError}</p>}
+
+          <Link to="/training" className="play-text-link play-home__bot">
+            <Swords aria-hidden="true" />Erst mal allein gegen den Bot üben
+          </Link>
+
+          <div className="play-home__more">
+            <Link to="/submit" className="play-submit" aria-label="Matratze einreichen: Dein Fund wird deine Karte">
+              <span className="play-submit__glow" aria-hidden="true" />
+              <span className="play-submit__skyline" aria-hidden="true" />
+              <span className="play-submit__finder" aria-hidden="true">
+                <i /><i /><i /><i />
+                <MattressArt />
+                <span className="play-brush play-brush--cyan play-submit__sticker">+1 KARTE</span>
+              </span>
+              <span className="play-submit__copy" aria-hidden="true">
+                <span className="play-brush play-brush--cyan">EINREICHEN</span>
+                <span className="play-marker-title">Dein Fund.<br /><span>Deine Karte.</span></span>
+              </span>
+            </Link>
+
+            <div className="play-tiles">
+              <Link to="/collection" className="play-tile play-tile--collection" aria-label="Sammlung ansehen">
+                <span className="play-tile__fan" aria-hidden="true">
+                  <MiniCard rarity="rare" plain><span className="play-mini-card__art"><MattressArt /></span></MiniCard>
+                  <MiniCard rarity="epic" plain><span className="play-mini-card__art"><MattressArt /></span></MiniCard>
+                  <MiniCard rarity="legendary" plain tag="LEGENDÄR"><span className="play-mini-card__art"><MattressArt tint="warm" /></span></MiniCard>
+                </span>
+                <span className="play-brush play-brush--blue" aria-hidden="true">SAMMLUNG</span>
+                <ArrowRight className="play-tile__arrow" aria-hidden="true" />
+              </Link>
+
+              <Link to="/boosters" className="play-tile play-tile--booster" aria-label="Booster öffnen">
+                <span className="play-tile__rays" aria-hidden="true" />
+                <span className="play-pack" aria-hidden="true">
+                  <Crown />
+                  <span>MATRATZEN</span>
+                  <strong>QUARTETT</strong>
+                </span>
+                <span className="play-sticker" aria-hidden="true">5<br />KARTEN</span>
+                <span className="play-brush" aria-hidden="true">BOOSTER</span>
+                <ArrowRight className="play-tile__arrow" aria-hidden="true" />
+              </Link>
+            </div>
+
+            {!user && (
+              <p className="play-note">
+                Als Gast unterwegs · <Link to="/auth/register">Konto erstellen</Link>, um Karten zu behalten
+              </p>
+            )}
           </div>
-          <span className="home-cta">Booster entdecken<ArrowRight aria-hidden="true" /></span>
-        </Link>
+        </div>
       </div>
-    </div>
-    <Outlet />
+      <Outlet />
     </>
   )
 }

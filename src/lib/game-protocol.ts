@@ -1,0 +1,92 @@
+/**
+ * Wire format between the browser and the `game` edge function.
+ * Shared by both sides; relative imports only so Deno can load it.
+ */
+import type { Card } from '../types/index.ts'
+import type { RoomSettings } from './game-config.ts'
+import type { StatKey } from './quartett-engine.ts'
+
+/** Players allowed in one room: up to MAX_PLAYERS seats plus a waiting list. */
+export const MAX_MEMBERS = 8
+/** An away player's turn is played for them after this long. */
+export const AWAY_TURN_MS = 2_500
+export const ROOM_CHANNEL_PREFIX = 'mq-room-'
+export const ROOM_BROADCAST_EVENT = 'room'
+
+export type GameRequest =
+  | { action: 'create'; playerId: string; token: string; name: string }
+  | { action: 'peek'; code: string }
+  | { action: 'join'; code: string; playerId: string; token: string; name: string }
+  | { action: 'sync' | 'leave' | 'away' | 'rematch' | 'start'; code: string; playerId: string; token: string }
+  | { action: 'rename'; code: string; playerId: string; token: string; name: string }
+  | { action: 'settings'; code: string; playerId: string; token: string; settings: Partial<RoomSettings> }
+  | { action: 'pick'; code: string; playerId: string; token: string; stat: StatKey; round: number }
+
+export type GameAction = GameRequest['action']
+
+export interface PublicPlayer {
+  id: string
+  name: string
+  joinedAt: number
+  /** Tab closed or hidden: turns are played automatically. */
+  away: boolean
+  /** Left during a game; removed at the next rematch. */
+  left: boolean
+}
+
+export interface PublicTrickPlay {
+  playerId: string
+  card: Card
+  value: number
+}
+
+export interface PublicTrick {
+  round: number
+  stat: StatKey
+  chooserId: string
+  plays: PublicTrickPlay[]
+  winnerId: string | null
+  wonCards: number
+  autoPicked: boolean
+}
+
+/** Everything about a game that every player may see. Piles stay on the server. */
+export interface PublicGame {
+  phase: 'playing' | 'reveal' | 'finished'
+  seats: string[]
+  names: Record<string, string>
+  counts: Record<string, number>
+  pot: number
+  activeId: string
+  round: number
+  maxRounds: number
+  targetTricks: number | null
+  tricks: Record<string, number>
+  lastTrick: PublicTrick | null
+  turnEndsAt: number | null
+  revealEndsAt: number | null
+  ranking: string[]
+  winners: string[]
+}
+
+export interface PublicRoom {
+  code: string
+  version: number
+  hostId: string
+  settings: RoomSettings
+  notice: string | null
+  players: PublicPlayer[]
+  game: PublicGame | null
+}
+
+export interface GameResponse {
+  room: PublicRoom
+  /** The caller's own top card; only for players with a seat in a running game. */
+  hand?: Card | null
+  serverNow: number
+}
+
+export interface RoomBroadcast {
+  room: PublicRoom
+  serverNow: number
+}

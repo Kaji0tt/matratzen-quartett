@@ -1,0 +1,251 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { RealtimeChannel } from '@supabase/supabase-js'
+import { supabase } from '@/lib/supabase'
+import { callGame, GameApiError, sendAway, type GameCall } from '@/lib/game-api'
+import type { RoomSettings } from '@/lib/game-config'
+import {
+  ROOM_BROADCAST_EVENT, ROOM_CHANNEL_PREFIX, type GameResponse, type PublicPlayer, type PublicRoom, type RoomBroadcast,
+} from '@/lib/game-protocol'
+import { MAX_PLAYERS, type StatKey } from '@/lib/quartett-engine'
+import { getPlayerId } from '@/lib/room'
+import { toast } from '@/hooks/use-toast'
+import type { Card } from '@/types'
+
+/**
+ * One multiplayer room. The `game` edge function owns the rules and the hidden piles;
+ * this hook only sends actions, applies the public state the server broadcasts over
+ * Realtime, fetches the player's own top card and nudges the server when a timer ran out.
+ * Realtime presence is used for the online dots only.
+ */
+
+export interface RoomMember extends PublicPlayer {
+  online: boolean
+  host: boolean
+}
+
+export type RoomStatus = 'connecting' | 'connected' | 'error'
+
+/** Extra wait per player before nudging the server, so usually only one client does it. */
+const TICK_STAGGER_MS = 1_500
+const TICK_GRACE_MS = 200
+
+export function useRoom(code: string, { joined, name }: { joined: boolean; name: string }) {
+  const me = useMemo(() => getPlayerId(), [])
+  const [room, setRoom] = useState<PublicRoom | null>(null)
+  const [hand, setHand] = useState<{ round: number; card: Card | null } | null>(null)
+  const [online, setOnline] = useState<ReadonlySet<string>>(() => new Set())
+  const [status, setStatus] = useState<RoomStatus>('connecting')
+  const [connection, setConnection] = useState(0)
+  const [missing, setMissing] = useState(false)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [clockOffset, setClockOffset] = useState(0)
+  const [busy, setBusy] = useState<GameCall['action'] | null>(null)
+
+  const roomRef = useRef<PublicRoom | null>(null)
+  const handRoundRef = useRef<number | null>(null)
+  const nameRef = useRef(name)
+  useEffect(() => { nameRef.current = name }, [name])
+
+  const accept = useCallback((next: PublicRoom, serverNow?: number) => {
+    const current = roomRef.current
+    if (current && next.version < current.version) return
+    roomRef.current = next
+    setRoom(next)
+    setMissing(false)
+    setLoadError(null)
+    if (typeof serverNow === 'number') setClockOffset(serverNow - Date.now())
+  }, [])
+
+  const send = useCallback(async (call: GameCall, { quiet = false } = {}): Promise<GameResponse | null> => {
+    try {
+      const response = await callGame(call)
+      accept(response.room, response.serverNow)
+      if (response.hand !== undefined && response.room.game) {
+        setHand({ round: response.room.game.round, card: response.hand })
+      }
+      return response
+    } catch (error) {
+      if (error instanceof GameApiError && error.status === 404) setMissing(true)
+      else if (!quiet) toast({ title: error instanceof Error ? error.message : 'Das hat nicht geklappt.', variant: 'destructive' })
+      return null
+    }
+  }, [accept])
+
+  // First contact: guests on the invite page only look, players join (idempotent).
+  // The name is sent once here; later changes go through `rename` below.
+  useEffect(() => {
+    let cancelled = false
+    const load = async () => {
+      try {
+        const response = await callGame(joined ? { action: 'join', code, name: nameRef.current } : { action: 'peek', code })
+        if (cancelled) return
+        accept(response.room, response.serverNow)
+        if (response.hand !== undefined && response.room.game) setHand({ round: response.room.game.round, card: response.hand })
+      } catch (error) {
+        if (cancelled) return
+        if (error instanceof GameApiError && error.status === 404) setMissing(true)
+        else setLoadError(error instanceof Error ? error.message : 'Der Raum konnte nicht geladen werden.')
+      }
+    }
+    void load()
+    return () => { cancelled = true }
+  }, [code, joined, accept])
+
+  // Realtime: public room updates from the server, presence for the online dots.
+  useEffect(() => {
+    const topic = `${ROOM_CHANNEL_PREFIX}${code}`
+    let cancelled = false
+    let channel: RealtimeChannel | null = null
+
+    const connect = async () => {
+      // supabase-js returns an existing channel for the same topic, even one still closing.
+      const stale = supabase.getChannels().find((existing) => existing.topic === `realtime:${topic}`)
+      if (stale) await supabase.removeChannel(stale)
+      if (cancelled) return
+      const live = supabase.channel(topic, { config: { broadcast: { self: false }, presence: { key: me } } })
+      channel = live
+      live
+        .on('presence', { event: 'sync' }, () => setOnline(new Set(Object.keys(live.presenceState()))))
+        .on('broadcast', { event: ROOM_BROADCAST_EVENT }, ({ payload }) => {
+          const update = payload as RoomBroadcast
+          if (update?.room && typeof update.room.version === 'number') accept(update.room, update.serverNow)
+        })
+        .subscribe((channelStatus) => {
+          if (cancelled) return
+          if (channelStatus === 'SUBSCRIBED') {
+            setStatus('connected')
+            setConnection((count) => count + 1)
+          } else if (channelStatus === 'CHANNEL_ERROR' || channelStatus === 'TIMED_OUT') {
+            setStatus('error')
+          }
+        })
+    }
+
+    // Deferred so StrictMode's mount/unmount/mount opens one channel only.
+    const timer = window.setTimeout(() => void connect(), 0)
+    return () => {
+      cancelled = true
+      window.clearTimeout(timer)
+      if (channel) void supabase.removeChannel(channel)
+    }
+  }, [code, me, accept])
+
+  useEffect(() => {
+    if (connection === 0) return
+    const channel = supabase.getChannels().find((existing) => existing.topic === `realtime:${ROOM_CHANNEL_PREFIX}${code}`)
+    if (!channel) return
+    if (joined) void channel.track({ id: me })
+    else void channel.untrack()
+    // After a reconnect, catch up on anything broadcast while we were gone.
+    if (joined && connection > 1) void send({ action: 'sync', code }, { quiet: true })
+  }, [connection, joined, code, me, send])
+
+  // Rename after joining.
+  const myName = room?.players.find((player) => player.id === me)?.name
+  useEffect(() => {
+    if (!joined || myName === undefined || myName === name) return
+    const timer = window.setTimeout(() => void send({ action: 'rename', code, name }), 300)
+    return () => window.clearTimeout(timer)
+  }, [joined, myName, name, code, send])
+
+  // Tell the others when this tab goes away, and come back when it returns.
+  useEffect(() => {
+    if (!joined) return
+    const away = () => sendAway(code)
+    const back = (event: PageTransitionEvent) => {
+      if (event.persisted) void send({ action: 'sync', code }, { quiet: true })
+    }
+    window.addEventListener('pagehide', away)
+    window.addEventListener('pageshow', back)
+    return () => {
+      window.removeEventListener('pagehide', away)
+      window.removeEventListener('pageshow', back)
+    }
+  }, [joined, code, send])
+
+  const game = room?.game ?? null
+  const seatedInGame = !!game && game.seats.includes(me)
+
+  // Fetch the own top card once per round.
+  useEffect(() => {
+    if (!joined || !game || game.phase !== 'playing' || !seatedInGame) return
+    if (hand?.round === game.round || handRoundRef.current === game.round) return
+    handRoundRef.current = game.round
+    void send({ action: 'sync', code }, { quiet: true })
+  }, [joined, game, seatedInGame, hand?.round, code, send])
+
+  // The server has no clock of its own: when a timer runs out, one client asks it to move on.
+  const deadline = game?.phase === 'reveal' ? game.revealEndsAt : game?.phase === 'playing' ? game.turnEndsAt : null
+  const tickSlot = useMemo(() => {
+    if (!game || !room) return 0
+    const watchers = [...game.seats, ...room.players.map((player) => player.id).filter((id) => !game.seats.includes(id))]
+      .filter((id) => online.has(id) || id === me)
+    return Math.max(0, watchers.indexOf(me))
+  }, [game, room, online, me])
+  useEffect(() => {
+    if (!joined || deadline === null) return
+    const delay = deadline - (Date.now() + clockOffset) + TICK_GRACE_MS + tickSlot * TICK_STAGGER_MS
+    const timer = window.setTimeout(() => void send({ action: 'sync', code }, { quiet: true }), Math.max(0, delay))
+    return () => window.clearTimeout(timer)
+  }, [joined, deadline, tickSlot, clockOffset, code, send])
+
+  const run = useCallback(async (action: GameCall['action'], call: GameCall) => {
+    setBusy(action)
+    try {
+      return await send(call)
+    } finally {
+      setBusy(null)
+    }
+  }, [send])
+
+  const pick = useCallback((stat: StatKey) => {
+    if (!game || game.phase !== 'playing' || game.activeId !== me || busy === 'pick') return
+    void run('pick', { action: 'pick', code, stat, round: game.round })
+  }, [game, me, busy, run, code])
+
+  const startGame = useCallback(() => run('start', { action: 'start', code }), [run, code])
+  const rematch = useCallback(() => run('rematch', { action: 'rematch', code }), [run, code])
+  const updateSettings = useCallback((settings: Partial<RoomSettings>) => run('settings', { action: 'settings', code, settings }), [run, code])
+  const leave = useCallback(async () => {
+    await callGame({ action: 'leave', code }).catch(() => undefined)
+  }, [code])
+
+  const members: RoomMember[] = (room?.players ?? [])
+    .filter((player) => !player.left)
+    .sort((a, b) => a.joinedAt - b.joinedAt)
+    .map((player) => ({
+      ...player,
+      online: online.has(player.id) || (player.id === me && joined),
+      host: player.id === room?.hostId,
+    }))
+  const host = members.find((member) => member.host) ?? null
+  const isHost = !!room && room.hostId === me
+
+  return {
+    me,
+    isHost,
+    status,
+    room,
+    game,
+    hand: game && hand?.round === game.round ? hand.card : null,
+    members,
+    seated: members.slice(0, MAX_PLAYERS),
+    waiting: members.slice(MAX_PLAYERS),
+    host,
+    hostOnline: isHost || !!host?.online,
+    roomMissing: missing,
+    loadError,
+    clockOffset,
+    starting: busy === 'start',
+    picking: busy === 'pick',
+    rematching: busy === 'rematch',
+    savingSettings: busy === 'settings',
+    startGame,
+    pick,
+    rematch,
+    updateSettings,
+    leave,
+  }
+}
+
+export type Room = ReturnType<typeof useRoom>

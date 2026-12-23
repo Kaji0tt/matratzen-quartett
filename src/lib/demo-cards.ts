@@ -1,4 +1,4 @@
-import type { Card } from '@/types'
+import type { Card } from '../types/index.ts'
 
 export const DEMO_CARDS: Card[] = [
   {

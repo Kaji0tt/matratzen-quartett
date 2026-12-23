@@ -15,6 +15,7 @@ import { SubmitCardPage } from '@/pages/SubmitCardPage'
 import { SubmissionsPage } from '@/pages/SubmissionsPage'
 import { ShopPage } from '@/pages/ShopPage'
 import { TrainingPage } from '@/pages/TrainingPage'
+import { RoomPage } from '@/pages/RoomPage'
 import { useAuth } from '@/hooks/use-auth'
 
 const queryClient = new QueryClient({
@@ -47,6 +48,7 @@ function AppRoutes() {
         <Route path="/submissions" element={<SubmissionsPage />} />
         <Route path="/shop" element={<ShopPage />} />
         <Route path="/training" element={<TrainingPage />} />
+        <Route path="/r/:code" element={<RoomPage />} />
       </Route>
     </Routes>
   )

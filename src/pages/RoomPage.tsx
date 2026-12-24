@@ -4,6 +4,7 @@ import { Loader2, Users } from 'lucide-react'
 import { GameScreen } from '@/components/room/GameScreen'
 import { JoinScreen } from '@/components/room/JoinScreen'
 import { LobbyScreen } from '@/components/room/LobbyScreen'
+import { PlayScreen } from '@/components/room/PlayScreen'
 import { ResultScreen } from '@/components/room/ResultScreen'
 import { useRoom } from '@/hooks/use-room'
 import { CreateRoomButton } from '@/components/room/CreateRoomButton'
@@ -15,9 +16,7 @@ import { useAuthStore } from '@/store/auth-store'
 
 function CenterScreen({ children }: { children: React.ReactNode }) {
   return (
-    <div className="play-screen">
-      <div className="play-shell"><div className="play-center">{children}</div></div>
-    </div>
+    <PlayScreen><div className="play-center">{children}</div></PlayScreen>
   )
 }
 

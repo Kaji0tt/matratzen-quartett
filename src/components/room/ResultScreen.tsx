@@ -18,7 +18,8 @@ export function ResultScreen({ room, onLeave }: { room: Room; onLeave: () => voi
   const name = (id: string) => id === me ? 'Du' : game.names[id] ?? 'Jemand'
   const others = game.ranking.filter((id) => !top.includes(id)).map((id) => game.names[id] ?? 'Jemand')
   const sprint = game.targetTricks !== null
-  const cards = (id: string) => game.counts[id] ?? 0
+  // In hand mode the piles are used up; what counts are the captured cards.
+  const cards = (id: string) => (game.handMode ? game.handMode.won[id] : game.counts[id]) ?? 0
   const tricks = (id: string) => game.tricks[id] ?? 0
 
   const title = shared ? 'Unentschieden!' : iWon ? 'Du gewinnst!' : `${name(top[0])} gewinnt!`

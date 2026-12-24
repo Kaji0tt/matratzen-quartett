@@ -4,7 +4,7 @@ import { MIN_DECK_CARDS, MODES, type RoomSettings } from '../../../src/lib/game-
 import { ROOM_BROADCAST_EVENT, ROOM_CHANNEL_PREFIX, type GameRequest, type GameResponse } from '../../../src/lib/game-protocol.ts'
 import type { Card, Rarity } from '../../../src/types/index.ts'
 import {
-  applyAction, CODE_ALPHABET, createRoom, GameError, handFor, parseRequest, publicRoom, type RoomRecord,
+  applyAction, CODE_ALPHABET, createRoom, GameError, parseRequest, privateView, publicRoom, type RoomRecord,
 } from './logic.ts'
 
 /**
@@ -112,10 +112,7 @@ async function broadcast(url: string, serviceKey: string, room: RoomRecord, serv
 
 function respond(room: RoomRecord, request: GameRequest, serverNow: number) {
   const body: GameResponse = { room: publicRoom(room), serverNow }
-  if (request.action !== 'peek') {
-    const hand = handFor(room, request.playerId)
-    if (hand !== undefined) body.hand = hand
-  }
+  if (request.action !== 'peek') Object.assign(body, privateView(room, request.playerId))
   return json(body)
 }
 

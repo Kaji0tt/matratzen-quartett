@@ -12,6 +12,8 @@ export interface CollectionCarouselSlide {
   owned: boolean
   copyNumber?: number
   copyTotal?: number
+  /** Extra lines below the card, e.g. its condition in a duel. */
+  facts?: { label: string; value: string }[]
 }
 
 function slideLabel(slide: CollectionCarouselSlide): string {
@@ -20,11 +22,15 @@ function slideLabel(slide: CollectionCarouselSlide): string {
     : slide.card.name
 }
 
-export function CardDetailModal({ slides, onClose }: {
+export function CardDetailModal({ slides, startId, status, onClose }: {
   slides: CollectionCarouselSlide[]
+  /** Slide to open first. */
+  startId?: string
+  /** A live line that stays visible, e.g. the running turn. */
+  status?: string
   onClose: () => void
 }) {
-  const [index, setIndex] = useState(0)
+  const [index, setIndex] = useState(() => Math.max(0, slides.findIndex((slide) => slide.id === startId)))
   const [opening, setOpening] = useState(true)
   const [swipeOffset, setSwipeOffset] = useState(0)
   const [dragging, setDragging] = useState(false)
@@ -97,7 +103,7 @@ export function CardDetailModal({ slides, onClose }: {
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose() }}>
-      <DialogContent className="street-card-dialog" onKeyDown={handleKeyDown}
+      <DialogContent className={`street-card-dialog${activeSlide.facts ? ' street-card-dialog--facts' : ''}`} onKeyDown={handleKeyDown}
         onEscapeKeyDown={(event) => {
           if (event.target instanceof Element && event.target.closest('.street-card__stat-inspect[aria-expanded="true"], .street-card__grade-trigger[aria-expanded="true"]')) {
             event.preventDefault()
@@ -182,6 +188,12 @@ export function CardDetailModal({ slides, onClose }: {
             {activeSlide.copyNumber && <span>Exemplar <strong>{activeSlide.copyNumber} von {activeSlide.copyTotal}</strong></span>}
             <span className="collection-carousel__score">Gesamtpunkte <strong>{totalPoints}</strong></span>
           </div>
+          {activeSlide.facts && (
+            <dl className="collection-carousel__facts">
+              {activeSlide.facts.map(({ label, value }) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+            </dl>
+          )}
+          {status && <p className="collection-carousel__status">{status}</p>}
         </div>
       </DialogContent>
     </Dialog>

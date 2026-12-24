@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  applyAction, catchUp, createRoom, GameError, handFor, parseRequest, publicRoom, turnDeadline,
+  applyAction, catchUp, createRoom, GameError, handFor, parseRequest, privateView, publicRoom, turnDeadline,
 } from '../supabase/functions/game/logic.ts'
+import { conditionForModifierTotal } from '../src/lib/card-condition.ts'
 import { DEMO_CARDS } from '../src/lib/demo-cards.ts'
-import { REVEAL_MS, TURN_MS } from '../src/lib/quartett-engine.ts'
+import { LAY_MS, REVEAL_MS, TURN_MS } from '../src/lib/quartett-engine.ts'
 
 const HOST = { id: '11111111-1111-4111-8111-111111111111', token: 'a'.repeat(64), hash: 'hash-host' }
 const GUEST = { id: '22222222-2222-4222-8222-222222222222', token: 'b'.repeat(64), hash: 'hash-guest' }
@@ -108,4 +109,47 @@ test('the last player leaving deletes the room', () => {
   const room = createRoom('MQ7K2', { id: HOST.id, name: 'Ana', tokenHash: HOST.hash }, 0)
   const result = act(room, { action: 'leave', code: 'MQ7K2', playerId: HOST.id, token: HOST.token }, { tokenHash: HOST.hash })
   assert.equal(result.deleted, true)
+})
+
+test('every dealt card gets a condition whose modifiers match it', () => {
+  let seed = 3
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  const { game } = act(lobby(), { action: 'start', code: 'MQ7K2', playerId: HOST.id, token: HOST.token }, { tokenHash: HOST.hash, deck, random }).room
+  const cards = Object.values(game.cards)
+  assert.equal(cards.length, 8)
+  assert.ok(new Set(cards.map((card) => JSON.stringify(card.stat_modifiers))).size > 1)
+  for (const card of cards) {
+    const total = Object.values(card.stat_modifiers).reduce((sum, value) => sum + value, 0)
+    assert.equal(card.collectible_condition, conditionForModifierTotal(total))
+  }
+  assert.equal(deck[0].stat_modifiers, undefined, 'the catalogue card stays untouched')
+})
+
+test('hand mode over the wire: nobody sees what the others hold or laid', () => {
+  const call = (who, rest) => [{ code: 'MQ7K2', playerId: who.id, token: who.token, ...rest }, { tokenHash: who.hash }]
+  let room = act(lobby(), ...call(HOST, { action: 'settings', settings: { mode: 'hand' } })).room
+  room = applyAction(room, call(HOST, { action: 'start' })[0], { now: 1_000, random: noShuffle, tokenHash: HOST.hash, deck }).room
+  const active = room.game.activeId === HOST.id ? HOST : GUEST
+  const other = active === HOST ? GUEST : HOST
+  assert.equal(privateView(room, active.id).handCards.length, 3)
+  assert.equal(privateView(room, active.id).hand, undefined)
+
+  room = act(room, ...call(active, { action: 'pick', stat: 'komfort', round: 1 })).room
+  assert.equal(publicRoom(room).game.phase, 'laying')
+  assert.equal(publicRoom(room).game.handMode.stat, 'komfort')
+  const secret = privateView(room, active.id).handCards[1].id
+  assert.throws(() => act(room, ...call(other, { action: 'lay', cardId: secret, round: 1 })), GameError)
+  room = act(room, ...call(active, { action: 'lay', cardId: secret, round: 1 })).room
+  assert.deepEqual(publicRoom(room).game.handMode.laid, [active.id])
+  assert.ok(!JSON.stringify(publicRoom(room)).includes(secret))
+  assert.equal(privateView(room, active.id).laidCardId, secret)
+  assert.equal(privateView(room, other.id).laidCardId, null)
+  assert.equal(act(room, ...call(active, { action: 'lay', cardId: secret, round: 1 })).changed, false)
+
+  // The other one is away: their card is laid for them after the short wait.
+  const away = room.players.map((player) => player.id === other.id ? { ...player, away: true } : player)
+  assert.equal(turnDeadline(room.game, room.players), 1_000 + LAY_MS)
+  assert.equal(turnDeadline(room.game, away), 1_000 + 2_500)
+  assert.equal(catchUp(room.game, away, 1_000 + 2_500).phase, 'reveal')
+  assert.throws(() => parseRequest({ action: 'lay', code: 'MQ7K2', playerId: HOST.id, token: HOST.token, cardId: 'a b', round: 1 }), GameError)
 })

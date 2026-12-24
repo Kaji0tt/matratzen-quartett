@@ -4,6 +4,7 @@ import { CardDetailModal, type CollectionCarouselSlide } from '@/components/card
 import { DuelCard, type DuelOutcome } from '@/components/room/DuelCard'
 import { HandTray } from '@/components/room/HandTray'
 import { PlayerAvatar } from '@/components/room/play-art'
+import { PlayScreen } from '@/components/room/PlayScreen'
 import { StatModifier } from '@/components/room/StatModifier'
 import { useRevealStage } from '@/hooks/use-reveal-stage'
 import type { Room } from '@/hooks/use-room'
@@ -227,8 +228,8 @@ export function GameScreen({ room, onLeave }: { room: Room; onLeave: () => void 
     ? trick.winnerId === (seated ? me : game.seats[0]) ? ' duel-arena--left' : ' duel-arena--right' : ''
 
   return (
-    <div className="play-screen">
-      <div className={`play-shell duel-shell${handMode ? ' duel-shell--hand' : ''}`}>
+    <>
+      <PlayScreen shellClassName={`duel-shell${handMode ? ' duel-shell--hand' : ''}`}>
         <header className="play-topbar">
           <button type="button" className="play-icon-button" aria-label="Spiel verlassen" onClick={onLeave}><LogOut aria-hidden="true" /></button>
           <span className="duel-mode">{sprint ? <><Trophy aria-hidden="true" />Sprint bis {target} Stiche</> : <>Runde {game.round} / {game.maxRounds}</>}</span>
@@ -325,7 +326,7 @@ export function GameScreen({ room, onLeave }: { room: Room; onLeave: () => void 
         {!seated && (
           <p className="play-spectate">Hier läuft gerade eine Runde. Du schaust zu und bist bei der Revanche dabei.</p>
         )}
-      </div>
+      </PlayScreen>
       {detail && (
         <CardDetailModal
           slides={detail.slides}
@@ -334,6 +335,6 @@ export function GameScreen({ room, onLeave }: { room: Room; onLeave: () => void 
           onClose={() => setDetail(null)}
         />
       )}
-    </div>
+    </>
   )
 }

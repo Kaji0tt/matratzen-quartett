@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Gift, Home, RotateCcw, Share2, Trophy } from 'lucide-react'
 import { PlayerAvatar } from '@/components/room/play-art'
+import { PlayScreen } from '@/components/room/PlayScreen'
 import { shareOrCopy } from '@/lib/share'
 import type { Room } from '@/hooks/use-room'
 import { toast } from '@/hooks/use-toast'
@@ -44,59 +45,57 @@ export function ResultScreen({ room, onLeave }: { room: Room; onLeave: () => voi
   }
 
   return (
-    <div className="play-screen play-screen--gold play-result">
-      <div className="play-shell">
-        <header className="play-topbar">
-          <button type="button" className="play-icon-button" aria-label="Zum Start" onClick={onLeave}><Home aria-hidden="true" /></button>
-          <span className="play-eyebrow" style={{ color: '#e9d8b0' }}>Runde vorbei</span>
-          <span className="play-topbar__spacer" />
-        </header>
+    <PlayScreen className="play-screen--gold play-result">
+      <header className="play-topbar">
+        <button type="button" className="play-icon-button" aria-label="Zum Start" onClick={onLeave}><Home aria-hidden="true" /></button>
+        <span className="play-eyebrow" style={{ color: '#e9d8b0' }}>Runde vorbei</span>
+        <span className="play-topbar__spacer" />
+      </header>
 
-        <div className="play-trophy" aria-hidden="true"><Trophy /></div>
-        <h1 className="play-result__title">{title}</h1>
-        <p className="play-result__lead">{lead}</p>
+      <div className="play-trophy" aria-hidden="true"><Trophy /></div>
+      <h1 className="play-result__title">{title}</h1>
+      <p className="play-result__lead">{lead}</p>
 
-        <ol className="play-ranking" aria-label="Rangliste">
-          {game.ranking.map((id, index) => (
-            <li key={id}>
-              <span className="play-ranking__place">{index + 1}</span>
-              <PlayerAvatar id={id} name={game.names[id] ?? '?'} small />
-              <span className="play-ranking__name">{name(id)}</span>
-              <span className="play-ranking__score">
-                {sprint
-                  ? `${tricks(id)} ${tricks(id) === 1 ? 'Stich' : 'Stiche'} · ${cards(id)} Karten`
-                  : `${cards(id)} Karten · ${tricks(id)} ${tricks(id) === 1 ? 'Stich' : 'Stiche'}`}
-              </span>
-            </li>
-          ))}
-        </ol>
+      <ol className="play-ranking" aria-label="Rangliste">
+        {game.ranking.map((id, index) => (
+          <li key={id}>
+            <span className="play-ranking__place">{index + 1}</span>
+            <PlayerAvatar id={id} name={game.names[id] ?? '?'} small />
+            <span className="play-ranking__name">{name(id)}</span>
+            <span className="play-ranking__score">
+              {sprint
+                ? `${tricks(id)} ${tricks(id) === 1 ? 'Stich' : 'Stiche'} · ${cards(id)} Karten`
+                : `${cards(id)} Karten · ${tricks(id)} ${tricks(id) === 1 ? 'Stich' : 'Stiche'}`}
+            </span>
+          </li>
+        ))}
+      </ol>
 
-        <div className="play-result__actions">
-          <button type="button" className="play-cta" onClick={() => void room.rematch()} disabled={room.rematching}>
-            <RotateCcw aria-hidden="true" />Revanche
-          </button>
-          <button type="button" className="play-secondary" onClick={share}>
-            <Share2 aria-hidden="true" />{iWon ? 'Sieg teilen' : 'Spiel teilen'}
-          </button>
-          <p className="play-note">Revanche bringt alle zurück in die Lobby – Neue können dann noch dazukommen.</p>
-        </div>
-
-        {!user && !hideAccountOffer && (
-          <section className="play-keep" aria-labelledby="keep-cards">
-            <div className="play-keep__row">
-              <span className="play-keep__icon" aria-hidden="true"><Gift /></span>
-              <div>
-                <h2 id="keep-cards">{iWon ? 'Dein Sieg verdient ein Pack' : 'Hol dir deine eigenen Karten'}</h2>
-                <p>Mit Konto bekommst du 500 Startmünzen für deine ersten Booster und baust deine Sammlung auf.</p>
-              </div>
-            </div>
-            <div className="play-keep__actions">
-              <Link to="/auth/register" className="play-keep__primary">Konto erstellen</Link>
-              <button type="button" className="play-keep__later" onClick={() => setHideAccountOffer(true)}>Später</button>
-            </div>
-          </section>
-        )}
+      <div className="play-result__actions">
+        <button type="button" className="play-cta" onClick={() => void room.rematch()} disabled={room.rematching}>
+          <RotateCcw aria-hidden="true" />Revanche
+        </button>
+        <button type="button" className="play-secondary" onClick={share}>
+          <Share2 aria-hidden="true" />{iWon ? 'Sieg teilen' : 'Spiel teilen'}
+        </button>
+        <p className="play-note">Revanche bringt alle zurück in die Lobby – Neue können dann noch dazukommen.</p>
       </div>
-    </div>
+
+      {!user && !hideAccountOffer && (
+        <section className="play-keep" aria-labelledby="keep-cards">
+          <div className="play-keep__row">
+            <span className="play-keep__icon" aria-hidden="true"><Gift /></span>
+            <div>
+              <h2 id="keep-cards">{iWon ? 'Dein Sieg verdient ein Pack' : 'Hol dir deine eigenen Karten'}</h2>
+              <p>Mit Konto bekommst du 500 Startmünzen für deine ersten Booster und baust deine Sammlung auf.</p>
+            </div>
+          </div>
+          <div className="play-keep__actions">
+            <Link to="/auth/register" className="play-keep__primary">Konto erstellen</Link>
+            <button type="button" className="play-keep__later" onClick={() => setHideAccountOffer(true)}>Später</button>
+          </div>
+        </section>
+      )}
+    </PlayScreen>
   )
 }

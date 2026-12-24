@@ -9,7 +9,7 @@ import { DECK_INFO, MODES, type ModeId } from '@/lib/game-config'
 import { MAX_PLAYERS, MIN_PLAYERS } from '@/lib/quartett-engine'
 import { cleanPlayerName, inviteUrl, MAX_NAME_LENGTH } from '@/lib/room'
 
-const MODE_ORDER: ModeId[] = ['classic', 'quick', 'sprint']
+const MODE_ORDER: ModeId[] = ['classic', 'quick', 'sprint', 'hand']
 
 function next<T>(options: T[], current: T): T {
   return options[(options.indexOf(current) + 1) % options.length]
@@ -155,6 +155,8 @@ export function LobbyScreen({ room, code, onRename, onLeave }: {
             </button>
           </div>
         )}
+
+        {settings && MODES[settings.mode].rules && <p className="play-mode-rules"><strong>So geht {MODES[settings.mode].label}:</strong> {MODES[settings.mode].rules}</p>}
 
         {room.room?.notice && <p className="play-notice" role="status">{room.room.notice}</p>}
 

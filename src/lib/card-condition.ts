@@ -94,6 +94,23 @@ export function conditionForModifierTotal(total: number): CollectibleCondition {
   return 'poor'
 }
 
+/** A fresh copy of a catalogue card with its own rolled condition, like one from a booster. */
+export function rollCardCopy<T extends object>(card: T, random = Math.random) {
+  const stat_modifiers = rollCardStatModifiers(random)
+  return { ...card, stat_modifiers, collectible_condition: conditionForModifierTotal(getModifierTotal(stat_modifiers)) }
+}
+
+/** How a copy's condition is shown: grade plus the sum of its modifiers. */
+export function describeCondition(card: { collectible_condition?: CollectibleCondition | null; stat_modifiers?: CardStatModifiers | null }) {
+  const condition = card.collectible_condition
+  const grade = condition === 'editor' ? EDITOR_CONDITION : COLLECTIBLE_CONDITIONS.find(({ value }) => value === condition)
+  return grade ? { ...grade, total: card.stat_modifiers ? getModifierTotal(card.stat_modifiers) : 0 } : null
+}
+
+export function signedModifier(value: number): string {
+  return value > 0 ? `+${value}` : value < 0 ? `−${-value}` : '±0'
+}
+
 export function applyCardStatModifiers(stats: CardStatValues, modifiers?: CardStatModifiers | null): CardStatValues {
   return Object.fromEntries(CARD_STAT_KEYS.map((key) => [
     key,

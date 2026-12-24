@@ -3,12 +3,13 @@
  * or clock access, so it runs the same in Deno and in Node tests.
  */
 import {
-  advance, autoPlay, createGame, MAX_PLAYERS, MIN_PLAYERS, playTrick, QuartettMoveError, renamePlayer,
-  STAT_KEYS, TURN_MS, winners, type QuartettState, type StatKey,
+  advance, announceStat, autoPlay, createGame, handCards, LAY_MS, layCard, MAX_PLAYERS, MIN_PLAYERS, missingLayers,
+  playTrick, QuartettMoveError, renamePlayer, STAT_KEYS, TURN_MS, winners, type QuartettState, type StatKey,
 } from '../../../src/lib/quartett-engine.ts'
+import { rollCardCopy } from '../../../src/lib/card-condition.ts'
 import { DEFAULT_ROOM_SETTINGS, MODES, type ModeId, type RoomSettings } from '../../../src/lib/game-config.ts'
 import {
-  AWAY_TURN_MS, MAX_MEMBERS, type GameRequest, type PublicGame, type PublicRoom,
+  AWAY_TURN_MS, MAX_MEMBERS, type GameRequest, type GameResponse, type PublicGame, type PublicRoom,
 } from '../../../src/lib/game-protocol.ts'
 import type { Card } from '../../../src/types/index.ts'
 
@@ -96,6 +97,11 @@ export function parseRequest(body: unknown): GameRequest {
       }
       return { action, code, playerId, token, settings }
     }
+    case 'lay': {
+      const round = field(input, 'round')
+      if (typeof round !== 'number' || !Number.isInteger(round) || round < 1) throw new GameError(400, 'Ungültige Runde.')
+      return { action, code, playerId, token, cardId: requireString(input, 'cardId', /^[\w-]{1,64}$/, 'Diese Karte gibt es nicht.'), round }
+    }
     case 'pick': {
       const stat = field(input, 'stat')
       const round = field(input, 'round')
@@ -110,12 +116,13 @@ export function parseRequest(body: unknown): GameRequest {
 
 // ── Time ─────────────────────────────────────────────────────────────
 
-/** The real end of the current turn: much shorter when the active player is away. */
+/** The real end of the current turn: much shorter when everyone it waits for is away. */
 export function turnDeadline(game: QuartettState, players: PlayerEntry[]): number | null {
-  if (game.phase !== 'playing' || game.turnEndsAt === null) return game.turnEndsAt
-  const active = players.find((player) => player.id === game.activeId)
-  if (!active || active.away || active.left) return Math.min(game.turnEndsAt, game.turnEndsAt - TURN_MS + AWAY_TURN_MS)
-  return game.turnEndsAt
+  if ((game.phase !== 'playing' && game.phase !== 'laying') || game.turnEndsAt === null) return game.turnEndsAt
+  const awaited = game.phase === 'laying' ? missingLayers(game) : [game.activeId]
+  const present = awaited.some((id) => players.some((player) => player.id === id && !player.away && !player.left))
+  if (present) return game.turnEndsAt
+  return game.turnEndsAt - (game.phase === 'laying' ? LAY_MS : TURN_MS) + AWAY_TURN_MS
 }
 
 /**
@@ -130,7 +137,7 @@ export function catchUp(game: QuartettState, players: PlayerEntry[], now: number
       continue
     }
     const deadline = turnDeadline(current, players)
-    if (current.phase === 'playing' && deadline !== null && now >= deadline) {
+    if ((current.phase === 'playing' || current.phase === 'laying') && deadline !== null && now >= deadline) {
       current = autoPlay(current, { now: deadline })
       continue
     }
@@ -161,6 +168,7 @@ export function publicGame(game: QuartettState, players: PlayerEntry[]): PublicG
     revealEndsAt: game.revealEndsAt,
     ranking: game.ranking,
     winners: winners(game),
+    handMode: game.handMode && { stat: game.handMode.stat, laid: Object.keys(game.handMode.laid), won: game.handMode.won },
   }
 }
 
@@ -180,6 +188,17 @@ export function publicRoom(room: RoomRecord): PublicRoom {
     players: room.players.map(({ id, name, joinedAt, away, left }) => ({ id, name, joinedAt, away, left })),
     game: room.game ? publicGame(room.game, room.players) : null,
   }
+}
+
+/** What only the caller may see: their top card, or in hand mode their hand. */
+export function privateView(room: RoomRecord, playerId: string): Pick<GameResponse, 'hand' | 'handCards' | 'laidCardId'> {
+  const game = room.game
+  if (game?.handMode) {
+    if ((game.phase !== 'playing' && game.phase !== 'laying') || !game.seats.includes(playerId)) return {}
+    return { handCards: handCards(game, playerId), laidCardId: game.handMode.laid[playerId] ?? null }
+  }
+  const hand = handFor(room, playerId)
+  return hand === undefined ? {} : { hand }
 }
 
 /** The caller's top card while they choose; undefined when there is nothing to show. */
@@ -323,9 +342,12 @@ export function applyAction(room: RoomRecord, request: GameRequest, context: App
       if (!context.deck) throw new GameError(500, 'Das Deck konnte nicht geladen werden.')
       const random = context.random ?? Math.random
       const mode = MODES[roomSettings(next.settings).mode]
-      game = createGame(seats.map(({ id, name }) => ({ id, name })), context.deck, {
+      // Guests own no copies, so every card gets a condition of its own for this game.
+      const deck = context.deck.map((card) => rollCardCopy(card, random))
+      game = createGame(seats.map(({ id, name }) => ({ id, name })), deck, {
         maxRounds: mode.maxRounds,
         targetTricks: mode.targetTricks,
+        handMode: mode.handMode,
         now,
         random,
         startingPlayerId: seats[Math.floor(random() * seats.length)].id,
@@ -338,7 +360,19 @@ export function applyAction(room: RoomRecord, request: GameRequest, context: App
       if (!game || game.phase !== 'playing' || game.round !== request.round) break
       if (game.activeId !== playerId) throw new GameError(409, 'Du bist gerade nicht dran.')
       try {
-        game = playTrick(game, playerId, request.stat, { now })
+        game = game.handMode ? announceStat(game, playerId, request.stat, { now }) : playTrick(game, playerId, request.stat, { now })
+      } catch (error) {
+        if (error instanceof QuartettMoveError) throw new GameError(409, error.message)
+        throw error
+      }
+      set({ game, notice: null })
+      break
+    }
+    case 'lay': {
+      // Too late or already laid is not an error: the current state answers it.
+      if (!game || game.phase !== 'laying' || game.round !== request.round || !missingLayers(game).includes(playerId)) break
+      try {
+        game = layCard(game, playerId, request.cardId, { now })
       } catch (error) {
         if (error instanceof QuartettMoveError) throw new GameError(409, error.message)
         throw error

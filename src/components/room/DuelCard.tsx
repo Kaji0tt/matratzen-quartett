@@ -1,12 +1,13 @@
 import type { CSSProperties } from 'react'
 import { MattressArt } from '@/components/room/play-art'
+import { describeCondition, signedModifier } from '@/lib/card-condition'
 import { getRarityLabel } from '@/lib/utils'
 import type { Card } from '@/types'
 
 export type DuelOutcome = 'win' | 'lose' | 'tie' | null
 
 /** One card in the arena. Without `card` it lies face down. */
-export function DuelCard({ card, side, value, outcome = null, clash = false, mood = null }: {
+export function DuelCard({ card, side, value, outcome = null, clash = false, mood = null, onOpen }: {
   card: Card | null
   side: 'left' | 'right' | 'center'
   /** The compared value, shown once the cards collide. */
@@ -15,7 +16,9 @@ export function DuelCard({ card, side, value, outcome = null, clash = false, moo
   clash?: boolean
   /** ready: it is my turn · thinking: this opponent is choosing. */
   mood?: 'ready' | 'thinking' | null
+  onOpen?: (card: Card) => void
 }) {
+  const condition = card && describeCondition(card)
   const classes = [
     'duel-card', `duel-card--${side}`, card ? `duel-card--${card.rarity}` : 'duel-card--hidden',
     clash && 'duel-card--clash', outcome && `duel-card--${outcome}`, mood && `duel-card--${mood}`,
@@ -34,8 +37,10 @@ export function DuelCard({ card, side, value, outcome = null, clash = false, moo
                     alt=""
                     style={card.image_url ? undefined : { objectPosition: '50% 78%' } satisfies CSSProperties}
                   />
-                  <span className="duel-card__city">{card.city}</span>
-                  <span className="duel-card__rarity">{getRarityLabel(card.rarity)}</span>
+                </span>
+                <span className="duel-card__foot">
+                  <span>{getRarityLabel(card.rarity)}</span>
+                  {condition && <b title={`Zustand: ${condition.label}`}>{condition.code} {signedModifier(condition.total)}</b>}
                 </span>
               </div>
             )}
@@ -46,6 +51,7 @@ export function DuelCard({ card, side, value, outcome = null, clash = false, moo
         </div>
       </div>
       {!card && <span className="sr-only">Verdeckte Karte</span>}
+      {card && onOpen && <button type="button" className="duel-card__open" aria-label={`Details zu ${card.name}`} onClick={() => onOpen(card)} />}
       {value !== null && <span className="duel-card__value">{value}</span>}
     </div>
   )

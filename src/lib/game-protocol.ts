@@ -21,6 +21,7 @@ export type GameRequest =
   | { action: 'rename'; code: string; playerId: string; token: string; name: string }
   | { action: 'settings'; code: string; playerId: string; token: string; settings: Partial<RoomSettings> }
   | { action: 'pick'; code: string; playerId: string; token: string; stat: StatKey; round: number }
+  | { action: 'lay'; code: string; playerId: string; token: string; cardId: string; round: number }
 
 export type GameAction = GameRequest['action']
 
@@ -52,7 +53,7 @@ export interface PublicTrick {
 
 /** Everything about a game that every player may see. Piles stay on the server. */
 export interface PublicGame {
-  phase: 'playing' | 'reveal' | 'finished'
+  phase: 'playing' | 'laying' | 'reveal' | 'finished'
   seats: string[]
   names: Record<string, string>
   counts: Record<string, number>
@@ -67,6 +68,8 @@ export interface PublicGame {
   revealEndsAt: number | null
   ranking: string[]
   winners: string[]
+  /** Hand mode only. Who has laid a card is public, which one is not. */
+  handMode?: { stat: StatKey | null; laid: string[]; won: Record<string, number> } | null
 }
 
 export interface PublicRoom {
@@ -83,6 +86,9 @@ export interface GameResponse {
   room: PublicRoom
   /** The caller's own top card; only for players with a seat in a running game. */
   hand?: Card | null
+  /** Hand mode: the caller's own cards and the one they already laid in this trick. */
+  handCards?: Card[]
+  laidCardId?: string | null
   serverNow: number
 }
 

@@ -945,6 +945,12 @@ main:has(.booster-viewport) { padding-bottom: env(safe-area-inset-bottom, 0px); 
 .collection-carousel__position > span { display: inline-flex; align-items: baseline; gap: 6px; }
 .collection-carousel__position strong { color: #eee5f8; font-size: 13px; font-weight: 650; font-variant-numeric: tabular-nums; }
 .collection-carousel__score { margin-left: auto; }
+.street-card-dialog--facts { width: min(calc(100vw - 80px), calc((100dvh - 230px) * .5), 360px); max-height: calc(100dvh - 24px); }
+.collection-carousel__facts { display: grid; gap: 4px; margin: 8px 0 0; padding: 9px 12px; border: 1px solid #ffffff1f; border-radius: 12px; background: #120d29e6; font-size: 12px; line-height: 1.35; }
+.collection-carousel__facts > div { display: flex; gap: 10px; }
+.collection-carousel__facts dt { flex: 0 0 72px; color: #bfb0d1; }
+.collection-carousel__facts dd { flex: 1; min-width: 0; margin: 0; color: #f1eafa; font-weight: 600; overflow-wrap: anywhere; }
+.collection-carousel__status { margin: 8px 0 0; color: #ffe08a; font-size: 13px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
 .street-card-dialog > button { top: 0; right: 0; display: grid; place-items: center; width: 28px; height: 28px; color: white; }
 .training-daily { display: flex; align-items: center; gap: 16px; padding: 18px 22px; margin-bottom: 24px; }
 .training-daily__icon { width: 28px; height: 28px; color: #f3c66d; flex-shrink: 0; }

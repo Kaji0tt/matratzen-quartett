@@ -1483,3 +1483,23 @@ button.deck-button:disabled, .street-screen button.deck-button:disabled { opacit
 .drop-odds__note { color: #b4a4ce; font-size: 12px; line-height: 1.6; }
 .drop-odds__note b { color: #f5f3ff; }
 @media (max-width: 379px) { .drop-odds { padding-inline: 14px; } .drop-odds__table { font-size: 13px; } .drop-odds__table :is(th, td) { padding-inline: 4px; } }
+
+/* Recycling */
+.collection-recycle { width: 100%; margin-bottom: 18px; }
+.recycle-wallet { margin-bottom: 14px; }
+.recycle-tools { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 10px 0 14px; }
+.recycle-tools .deck-hint { margin: 0; }
+.recycle-tools .street-secondary { flex: none; }
+.recycle-tools .street-secondary:disabled { opacity: .5; }
+.deck-modes .recycle-reward { color: #fde68a; font-weight: 700; }
+.deck-card__tag { position: absolute; top: 6px; left: 6px; padding: 3px 7px; border-radius: 999px; background: #0b1030e6; color: #ffcf70; font-size: 11px; font-weight: 700; pointer-events: none; }
+.deck-card__tag--spare { color: #8ff4ff; }
+.recycle-confirm { max-width: min(420px, calc(100% - 32px)); max-height: calc(100dvh - 32px); overflow-y: auto; border: 1px solid #ac7de680; border-radius: 20px; background: #171331; color: #f5f3ff; }
+.recycle-confirm ul { display: grid; gap: 6px; font-size: 14px; }
+.recycle-confirm li { display: flex; justify-content: space-between; gap: 12px; }
+.recycle-confirm li span { color: #b9c9d9; white-space: nowrap; }
+.recycle-confirm__warning { padding: 10px 12px; border: 1px solid #ffcf7066; border-radius: 12px; background: #ffcf7014; color: #ffe08a; font-size: 13px; line-height: 1.5; }
+.recycle-rates { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.recycle-rates > div { padding: 10px 4px; border: 1px solid #ab7de440; border-radius: 14px; background: #1c1436; text-align: center; }
+.recycle-rates dt { color: #b4a4ce; font-size: 11px; letter-spacing: -.02em; }
+.recycle-rates dd { margin: 0; color: #fde68a; font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; }

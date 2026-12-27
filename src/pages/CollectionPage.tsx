@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, Layers, Search, SlidersHorizontal, PackageOpen, X } from 'lucide-react'
+import { ArrowLeft, Layers, Recycle, Search, SlidersHorizontal, PackageOpen, X } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { StreetCard } from '@/components/cards/StreetCard'
@@ -123,6 +123,11 @@ export function CollectionPage() {
           <PackageOpen aria-hidden="true" /><span>Booster</span>
         </Link>
       </section>
+      {user && (
+        <Link to="/recycling" className="street-secondary collection-recycle">
+          <Recycle aria-hidden="true" />5 Karten gegen Münzen recyceln
+        </Link>
+      )}
       {user && catalogue.isPending && <p role="status">Deine Sammlung wird geladen …</p>}
       {user && catalogue.isError && <div role="alert"><p>{errorMessage(catalogue.error)}</p><Button variant="outline" onClick={() => catalogue.refetch()}>Erneut laden</Button></div>}
       <section className="collection-toolbar" aria-label="Sammlung durchsuchen">

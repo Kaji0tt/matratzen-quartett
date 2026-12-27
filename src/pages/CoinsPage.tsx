@@ -1,10 +1,13 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowRight, Coins, Equal, Trophy, Users, Heart } from 'lucide-react'
+import { ArrowRight, Coins, Equal, Recycle, Trophy, Users, Heart } from 'lucide-react'
 import { StreetPageHeader } from '@/components/layout/StreetPageHeader'
 import { CreateRoomButton } from '@/components/room/CreateRoomButton'
 import { MATCH_REWARDS } from '@/lib/rewards'
+import { RARITY_ORDER } from '@/lib/booster-odds'
+import { RECYCLE_REWARDS } from '@/lib/recycling'
+import { getRarityLabel } from '@/lib/utils'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/store/auth-store'
 import { useDemoGameStore } from '@/store/demo-game-store'
@@ -37,7 +40,7 @@ export function CoinsPage() {
 
   return (
     <div className="street-screen coins-screen">
-      <StreetPageHeader first="Münzen" accent="Verdienen" subtitle="Nur durch Spielen" />
+      <StreetPageHeader first="Münzen" accent="Verdienen" subtitle="Nicht käuflich" />
 
       <p className="coins-balance">
         <Coins aria-hidden="true" />
@@ -55,6 +58,16 @@ export function CoinsPage() {
         <p className="street-demo-note">Spiel bis zum Ende: Wer vorher geht, bekommt nichts. Das Training gegen den Bot bringt keine Münzen.</p>
         <CreateRoomButton className="home-cta coins-play"><Users aria-hidden="true" />Spiel erstellen<ArrowRight aria-hidden="true" /></CreateRoomButton>
       </section>
+
+      {user && (
+        <section aria-labelledby="coins-recycling">
+          <div className="street-section-heading"><h2 id="coins-recycling">Karten recyceln</h2><span>je 5 Karten</span></div>
+          <dl className="recycle-rates">
+            {RARITY_ORDER.map((rarity) => <div key={rarity}><dt>{getRarityLabel(rarity)}</dt><dd>+{RECYCLE_REWARDS[rarity]}</dd></div>)}
+          </dl>
+          <Link to="/recycling" className="street-secondary coins-boosters"><Recycle aria-hidden="true" />Karten zum Recyceln auswählen</Link>
+        </section>
+      )}
 
       {!user && (
         <section className="home-panel coins-account">

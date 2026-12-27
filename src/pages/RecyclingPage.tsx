@@ -52,7 +52,9 @@ export function RecyclingPage() {
   // Stays the same when a failed request is repeated, so it can never pay or destroy twice.
   const request = useRef<{ key: string; id: string } | null>(null)
 
-  const all = useMemo(() => catalogue.data ? recyclableCopies(catalogue.data.cards, catalogue.data.copies) : [], [catalogue.data])
+  // Copies on the market may leave the collection any time, so they neither count nor get recycled.
+  const kept = useMemo(() => (catalogue.data?.copies ?? []).filter((copy) => !copy.is_for_trade), [catalogue.data])
+  const all = useMemo(() => recyclableCopies(catalogue.data?.cards ?? [], kept), [catalogue.data, kept])
   const ofRarity = (value: Rarity) => all.filter(({ card }) => card.rarity === value)
   const shown = ofRarity(rarity)
   const chosen = shown.filter(({ id }) => chosenIds.includes(id))
@@ -60,7 +62,7 @@ export function RecyclingPage() {
   const reward = RECYCLE_REWARDS[rarity]
   const spares = shown.filter(({ spare }) => spare)
 
-  const lostIds = lostMotifs(catalogue.data?.copies ?? [], chosen.map(({ id }) => id))
+  const lostIds = lostMotifs(kept, chosen.map(({ id }) => id))
   const inDeck = (cardId: string) => MODE_ORDER.some((mode) => decks.deck(mode).includes(cardId))
   const lost = chosen.filter(({ card }, index) => lostIds.includes(card.id) && chosen.findIndex((other) => other.card.id === card.id) === index)
   const lostFromDeck = lost.filter(({ card }) => inDeck(card.id))
@@ -154,7 +156,7 @@ export function RecyclingPage() {
                 onTap={() => { if (!submit.isPending) tap(entry) }} onInfo={() => setDetail(entry.card)} />
             ))}
           </ul>
-          <p className="deck-hint">„Doppelt“ heißt: Ein mindestens gleich gutes Exemplar bleibt dir. Editor- und Creator-Karten lassen sich nicht recyceln und fehlen hier.</p>
+          <p className="deck-hint">„Doppelt“ heißt: Ein mindestens gleich gutes Exemplar bleibt dir. Editor- und Creator-Karten lassen sich nicht recyceln und fehlen hier, ebenso Karten, die du gerade im Handel anbietest.</p>
         </>
       )}
 

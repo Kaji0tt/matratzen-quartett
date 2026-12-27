@@ -11,7 +11,8 @@ export function DeckTile({ card, chosen, blocked, tag, onTap, onInfo }: {
   /** Extra label on the picture, also read out. */
   tag?: { text: string; className?: string }
   onTap: () => void
-  onInfo: () => void
+  /** Without it there is no details button. */
+  onInfo?: () => void
 }) {
   const strength = Math.round(cardStrength(card))
   const condition = describeCondition(card)
@@ -25,7 +26,7 @@ export function DeckTile({ card, chosen, blocked, tag, onTap, onInfo }: {
         {tag && <span className={`deck-card__tag ${tag.className ?? ''}`} aria-hidden="true">{tag.text}</span>}
         {chosen && <span className="deck-card__check" aria-hidden="true"><Check /></span>}
       </button>
-      <button type="button" className="deck-card__info" aria-label={`${card.name}: Details ansehen`} onClick={onInfo}><Info aria-hidden="true" /></button>
+      {onInfo && <button type="button" className="deck-card__info" aria-label={`${card.name}: Details ansehen`} onClick={onInfo}><Info aria-hidden="true" /></button>}
     </li>
   )
 }

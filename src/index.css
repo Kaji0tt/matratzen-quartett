@@ -1485,7 +1485,7 @@ button.deck-button:disabled, .street-screen button.deck-button:disabled { opacit
 @media (max-width: 379px) { .drop-odds { padding-inline: 14px; } .drop-odds__table { font-size: 13px; } .drop-odds__table :is(th, td) { padding-inline: 4px; } }
 
 /* Recycling */
-.collection-recycle { width: 100%; margin-bottom: 18px; }
+.collection-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 18px; }
 .recycle-wallet { margin-bottom: 14px; }
 .recycle-tools { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 10px 0 14px; }
 .recycle-tools .deck-hint { margin: 0; }
@@ -1503,3 +1503,31 @@ button.deck-button:disabled, .street-screen button.deck-button:disabled { opacit
 .recycle-rates > div { padding: 10px 4px; border: 1px solid #ab7de440; border-radius: 14px; background: #1c1436; text-align: center; }
 .recycle-rates dt { color: #b4a4ce; font-size: 11px; letter-spacing: -.02em; }
 .recycle-rates dd { margin: 0; color: #fde68a; font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; }
+
+/* Trading */
+.trade-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.trade-search { display: block; width: 100%; height: 48px; margin-bottom: 14px; padding: 0 16px; border: 1px solid #ac7de65c; border-radius: 13px; background: #171331; color: #fff; font-size: 16px; }
+.trade-search::placeholder { color: #a99fc4; }
+.trade-list { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.trade-entry { display: grid; gap: 12px; padding: 12px; border: 1px solid #ab7de440; border-radius: 16px; background: #1c1436; }
+.trade-entry p { color: #d7c7e9; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+.trade-entry p b { color: #fff; }
+.trade-entry .deck-button { min-height: 46px; box-shadow: none; }
+.trade-card { display: flex; align-items: center; gap: 12px; width: 100%; min-width: 0; border-radius: 12px; text-align: left; }
+.trade-card:focus-visible, .trade-search:focus-visible { outline: 2px solid #e0b6ff; outline-offset: 2px; }
+.trade-card img { flex: none; width: 60px; height: 60px; border: 2px solid var(--rarity-color, #adbbce); border-radius: 12px; object-fit: cover; }
+.trade-card.is-rare { --rarity-color: #6dccff; }
+.trade-card.is-epic { --rarity-color: #cf8aff; }
+.trade-card.is-legendary { --rarity-color: #ffcf70; }
+.trade-card__text { display: grid; gap: 3px; min-width: 0; color: #b9c9d9; font-size: 12px; }
+.trade-card__text b { color: #fff; font-size: 15px; line-height: 1.25; overflow-wrap: anywhere; }
+.trade-card__text i { color: var(--rarity-color, #adbbce); font-style: normal; font-weight: 700; }
+.trade-coins { display: inline-flex; align-items: center; gap: 6px; color: #fde68a; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.trade-coins svg { width: 18px; height: 18px; color: #fbbf24; }
+.trade-heading { margin: 22px 0 10px; font-size: 17px; font-weight: 750; }
+.trade-label { display: grid; gap: 6px; color: #d7c7e9; font-size: 14px; }
+.trade-label .trade-search { margin: 0; }
+.trade-dialog .deck-grid { grid-auto-rows: max-content; max-height: 38dvh; overflow-y: auto; }
+.trade-mine { margin-top: 14px; }
+.trade-mine .deck-card__check { display: none; }
+.trade-dialog .deck-links { flex-wrap: wrap; }

@@ -1,13 +1,15 @@
 import type { CSSProperties } from 'react'
 import { MattressArt } from '@/components/room/play-art'
+import { SpecialEmblem } from '@/components/room/SpecialEmblem'
 import { describeCondition, signedModifier } from '@/lib/card-condition'
+import type { SpecialId } from '@/lib/specials'
 import { getRarityLabel } from '@/lib/utils'
 import type { Card } from '@/types'
 
 export type DuelOutcome = 'win' | 'lose' | 'tie' | null
 
 /** One card in the arena. Without `card` it lies face down. */
-export function DuelCard({ card, side, value, outcome = null, clash = false, mood = null, onOpen }: {
+export function DuelCard({ card, side, value, outcome = null, clash = false, mood = null, special = null, onOpen }: {
   card: Card | null
   side: 'left' | 'right' | 'center'
   /** The compared value, shown once the cards collide. */
@@ -16,6 +18,8 @@ export function DuelCard({ card, side, value, outcome = null, clash = false, moo
   clash?: boolean
   /** ready: it is my turn · thinking: this opponent is choosing. */
   mood?: 'ready' | 'thinking' | null
+  /** The Special Action played with this card. */
+  special?: SpecialId | null
   onOpen?: (card: Card) => void
 }) {
   const condition = card && describeCondition(card)
@@ -52,6 +56,7 @@ export function DuelCard({ card, side, value, outcome = null, clash = false, moo
       </div>
       {!card && <span className="sr-only">Verdeckte Karte</span>}
       {card && onOpen && <button type="button" className="duel-card__open" aria-label={`Details zu ${card.name}`} onClick={() => onOpen(card)} />}
+      {special && <span className={`duel-card__special special--${special}`}><SpecialEmblem special={special} /></span>}
       {value !== null && <span className="duel-card__value">{value}</span>}
     </div>
   )

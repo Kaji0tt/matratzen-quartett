@@ -3,9 +3,10 @@
  * or clock access, so it runs the same in Deno and in Node tests.
  */
 import {
-  advance, announceStat, autoPlay, createGame, handCards, LAY_MS, layCard, MAX_PLAYERS, MIN_PLAYERS, missingLayers,
-  playTrick, QuartettMoveError, renamePlayer, shuffle, STAT_KEYS, TURN_MS, winners, type QuartettState, type StatKey,
+  advance, allSpecialProgress, announceStat, autoPlay, createGame, handCards, LAY_MS, layCard, MAX_PLAYERS, MIN_PLAYERS, missingLayers,
+  passReaction, pendingReactors, playSpecial, playTrick, QuartettMoveError, renamePlayer, shuffle, STAT_KEYS, TURN_MS, winners, type QuartettState, type StatKey,
 } from '../../../src/lib/quartett-engine.ts'
+import { REACT_MS, SPECIAL_IDS, type SpecialId } from '../../../src/lib/specials.ts'
 import { MATCH_REWARDS, matchResult } from '../../../src/lib/rewards.ts'
 import { rollCardCopy } from '../../../src/lib/card-condition.ts'
 import { cardsPerPlayer, pickLineup, RANDOM_EPIC_CHANCE } from '../../../src/lib/deck.ts'
@@ -71,6 +72,17 @@ export function cleanName(value: unknown): string {
   return name
 }
 
+function requireRound(body: Record<string, unknown>): number {
+  const round = field(body, 'round')
+  if (typeof round !== 'number' || !Number.isInteger(round) || round < 1) throw new GameError(400, 'Ungültige Runde.')
+  return round
+}
+
+function requireStat(value: unknown): StatKey {
+  if (typeof value !== 'string' || !STAT_KEYS.includes(value as StatKey)) throw new GameError(400, 'Diesen Wert gibt es nicht.')
+  return value as StatKey
+}
+
 export function parseRequest(body: unknown): GameRequest {
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw new GameError(400, 'Ungültige Anfrage.')
   const input = body as Record<string, unknown>
@@ -90,8 +102,17 @@ export function parseRequest(body: unknown): GameRequest {
     case 'leave':
     case 'away':
     case 'rematch':
-    case 'start':
       return { action, code, playerId, token }
+    case 'start':
+      return { action, code, playerId, token, specials: field(input, 'specials') === true }
+    case 'special': {
+      const special = field(input, 'special')
+      const stat = field(input, 'stat')
+      if (typeof special !== 'string' || !SPECIAL_IDS.includes(special as SpecialId)) throw new GameError(400, 'Diese Special Action gibt es nicht.')
+      return { action, code, playerId, token, special: special as SpecialId, ...(stat === undefined ? {} : { stat: requireStat(stat) }), round: requireRound(input) }
+    }
+    case 'pass':
+      return { action, code, playerId, token, round: requireRound(input) }
     case 'settings': {
       const raw = field(input, 'settings')
       if (!raw || typeof raw !== 'object') throw new GameError(400, 'Ungültige Einstellungen.')
@@ -104,9 +125,7 @@ export function parseRequest(body: unknown): GameRequest {
       return { action, code, playerId, token, settings }
     }
     case 'lay': {
-      const round = field(input, 'round')
-      if (typeof round !== 'number' || !Number.isInteger(round) || round < 1) throw new GameError(400, 'Ungültige Runde.')
-      return { action, code, playerId, token, cardId: requireString(input, 'cardId', /^[\w-]{1,64}$/, 'Diese Karte gibt es nicht.'), round }
+      return { action, code, playerId, token, cardId: requireString(input, 'cardId', /^[\w-]{1,64}$/, 'Diese Karte gibt es nicht.'), round: requireRound(input) }
     }
     case 'lineup': {
       const mode = field(input, 'mode')
@@ -118,13 +137,8 @@ export function parseRequest(body: unknown): GameRequest {
     }
     case 'reward':
       return { action, code, playerId, token, gameId: requireString(input, 'gameId', UUID_RE, 'Ungültiges Spiel.') }
-    case 'pick': {
-      const stat = field(input, 'stat')
-      const round = field(input, 'round')
-      if (typeof stat !== 'string' || !STAT_KEYS.includes(stat as StatKey)) throw new GameError(400, 'Diesen Wert gibt es nicht.')
-      if (typeof round !== 'number' || !Number.isInteger(round) || round < 1) throw new GameError(400, 'Ungültige Runde.')
-      return { action, code, playerId, token, stat: stat as StatKey, round }
-    }
+    case 'pick':
+      return { action, code, playerId, token, stat: requireStat(field(input, 'stat')), round: requireRound(input) }
     default:
       throw new GameError(400, 'Unbekannte Aktion.')
   }
@@ -134,10 +148,12 @@ export function parseRequest(body: unknown): GameRequest {
 
 /** The real end of the current turn: much shorter when everyone it waits for is away. */
 export function turnDeadline(game: QuartettState, players: PlayerEntry[]): number | null {
-  if ((game.phase !== 'playing' && game.phase !== 'laying') || game.turnEndsAt === null) return game.turnEndsAt
-  const awaited = game.phase === 'laying' ? missingLayers(game) : [game.activeId]
+  if ((game.phase !== 'playing' && game.phase !== 'reacting' && game.phase !== 'laying') || game.turnEndsAt === null) return game.turnEndsAt
+  const awaited = game.phase === 'reacting' ? pendingReactors(game) : game.phase === 'laying' ? missingLayers(game) : [game.activeId]
   const present = awaited.some((id) => players.some((player) => player.id === id && !player.away && !player.left))
   if (present) return game.turnEndsAt
+  // Nobody is there to react: the trick simply goes on.
+  if (game.phase === 'reacting') return game.turnEndsAt - REACT_MS
   return game.turnEndsAt - (game.phase === 'laying' ? LAY_MS : TURN_MS) + AWAY_TURN_MS
 }
 
@@ -153,7 +169,7 @@ export function catchUp(game: QuartettState, players: PlayerEntry[], now: number
       continue
     }
     const deadline = turnDeadline(current, players)
-    if ((current.phase === 'playing' || current.phase === 'laying') && deadline !== null && now >= deadline) {
+    if ((current.phase === 'playing' || current.phase === 'reacting' || current.phase === 'laying') && deadline !== null && now >= deadline) {
       current = autoPlay(current, { now: deadline })
       continue
     }
@@ -186,6 +202,14 @@ export function publicGame(game: QuartettState, players: PlayerEntry[]): PublicG
     winners: winners(game),
     id: game.id ?? null,
     handMode: game.handMode && { stat: game.handMode.stat, laid: Object.keys(game.handMode.laid), won: game.handMode.won },
+    specials: game.specials ? {
+      ready: game.specials.ready,
+      progress: allSpecialProgress(game),
+      junkUsed: game.specials.junkUsed,
+      active: game.specials.active,
+      announced: game.specials.announced?.stat ?? null,
+      reactors: pendingReactors(game),
+    } : null,
   }
 }
 
@@ -219,10 +243,10 @@ export function privateView(room: RoomRecord, playerId: string): Pick<GameRespon
   return hand === undefined ? {} : { hand }
 }
 
-/** The caller's top card while they choose; undefined when there is nothing to show. */
+/** The caller's top card while a value is chosen or answered; undefined when there is nothing to show. */
 export function handFor(room: RoomRecord, playerId: string): Card | null | undefined {
   const game = room.game
-  if (!game || game.phase !== 'playing' || !game.seats.includes(playerId)) return undefined
+  if (!game || (game.phase !== 'playing' && game.phase !== 'reacting') || !game.seats.includes(playerId)) return undefined
   const cardId = game.piles[playerId][0]
   return cardId ? game.cards[cardId] : null
 }
@@ -441,6 +465,7 @@ export function applyAction(room: RoomRecord, request: GameRequest, context: App
         maxRounds: mode.maxRounds,
         targetTricks: mode.targetTricks,
         handMode: mode.handMode,
+        specials: request.specials,
         now,
         random,
         startingPlayerId: seats[Math.floor(random() * seats.length)].id,
@@ -454,6 +479,22 @@ export function applyAction(room: RoomRecord, request: GameRequest, context: App
       if (game.activeId !== playerId) throw new GameError(409, 'Du bist gerade nicht dran.')
       try {
         game = game.handMode ? announceStat(game, playerId, request.stat, { now }) : playTrick(game, playerId, request.stat, { now })
+      } catch (error) {
+        if (error instanceof QuartettMoveError) throw new GameError(409, error.message)
+        throw error
+      }
+      set({ game, notice: null })
+      break
+    }
+    case 'special':
+    case 'pass': {
+      // Too late is not an error: the trick has already gone on.
+      if (!game || game.round !== request.round || game.phase === 'reveal' || game.phase === 'finished') break
+      if (request.action === 'pass' && !pendingReactors(game).includes(playerId)) break
+      try {
+        game = request.action === 'pass'
+          ? passReaction(game, playerId, { now })
+          : playSpecial(game, playerId, request.special, { stat: request.stat, now })
       } catch (error) {
         if (error instanceof QuartettMoveError) throw new GameError(409, error.message)
         throw error

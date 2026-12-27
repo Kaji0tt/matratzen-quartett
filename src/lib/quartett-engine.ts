@@ -1,4 +1,8 @@
 import type { Card, CardStats } from '../types/index.ts'
+import {
+  boostedValue, HIGH_VALUE, isAllIn, isFlipped, JUNK_BONUS, junkBonus, REACT_MS, SPECIAL_IDS, SPECIAL_SHOW_MS, specialGoal, UNLOCK_SHOW_MS,
+  type PlayedSpecial, type SpecialId, type UnlockedSpecial,
+} from './specials.ts'
 
 /**
  * Pure, deterministic Quartett rules for 2–4 players.
@@ -28,6 +32,7 @@ export interface QuartettPlayer {
 export interface TrickPlay {
   playerId: string
   cardId: string
+  /** Counts for the trick, Special Actions included. */
   value: number
 }
 
@@ -41,11 +46,26 @@ export interface TrickResult {
   /** Cards the winner took, pot included. */
   wonCards: number
   autoPicked: boolean
+  /** Everything below is missing in tricks played before Special Actions existed. */
+  /** Cards the winner took from others or the pot. */
+  gained?: number
+  /** Special Actions played in this trick. */
+  specials?: PlayedSpecial[]
+  unlocked?: UnlockedSpecial[]
+  /** The reveal waits this long, until the last Special Action has been shown. */
+  introMs?: number
+  /** Length of the whole reveal, intro included. */
+  revealMs?: number
+  /** Score before the trick, so the screen can hold the new one back until the cards are decided. */
+  before?: { counts: Record<string, number>; tricks: Record<string, number>; won: Record<string, number> | null; pot: number; progress: SpecialProgress | null }
 }
 
 export interface QuartettState {
-  /** laying: hand mode only, the stat is announced and everyone lays a card face down. */
-  phase: 'playing' | 'laying' | 'reveal' | 'finished'
+  /**
+   * laying: hand mode only, the stat is announced and everyone lays a card face down.
+   * reacting: other modes, the stat is announced and others may answer with a Special Action.
+   */
+  phase: 'playing' | 'reacting' | 'laying' | 'reveal' | 'finished'
   seats: string[]
   players: Record<string, QuartettPlayer>
   cards: Record<string, Card>
@@ -69,6 +89,33 @@ export interface QuartettState {
   id?: string
   /** Only set in hand mode; the first HAND_SIZE cards of a pile are that player's hand. */
   handMode?: HandModeState | null
+  /** Missing in games without Special Actions. */
+  specials?: SpecialsState | null
+}
+
+/** Current streaks of one player. */
+export interface SpecialStreaks {
+  /** Same stat announced in a row. */
+  stat: StatKey | null
+  shield: number
+  /** Own announced values above HIGH_VALUE in a row; unlocks `flip` for the opponents. */
+  high: number
+  junk: number
+  allin: number
+  shot: number
+}
+
+export interface SpecialsState {
+  /** Unlocked and not played yet, at most one of each. */
+  ready: Record<string, SpecialId[]>
+  streaks: Record<string, SpecialStreaks>
+  /** Sperrmüll played by anyone in this game. */
+  junkUsed: number
+  /** Played in the running trick, at most one per player. */
+  active: PlayedSpecial[]
+  /** Reaction window: the announced stat and who does not want to react. */
+  announced: { stat: StatKey; autoPicked: boolean } | null
+  passed: string[]
 }
 
 export interface HandModeState {
@@ -80,6 +127,9 @@ export interface HandModeState {
   /** Cards captured so far. They never return to the piles. */
   won: Record<string, number>
 }
+
+/** How far every player is towards each Special Action. */
+export type SpecialProgress = Record<string, Record<SpecialId, number>>
 
 export type Random = () => number
 
@@ -99,10 +149,11 @@ export function statValue(card: Card, stat: StatKey): number {
 export function createGame(
   players: QuartettPlayer[],
   deck: Card[],
-  { maxRounds = 30, targetTricks = null, handMode = false, now = 0, random = Math.random, startingPlayerId, hands }: {
+  { maxRounds = 30, targetTricks = null, handMode = false, specials = false, now = 0, random = Math.random, startingPlayerId, hands }: {
     maxRounds?: number
     targetTricks?: number | null
     handMode?: boolean
+    specials?: boolean
     now?: number
     random?: Random
     startingPlayerId?: string
@@ -147,6 +198,13 @@ export function createGame(
     ranking: [],
     handMode: handMode
       ? { stat: null, autoPicked: false, laid: {}, won: Object.fromEntries(seats.map((id) => [id, 0])) }
+      : null,
+    specials: specials
+      ? {
+        ready: Object.fromEntries(seats.map((id) => [id, []])),
+        streaks: Object.fromEntries(seats.map((id) => [id, { stat: null, shield: 0, high: 0, junk: 0, allin: 0, shot: 0 }])),
+        junkUsed: 0, active: [], announced: null, passed: [],
+      }
       : null,
   }
 }
@@ -234,17 +292,222 @@ function assertMayChoose(state: QuartettState, playerId: string, stat: StatKey) 
   if (!STAT_KEYS.includes(stat)) throw new QuartettMoveError('Diesen Wert gibt es nicht.')
 }
 
-function trickPlay(state: QuartettState, playerId: string, cardId: string, stat: StatKey): TrickPlay {
-  return { playerId, cardId, value: statValue(state.cards[cardId], stat) }
+function activeSpecials(state: QuartettState): PlayedSpecial[] {
+  return state.specials?.active ?? []
 }
 
-/** null when the highest value is shared. */
-function trickWinner(plays: TrickPlay[]): string | null {
-  const highest = Math.max(...plays.map((play) => play.value))
-  const leaders = plays.filter((play) => play.value === highest)
+function trickPlay(state: QuartettState, playerId: string, cardId: string, stat: StatKey): TrickPlay {
+  const played = activeSpecials(state).find((entry) => entry.playerId === playerId)
+  return { playerId, cardId, value: boostedValue(statValue(state.cards[cardId], stat), stat, played) }
+}
+
+/** null when the deciding value is shared. */
+function trickWinner(plays: TrickPlay[], lowestWins: boolean): string | null {
+  const values = plays.map((play) => play.value)
+  const deciding = lowestWins ? Math.min(...values) : Math.max(...values)
+  const leaders = plays.filter((play) => play.value === deciding)
   return leaders.length === 1 ? leaders[0].playerId : null
 }
 
+/** Milliseconds until every played Special Action has been shown. */
+function showTimeLeft(state: QuartettState, now: number): number {
+  return Math.max(0, ...activeSpecials(state).map((entry) => entry.showAt + SPECIAL_SHOW_MS - now))
+}
+
+/** Ends a trick in every mode: compares the laid cards, moves them and counts the streaks. */
+function settleTrick(state: QuartettState, stat: StatKey, laid: Record<string, string>, autoPicked: boolean, now: number): QuartettState {
+  const { handMode } = state
+  const active = activeSpecials(state)
+  const contenders = alivePlayers(state)
+  const plays = contenders.map((id) => trickPlay(state, id, laid[id], stat))
+  const winnerId = trickWinner(plays, isFlipped(active))
+  const allIn = isAllIn(active)
+
+  const piles: Record<string, string[]> = Object.fromEntries(state.seats.map((id) => [id, [...state.piles[id]]]))
+  const won = handMode ? { ...handMode.won } : null
+  /** What each player loses if they do not win the trick, or puts into the pot. */
+  const stakes: Record<string, string[]> = {}
+  let shielded = false
+  for (const id of contenders) {
+    // All In: the card that would come next is at stake too. Whoever has none only risks the played one.
+    const extra = allIn ? piles[id].splice(handMode ? HAND_SIZE : 1, 1) : []
+    if (handMode) {
+      // The next pile card takes the free place, so the other hand cards keep their position.
+      const drawn = piles[id].splice(HAND_SIZE, 1)
+      piles[id].splice(piles[id].indexOf(laid[id]), 1, ...drawn)
+    } else {
+      piles[id].shift()
+    }
+    const protectedCard = id !== winnerId && active.some((entry) => entry.playerId === id && entry.special === 'shield')
+    if (protectedCard) {
+      shielded = true
+      if (won) won[id] += 1
+      else piles[id].push(laid[id])
+    }
+    stakes[id] = protectedCard ? extra : [laid[id], ...extra]
+  }
+
+  let pot = [...state.pot]
+  let wonCards = 0
+  let gained = 0
+  const tricks = { ...state.tricks }
+  if (winnerId) {
+    // Winner's own card first, so the order in their pile stays readable.
+    const loot = [...stakes[winnerId], ...contenders.filter((id) => id !== winnerId).flatMap((id) => stakes[id]), ...pot]
+    wonCards = loot.length
+    gained = loot.length - stakes[winnerId].length
+    if (won) won[winnerId] += wonCards
+    else piles[winnerId].push(...loot)
+    // Sprint counts tricks, so there the stake is two of them and the shield saves one.
+    tricks[winnerId] += isSprint(state) ? (allIn ? 2 : 1) - (shielded ? 1 : 0) : 1
+    pot = []
+  } else {
+    pot.push(...contenders.flatMap((id) => stakes[id]))
+  }
+
+  const preferredNext = winnerId ?? state.activeId
+  const settled: QuartettState = {
+    ...state,
+    phase: 'reveal',
+    piles,
+    pot,
+    tricks,
+    activeId: piles[preferredNext].length > 0 ? preferredNext : nextAlive(state, preferredNext, piles),
+    handMode: handMode && { ...handMode, won: won! },
+    turnEndsAt: null,
+  }
+  const { specials, unlocked } = countStreaks(settled, state.activeId, stat, laid, plays, winnerId)
+  const introMs = showTimeLeft(state, now)
+  const revealMs = introMs + REVEAL_MS + (unlocked.length > 0 ? UNLOCK_SHOW_MS : 0)
+  return {
+    ...settled,
+    specials,
+    lastTrick: {
+      round: state.round, stat, chooserId: state.activeId, plays, winnerId, wonCards, autoPicked,
+      gained, specials: active, unlocked, introMs, revealMs,
+      before: {
+        counts: Object.fromEntries(state.seats.map((id) => [id, state.piles[id].length])),
+        tricks: state.tricks, won: handMode?.won ?? null, pot: state.pot.length,
+        progress: state.specials ? allSpecialProgress(state) : null,
+      },
+    },
+    revealEndsAt: now + revealMs,
+  }
+}
+
+/** Updates everyone's streaks after a trick and unlocks what they earned. */
+function countStreaks(
+  state: QuartettState, chooserId: string, stat: StatKey, laid: Record<string, string>, plays: TrickPlay[], winnerId: string | null,
+): { specials: SpecialsState | null | undefined; unlocked: UnlockedSpecial[] } {
+  const { specials } = state
+  if (!specials) return { specials, unlocked: [] }
+  const streaks = Object.fromEntries(Object.entries(specials.streaks).map(([id, streak]) => [id, { ...streak }]))
+  const ready = Object.fromEntries(Object.entries(specials.ready).map(([id, list]) => [id, [...list]]))
+  const unlocked: UnlockedSpecial[] = []
+  const over = isDecided(state)
+  const unlock = (playerId: string, special: SpecialId) => {
+    // After the last trick, or with nothing left to play, it would be an empty promise.
+    if (over || state.piles[playerId].length === 0 || ready[playerId].includes(special)) return
+    ready[playerId].push(special)
+    unlocked.push({ playerId, special })
+  }
+  /** Streaks only grow while that action is not waiting to be played already. */
+  const count = (playerId: string, special: Exclude<SpecialId, 'flip'>, met: boolean) => {
+    const streak = streaks[playerId]
+    if (special === 'junk' && specials.junkUsed >= JUNK_BONUS.length) return
+    streak[special] = met && !ready[playerId].includes(special) ? streak[special] + 1 : 0
+    if (streak[special] < specialGoal(special, !!state.handMode)) return
+    streak[special] = 0
+    unlock(playerId, special)
+  }
+
+  const chooser = streaks[chooserId]
+  if (chooser.stat !== stat) chooser.shield = 0
+  chooser.stat = stat
+  count(chooserId, 'shield', true)
+  // The printed value counts, not one raised by a Special Action.
+  chooser.high = statValue(state.cards[laid[chooserId]], stat) > HIGH_VALUE ? chooser.high + 1 : 0
+  if (chooser.high >= specialGoal('flip', !!state.handMode)) {
+    chooser.high = 0
+    for (const id of state.seats) if (id !== chooserId) unlock(id, 'flip')
+  }
+  for (const { playerId } of plays) {
+    const lost = winnerId !== null && winnerId !== playerId
+    count(playerId, 'allin', winnerId === playerId)
+    count(playerId, 'junk', lost)
+    count(playerId, 'shot', lost)
+  }
+  return { specials: { ...specials, streaks, ready }, unlocked }
+}
+
+/** How far a player is towards each Special Action. */
+export function specialProgress(state: QuartettState, playerId: string): Record<SpecialId, number> {
+  const streaks = state.specials?.streaks ?? {}
+  const { shield = 0, junk = 0, allin = 0, shot = 0 } = streaks[playerId] ?? {}
+  const flip = Math.max(0, ...state.seats.filter((id) => id !== playerId).map((id) => streaks[id]?.high ?? 0))
+  return { shield, flip, junk, allin, shot }
+}
+
+export function allSpecialProgress(state: QuartettState): SpecialProgress {
+  return Object.fromEntries(state.seats.map((id) => [id, specialProgress(state, id)]))
+}
+
+/** Reaction window: players who hold a Special Action and have neither played one nor passed. */
+export function pendingReactors(state: QuartettState): string[] {
+  const { specials } = state
+  if (state.phase !== 'reacting' || !specials) return []
+  return alivePlayers(state).filter((id) => id !== state.activeId && specials.ready[id].length > 0
+    && !specials.passed.includes(id) && !specials.active.some((entry) => entry.playerId === id))
+}
+
+/** Whoever is on turn plays before announcing, the others after it; in hand mode until their own card lies. */
+export function mayPlaySpecial(state: QuartettState, playerId: string): boolean {
+  if (!state.specials || state.specials.active.some((entry) => entry.playerId === playerId)) return false
+  if (state.phase === 'playing') return playerId === state.activeId
+  if (state.phase === 'laying') return missingLayers(state).includes(playerId)
+  return pendingReactors(state).includes(playerId)
+}
+
+export function playSpecial(
+  state: QuartettState, playerId: string, special: SpecialId, { stat, now = 0 }: { stat?: StatKey; now?: number } = {},
+): QuartettState {
+  const { specials } = state
+  if (!specials || !mayPlaySpecial(state, playerId)) throw new QuartettMoveError('Gerade kannst du keine Special Action einsetzen.')
+  if (!SPECIAL_IDS.includes(special) || !specials.ready[playerId].includes(special)) throw new QuartettMoveError('Diese Special Action hast du noch nicht freigeschaltet.')
+
+  const entry: PlayedSpecial = { playerId, special, showAt: now + showTimeLeft(state, now) }
+  let { ready, junkUsed } = specials
+  ready = { ...ready, [playerId]: ready[playerId].filter((id) => id !== special) }
+  if (special === 'junk') {
+    // Once a stat is announced, only that one can still be raised.
+    const target = specials.announced?.stat ?? (state.phase === 'laying' ? state.handMode?.stat : null) ?? stat
+    if (!target || !STAT_KEYS.includes(target)) throw new QuartettMoveError('Wähle den Wert, den der Sperrmüll erhöhen soll.')
+    entry.stat = target
+    entry.amount = junkBonus(junkUsed)
+    junkUsed += 1
+    if (junkUsed >= JUNK_BONUS.length) ready = Object.fromEntries(Object.entries(ready).map(([id, list]) => [id, list.filter((item) => item !== 'junk')]))
+  }
+  return endReactions({ ...state, specials: { ...specials, ready, junkUsed, active: [...specials.active, entry] } }, now)
+}
+
+/** Reaction window: this player lets the trick go on without a Special Action. */
+export function passReaction(state: QuartettState, playerId: string, { now = 0 }: { now?: number } = {}): QuartettState {
+  if (!pendingReactors(state).includes(playerId)) throw new QuartettMoveError('Gerade gibt es nichts zu passen.')
+  return endReactions({ ...state, specials: { ...state.specials!, passed: [...state.specials!.passed, playerId] } }, now)
+}
+
+/** Turns the cards over as soon as nobody can react any more. */
+function endReactions(state: QuartettState, now: number, force = false): QuartettState {
+  const announced = state.specials?.announced
+  if (state.phase !== 'reacting' || !announced || (!force && pendingReactors(state).length > 0)) return state
+  return settleTrick(state, announced.stat, topCards(state), announced.autoPicked, now)
+}
+
+function topCards(state: QuartettState): Record<string, string> {
+  return Object.fromEntries(alivePlayers(state).map((id) => [id, state.piles[id][0]]))
+}
+
+/** Announces a stat. The cards turn over at once, unless somebody can still answer with a Special Action. */
 export function playTrick(
   state: QuartettState,
   playerId: string,
@@ -253,43 +516,14 @@ export function playTrick(
 ): QuartettState {
   assertMayChoose(state, playerId, stat)
   if (state.handMode) throw new QuartettMoveError('In diesem Modus wird der Wert erst angesagt.')
-
-  const contenders = alivePlayers(state)
-  const plays = contenders.map((id) => trickPlay(state, id, state.piles[id][0], stat))
-  const winnerId = trickWinner(plays)
-
-  const piles: Record<string, string[]> = Object.fromEntries(
-    state.seats.map((id) => [id, contenders.includes(id) ? state.piles[id].slice(1) : [...state.piles[id]]]),
-  )
-  const played = plays.map((play) => play.cardId)
-  let pot = [...state.pot]
-  let wonCards = 0
-  const tricks = { ...state.tricks }
-  if (winnerId) {
-    // Winner's own card first, so the order in their pile stays readable.
-    const won = [...played.filter((id) => id === state.piles[winnerId][0]), ...played.filter((id) => id !== state.piles[winnerId][0]), ...pot]
-    piles[winnerId].push(...won)
-    wonCards = won.length
-    tricks[winnerId] += 1
-    pot = []
-  } else {
-    pot = [...pot, ...played]
+  if (state.specials) {
+    const reacting: QuartettState = {
+      ...state, phase: 'reacting', turnEndsAt: now + showTimeLeft(state, now) + REACT_MS,
+      specials: { ...state.specials, announced: { stat, autoPicked }, passed: [] },
+    }
+    return endReactions(reacting, now)
   }
-
-  const preferredNext = winnerId ?? playerId
-  const activeId = piles[preferredNext].length > 0 ? preferredNext : nextAlive(state, preferredNext, piles)
-
-  return {
-    ...state,
-    phase: 'reveal',
-    piles,
-    pot,
-    tricks,
-    activeId,
-    lastTrick: { round: state.round, stat, chooserId: playerId, plays, winnerId, wonCards, autoPicked },
-    turnEndsAt: null,
-    revealEndsAt: now + REVEAL_MS,
-  }
+  return settleTrick(state, stat, topCards(state), autoPicked, now)
 }
 
 /** Hand mode, step 1: the active player names the stat, then everyone lays a card. */
@@ -317,50 +551,21 @@ export function layCard(state: QuartettState, playerId: string, cardId: string, 
   if (!missingLayers(state).includes(playerId)) throw new QuartettMoveError('Du kannst gerade keine Karte legen.')
   if (!handCards(state, playerId).some((card) => card.id === cardId)) throw new QuartettMoveError('Diese Karte hast du nicht auf der Hand.')
   const next: QuartettState = { ...state, handMode: { ...handMode, laid: { ...handMode.laid, [playerId]: cardId } } }
-  return missingLayers(next).length === 0 ? settleHandTrick(next, now) : next
+  return missingLayers(next).length === 0
+    ? settleTrick(next, handMode.stat!, next.handMode!.laid, handMode.autoPicked, now)
+    : next
 }
 
-function settleHandTrick(state: QuartettState, now: number): QuartettState {
-  const handMode = state.handMode!
-  const stat = handMode.stat!
-  const contenders = alivePlayers(state)
-  const plays = contenders.map((id) => trickPlay(state, id, handMode.laid[id], stat))
-  const winnerId = trickWinner(plays)
-
-  // The next pile card takes the free place, so the other hand cards keep their position.
-  const piles = Object.fromEntries(state.seats.map((id) => {
-    const laid = handMode.laid[id]
-    if (!laid) return [id, state.piles[id]]
-    const hand = state.piles[id].slice(0, HAND_SIZE)
-    const [drawn, ...rest] = state.piles[id].slice(HAND_SIZE)
-    return [id, [...hand.flatMap((cardId) => cardId !== laid ? [cardId] : drawn ? [drawn] : []), ...rest]]
-  }))
-  const played = plays.map((play) => play.cardId)
-  const wonCards = winnerId ? played.length + state.pot.length : 0
-  const next = {
-    ...state,
-    piles,
-    pot: winnerId ? [] : [...state.pot, ...played],
-    tricks: winnerId ? { ...state.tricks, [winnerId]: state.tricks[winnerId] + 1 } : state.tricks,
-    handMode: { ...handMode, won: winnerId ? { ...handMode.won, [winnerId]: handMode.won[winnerId] + wonCards } : handMode.won },
-  }
-  const preferredNext = winnerId ?? state.activeId
-  return {
-    ...next,
-    phase: 'reveal',
-    activeId: piles[preferredNext].length > 0 ? preferredNext : nextAlive(state, preferredNext, piles),
-    lastTrick: { round: state.round, stat, chooserId: state.activeId, plays, winnerId, wonCards, autoPicked: handMode.autoPicked },
-    turnEndsAt: null,
-    revealEndsAt: now + REVEAL_MS,
-  }
+/** No further trick will follow the one that was just played. */
+function isDecided(state: QuartettState): boolean {
+  return alivePlayers(state).length <= 1 || state.round >= state.maxRounds || sprintWinner(state) !== null
 }
 
 /** Ends the reveal: either the next round starts or the game is over. */
 export function advance(state: QuartettState, { now = 0 }: { now?: number } = {}): QuartettState {
   if (state.phase !== 'reveal') return state
   const alive = alivePlayers(state)
-  const finished = alive.length <= 1 || state.round >= state.maxRounds || sprintWinner(state) !== null
-  if (finished) {
+  if (isDecided(state)) {
     const done: QuartettState = { ...state, phase: 'finished', turnEndsAt: null, revealEndsAt: null }
     // A last tied pot belongs to the only player still holding cards.
     if (!state.handMode && alive.length === 1 && done.pot.length > 0) {
@@ -376,29 +581,34 @@ export function advance(state: QuartettState, { now = 0 }: { now?: number } = {}
     turnEndsAt: now + TURN_MS,
     revealEndsAt: null,
     handMode: state.handMode ? { ...state.handMode, stat: null, autoPicked: false, laid: {} } : state.handMode,
+    specials: state.specials ? { ...state.specials, active: [], announced: null, passed: [] } : state.specials,
   }
 }
 
+/** The stat and card an automatic turn uses. With a flipped mattress the lowest value is the strongest. */
+function autoChoice(state: QuartettState, cards: Card[], stats: readonly StatKey[]): { stat: StatKey; card: Card } {
+  const sign = isFlipped(activeSpecials(state)) ? -1 : 1
+  return stats.flatMap((stat) => cards.map((card) => ({ stat, card })))
+    .reduce((best, option) => sign * statValue(option.card, option.stat) > sign * statValue(best.card, best.stat) ? option : best)
+}
+
 /**
- * Plays for whoever ran out of time or left: the strongest stat of the active player,
- * or in hand mode the strongest card for everyone who has not laid one yet.
+ * Plays for whoever ran out of time or left: the strongest stat of the active player, or in hand mode
+ * the strongest card for everyone who has not laid one yet. Never plays a Special Action.
  */
 export function autoPlay(state: QuartettState, { now = 0 }: { now?: number } = {}): QuartettState {
+  if (state.phase === 'reacting') return endReactions(state, now, true)
   if (state.phase === 'laying' && state.handMode?.stat) {
     const { stat } = state.handMode
-    return missingLayers(state).reduce((current, id) => layCard(current, id, bestCard(handCards(state, id), stat).id, { now }), state)
+    return missingLayers(state).reduce((current, id) => layCard(current, id, autoChoice(state, handCards(state, id), [stat]).card.id, { now }), state)
   }
   if (state.phase !== 'playing') return state
-  if (state.handMode) {
-    const hand = handCards(state, state.activeId)
-    if (hand.length === 0) return state
-    const stat = STAT_KEYS.reduce((best, key) =>
-      statValue(bestCard(hand, key), key) > statValue(bestCard(hand, best), best) ? key : best, STAT_KEYS[0])
-    return announceStat(state, state.activeId, stat, { now, autoPicked: true })
-  }
-  const card = topCard(state, state.activeId)
-  if (!card) return state
-  return playTrick(state, state.activeId, bestStat(card), { now, autoPicked: true })
+  const cards = handCards(state, state.activeId)
+  if (cards.length === 0) return state
+  const { stat } = autoChoice(state, cards, STAT_KEYS)
+  return state.handMode
+    ? announceStat(state, state.activeId, stat, { now, autoPicked: true })
+    : playTrick(state, state.activeId, stat, { now, autoPicked: true })
 }
 
 export function renamePlayer(state: QuartettState, playerId: string, name: string): QuartettState {

@@ -8,6 +8,7 @@ import {
 } from '@/lib/game-protocol'
 import { MAX_PLAYERS, type StatKey } from '@/lib/quartett-engine'
 import { getPlayerId } from '@/lib/room'
+import type { SpecialId } from '@/lib/specials'
 import { toast } from '@/hooks/use-toast'
 import type { Card } from '@/types'
 
@@ -190,14 +191,14 @@ export function useRoom(code: string, { joined, name }: { joined: boolean; name:
 
   // Fetch the own cards once per round.
   useEffect(() => {
-    if (!joined || !game || (game.phase !== 'playing' && game.phase !== 'laying') || !seatedInGame) return
+    if (!joined || !game || (game.phase !== 'playing' && game.phase !== 'reacting' && game.phase !== 'laying') || !seatedInGame) return
     if (hand?.round === game.round || handRoundRef.current === game.round) return
     handRoundRef.current = game.round
     void send({ action: 'sync', code }, { quiet: true })
   }, [joined, game, seatedInGame, hand?.round, code, send])
 
   // The server has no clock of its own: when a timer runs out, one client asks it to move on.
-  const deadline = game?.phase === 'reveal' ? game.revealEndsAt : game?.phase === 'playing' || game?.phase === 'laying' ? game.turnEndsAt : null
+  const deadline = game?.phase === 'reveal' ? game.revealEndsAt : game?.phase === 'playing' || game?.phase === 'reacting' || game?.phase === 'laying' ? game.turnEndsAt : null
   const tickSlot = useMemo(() => {
     if (!game || !room) return 0
     const watchers = [...game.seats, ...room.players.map((player) => player.id).filter((id) => !game.seats.includes(id))]
@@ -230,7 +231,17 @@ export function useRoom(code: string, { joined, name }: { joined: boolean; name:
     void run('lay', { action: 'lay', code, cardId, round: game.round })
   }, [game, busy, run, code])
 
-  const startGame = useCallback(() => run('start', { action: 'start', code }), [run, code])
+  const playSpecial = useCallback((special: SpecialId, stat?: StatKey) => {
+    if (!game || busy === 'special') return
+    void run('special', { action: 'special', code, special, stat, round: game.round })
+  }, [game, busy, run, code])
+
+  const pass = useCallback(() => {
+    if (!game || game.phase !== 'reacting' || busy === 'pass') return
+    void run('pass', { action: 'pass', code, round: game.round })
+  }, [game, busy, run, code])
+
+  const startGame = useCallback(() => run('start', { action: 'start', code, specials: true }), [run, code])
   const rematch = useCallback(() => run('rematch', { action: 'rematch', code }), [run, code])
   const updateSettings = useCallback((settings: Partial<RoomSettings>) => run('settings', { action: 'settings', code, settings }), [run, code])
   const saveLineup = useCallback((mode: ModeId, cardIds: string[]) => run('lineup', { action: 'lineup', code, mode, cardIds }), [run, code])
@@ -271,11 +282,15 @@ export function useRoom(code: string, { joined, name }: { joined: boolean; name:
     starting: busy === 'start',
     picking: busy === 'pick',
     laying: busy === 'lay',
+    /** A Special Action or a pass is on its way. */
+    reacting: busy === 'special' || busy === 'pass',
     rematching: busy === 'rematch',
     savingSettings: busy === 'settings',
     startGame,
     pick,
     lay,
+    playSpecial,
+    pass,
     rematch,
     updateSettings,
     /** Which cards of the own deck play with three or four players. */

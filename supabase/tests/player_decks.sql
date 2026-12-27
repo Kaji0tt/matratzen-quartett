@@ -3,9 +3,10 @@ BEGIN;
 INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
   ('9c000000-0000-0000-0000-000000000001', 'deck_a@example.invalid', '{"username":"mq_deck_a"}'),
   ('9c000000-0000-0000-0000-000000000002', 'deck_b@example.invalid', '{"username":"mq_deck_b"}');
-INSERT INTO public.cards (id, name, description, image_url, photographer_id, rarity, is_approved)
+INSERT INTO public.cards (id, name, description, image_url, photographer_id, rarity, is_approved,
+  stat_witterung, stat_flecken, stat_ambiente, stat_komfort, stat_charakter)
 SELECT ('9c000000-0000-0000-0000-0000000001' || lpad(n::TEXT, 2, '0'))::UUID, 'Deck test ' || n, 'Reserved regression test card',
-  'https://example.invalid/test.jpg', '9c000000-0000-0000-0000-000000000001', 'common', TRUE
+  'https://example.invalid/test.jpg', '9c000000-0000-0000-0000-000000000001', 'common', TRUE, 60, 50, 40, 40, 30
 FROM generate_series(1, 14) AS n;
 -- Everything but card 14, and card 1 twice.
 INSERT INTO public.user_cards (user_id, card_id)

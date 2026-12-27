@@ -3,7 +3,9 @@ import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { BalanceStatus } from '@/components/cards/BalanceStatus'
 import { StatInputs } from '@/components/cards/StatInputs'
+import { fitStats, statsFit } from '@/lib/card-balance'
 import { supabase } from '@/lib/supabase'
 import { errorMessage, submissionAction } from '@/lib/submissions'
 import { useAuthStore } from '@/store/auth-store'
@@ -180,17 +182,21 @@ function SubmissionItem({ submission: s, imageUrl, moderation, onChanged }: {
         <label className="block text-sm">Kartenname<Input maxLength={80} value={name} onChange={(e) => setName(e.target.value)} /></label>
         <label className="block text-sm">Kartentext<textarea className="mt-1 min-h-28 w-full rounded-lg border border-input bg-background p-3" maxLength={1000} value={description} onChange={(e) => setDescription(e.target.value)} /></label>
         <StatInputs value={stats} onChange={setStats} />
-        <p className="text-xs text-muted-foreground">Verbindliches Budget: maximal 300 Punkte, höchstens ein Wert über 85. Aktuell: {Object.values(stats).reduce((sum, v) => sum + v, 0)}.</p>
-        <label className="block text-sm">Seltenheit<select className="ml-3 rounded-lg bg-slate-900 p-3" value={rarity} onChange={(e) => setRarity(e.target.value as Rarity)}>
+        <label className="block text-sm">Seltenheit<select className="ml-3 rounded-lg bg-slate-900 p-3" value={rarity} onChange={(e) => {
+          const next = e.target.value as Rarity
+          setRarity(next)
+          setStats(fitStats(stats, next))
+        }}>
           <option value="common">Gewöhnlich</option><option value="rare">Selten</option><option value="epic">Episch</option><option value="legendary">Legendär</option>
         </select></label>
+        <BalanceStatus stats={stats} rarity={rarity} onFit={setStats} />
       </>}
       <label className="block text-sm">Rückmeldung an den Spieler (bei Ablehnung erforderlich)
         <textarea maxLength={1500} className="mt-1 min-h-20 w-full rounded-lg border border-input bg-background p-3" value={notes} onChange={(e) => setNotes(e.target.value)} />
       </label>
       <div className="flex flex-wrap gap-3">
         {s.status === 'pending_review' && <><Button variant="outline" onClick={() => act('save')}>Änderungen speichern</Button>
-          <Button onClick={() => act('approve')}>Freigeben & Kopie vergeben</Button></>}
+          <Button disabled={!stats || !statsFit(stats, rarity)} onClick={() => act('approve')}>Freigeben & Kopie vergeben</Button></>}
         <Button variant="destructive" disabled={notes.trim().length < 3} onClick={() => act('reject')}>Ablehnen</Button>
       </div>
     </fieldset>}

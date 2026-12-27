@@ -51,6 +51,17 @@ Der Spielbildschirm im Mehrspieler-Raum (`GameScreen`) zeigt eine Arena, in der 
 
 Wählt gerade jemand anderes, sind die eigenen Werte ausgegraut, und direkt darüber steht mit Schloss, wer auswählt. Unter jedem Namen zeigt ein Lebensbalken, wie nahe jemand am Ausscheiden ist (`src/lib/survival.ts`): ein Segment je Karte der Starthand, grün, ab der Hälfte orange, ab zwei Karten rot mit Totenkopf und Hinweis „Nur noch 2!“ oder „Letzte Karte!“. Im Modus „Handkarten“ fehlt der Balken, weil dort niemand vorzeitig ausscheidet. Test: `node --test tests/survival.test.mjs`.
 
+Die Grundwerte richten sich nach der Seltenheit (`src/lib/card-balance.ts`):
+
+| Seltenheit | Höchster Wert | Summe der fünf Werte |
+|---|---|---|
+| Gewöhnlich | 55–70 | 210–235 |
+| Selten | 75–84 | 230–250 |
+| Episch | 88–94 | 245–265 |
+| Legendär | 100 | 260–280 |
+
+Mit dem Zustand (bis +5) bleiben gewöhnliche Karten so bei höchstens 75 und epische unter 100. Wählt die Moderation oder der Karteneditor eine Seltenheit, rechnet `fitStats` die Werte in diesen Bereich um; ihre Rangfolge bleibt. Unpassende Werte lehnt die Datenbank ab (`private.check_card_balance`). Die Werte vor der Umstellung stehen in `private.card_stats_before_balancing`. Test: `node --test tests/card-balance.test.mjs`.
+
 Jede Karte bekommt beim Start eines Mehrspieler-Spiels einen eigenen Zustand: Der Server würfelt je Wert einen Modifikator von −5 bis +5 (`rollCardCopy`), genau wie bei Booster-Exemplaren. Er gilt nur für dieses Spiel, weil Gäste keine eigenen Exemplare besitzen; Katalog und Sammlungen bleiben unverändert. Kürzel und Summe stehen am Kartenfuß, die Änderung je Wert in den Wertezeilen. Ein Tipp auf eine offene Karte öffnet `CardDetailModal` mit Beschreibung, Werten, Zustand und Fundort.
 
 Eigene Decks (`/decks`, erreichbar über die Sammlung, `DeckBuilder`): Angemeldete stellen je Modus ein Deck aus ihrer Sammlung zusammen (12 Karten, „Schnell“ 8). Jede Karte ist pro Deck nur einmal erlaubt (Primärschlüssel von `deck_cards`), und nur vollständige Decks lassen sich speichern; beides prüft `save_deck`. Zu dritt oder viert passen nicht alle Karten: Dann spielen die stärksten, oder die Auswahl aus der Lobby (Aktion `lineup`, `LineupPicker`). Gäste und alle ohne vollständiges Deck bekommen ein Zufallsdeck ohne legendäre und mit sehr selten epischen Karten (`RANDOM_EPIC_CHANCE`). Die gemeinsamen Regeln stehen in `src/lib/deck.ts`, ausgeteilt wird in `dealHands`. Reihenfolge beim Bereitstellen: Migration, Edge Function, Frontend. SQL-Test: `supabase/tests/player_decks.sql`.
@@ -61,8 +72,8 @@ Special Actions (`src/lib/specials.ts`, Texte in `special-texts.ts`) schaltet ma
 
 | Aktion | Freischalten | Wirkung im laufenden Stich |
 |---|---|---|
-| Schutzschild | Ein Gegner sagt 3-mal in Folge einen Wert über 75 an (`HIGH_VALUE`) | Bei einer Niederlage bleibt die gespielte Karte. Sprint: Der Gewinner bekommt einen Stich weniger. Handkarten: Die Karte zählt für ihren Besitzer. |
-| Matratze wenden | 3 Stiche mit mindestens 50 Punkten Abstand zum Gewinnerwert verlieren, nicht zwingend hintereinander (`WIDE_GAP`) | Der niedrigste Wert gewinnt; zweimal Wenden hebt sich auf. |
+| Schutzschild | Ein Gegner sagt 3-mal in Folge einen Wert über 70 an (`HIGH_VALUE`) | Bei einer Niederlage bleibt die gespielte Karte. Sprint: Der Gewinner bekommt einen Stich weniger. Handkarten: Die Karte zählt für ihren Besitzer. |
+| Matratze wenden | 3 Stiche mit mindestens 45 Punkten Abstand zum Gewinnerwert verlieren, nicht zwingend hintereinander (`WIDE_GAP`) | Der niedrigste Wert gewinnt; zweimal Wenden hebt sich auf. |
 | Sperrmüll | 3 Stiche hintereinander verlieren | Ein Wert +30. Der zweite eigene Sperrmüll der Partie bringt +20, der dritte +10; danach ist er für diese Person verbraucht (`JUNK_BONUS`). |
 | All In | 3 Stiche hintereinander gewinnen | Auch die nächste Karte aller Beteiligten steht auf dem Spiel. Im Sprint zählt der Stich doppelt. |
 | Schöner Schuss | 5 Stiche hintereinander verlieren (Handkarten: 3) | Alle Werte der eigenen Karte zählen doppelt. |

@@ -36,8 +36,8 @@ test('without Special Actions nothing changes', () => {
   assert.equal(state.specials, null)
 })
 
-test('shield: three announced values above 75 in a row unlock it for the opponents', () => {
-  let state = game({ a: cards(76, 80, 90, 95), b: cards(40, 40, 40, 40), c: cards(45, 45, 45, 45) })
+test('shield: three announced values above 70 in a row unlock it for the opponents', () => {
+  let state = game({ a: cards(71, 80, 90, 95), b: cards(40, 40, 40, 40), c: cards(45, 45, 45, 45) })
   state = round(round(state))
   assert.deepEqual([specialProgress(state, 'b').shield, specialProgress(state, 'a').shield], [2, 0])
   const reveal = playTrick(state, 'a', 'komfort')
@@ -46,8 +46,8 @@ test('shield: three announced values above 75 in a row unlock it for the opponen
   assert.equal(reveal.lastTrick.revealMs, REVEAL_MS + UNLOCK_SHOW_MS)
 })
 
-test('shield: a value of exactly 75 ends the series, announcing the same stat no longer matters', () => {
-  let state = round(round(game({ a: cards(80, 80, 75, 60), b: cards(40, 40, 40, 40) })))
+test('shield: a value of exactly 70 ends the series, announcing the same stat no longer matters', () => {
+  let state = round(round(game({ a: cards(80, 80, 70, 60), b: cards(40, 40, 40, 40) })))
   state = round(state)
   assert.equal(specialProgress(state, 'b').shield, 0)
   assert.ok(!Object.values(state.specials.ready).flat().includes('shield'))
@@ -73,12 +73,12 @@ test('shield on the last card prevents being knocked out', () => {
   assert.equal(state.piles.a.length, 1)
 })
 
-test('flip: three tricks lost by 50 or more unlock it, also with closer ones in between', () => {
-  let state = game({ a: cards(70, 70, 70, 70, 70, 70), b: cards(20, 21, 20, 10, 10, 10), c: cards(60, 60, 60, 60, 60, 60) })
+test('flip: three tricks lost by 45 or more unlock it, also with closer ones in between', () => {
+  let state = game({ a: cards(70, 70, 70, 70, 70, 70), b: cards(25, 26, 25, 10, 10, 10), c: cards(60, 60, 60, 60, 60, 60) })
   state = round(state)
   assert.deepEqual(['a', 'b', 'c'].map((id) => specialProgress(state, id).flip), [0, 1, 0])
   state = round(state)
-  assert.equal(specialProgress(state, 'b').flip, 1, 'a gap of 49 neither counts nor resets')
+  assert.equal(specialProgress(state, 'b').flip, 1, 'a gap of 44 neither counts nor resets')
   state = round(round(state))
   assert.ok(state.specials.ready.b.includes('flip'))
   assert.ok(!state.specials.ready.a.includes('flip') && !state.specials.ready.c.includes('flip'))

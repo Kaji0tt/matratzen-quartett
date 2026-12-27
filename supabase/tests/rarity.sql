@@ -20,9 +20,12 @@ DO $$ BEGIN
 END $$;
 INSERT INTO auth.users (id,email,raw_user_meta_data) VALUES
   ('9a000000-0000-0000-0000-000000000001','rarity_test@example.invalid','{"username":"mq_rarity_test"}');
-INSERT INTO public.cards (name,description,image_url,photographer_id,rarity,is_approved)
+INSERT INTO public.cards (name,description,image_url,photographer_id,rarity,is_approved,
+  stat_witterung,stat_flecken,stat_ambiente,stat_komfort,stat_charakter)
 SELECT 'Rarity test ' || value::TEXT,'Reserved regression test card','https://example.invalid/test.jpg',
-  '9a000000-0000-0000-0000-000000000001',value,TRUE
+  '9a000000-0000-0000-0000-000000000001',value,TRUE,
+  CASE value WHEN 'common' THEN 70 WHEN 'rare' THEN 80 WHEN 'epic' THEN 90 ELSE 100 END,50,40,40,
+  CASE value WHEN 'common' THEN 20 ELSE 30 END
 FROM unnest(enum_range(NULL::public.rarity)) AS value;
 INSERT INTO public.booster_packs (
   id,name,price_coins,card_count,weight_common,weight_rare,weight_epic,weight_legendary

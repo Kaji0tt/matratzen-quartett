@@ -1,10 +1,10 @@
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { shuffle } from '../../../src/lib/quartett-engine.ts'
 import { MIN_DECK_CARDS, MODES, type RoomSettings } from '../../../src/lib/game-config.ts'
-import { ROOM_BROADCAST_EVENT, ROOM_CHANNEL_PREFIX, type GameRequest, type GameResponse } from '../../../src/lib/game-protocol.ts'
+import { ROOM_BROADCAST_EVENT, ROOM_CHANNEL_PREFIX, type GameRequest, type GameResponse, type RewardResponse } from '../../../src/lib/game-protocol.ts'
 import type { Card, Rarity } from '../../../src/types/index.ts'
 import {
-  applyAction, CODE_ALPHABET, createRoom, GameError, parseRequest, privateView, publicRoom, type RoomRecord,
+  applyAction, CODE_ALPHABET, createRoom, gameRewards, GameError, parseRequest, privateView, publicRoom, type RoomRecord,
 } from './logic.ts'
 
 /**
@@ -116,6 +116,35 @@ function respond(room: RoomRecord, request: GameRequest, serverNow: number) {
   return json(body)
 }
 
+/** Idempotent, so a request that failed halfway can simply be repeated. */
+async function recordRewards(admin: SupabaseClient, room: RoomRecord) {
+  const rewards = gameRewards(room)
+  if (rewards.length === 0) return
+  const { error } = await admin.from('game_rewards').upsert(rewards, { onConflict: 'game_id,player_id', ignoreDuplicates: true })
+  if (error) throw error
+}
+
+/**
+ * Credits a reward to the signed-in account. The room may already have moved on to a rematch
+ * or be gone: the row written at the end of the game is what counts.
+ */
+async function creditReward(admin: SupabaseClient, request: Extract<GameRequest, { action: 'reward' }>, authorization: string | null) {
+  const accessToken = authorization?.replace(/^Bearer\s+/i, '') ?? ''
+  const { data: { user } } = await admin.auth.getUser(accessToken)
+  if (!user) throw new GameError(401, 'Melde dich an, um Federkerne auf deinem Konto zu sammeln.')
+
+  const { data: row, error: roomError } = await admin.from('game_rooms').select('code,host_id,settings,players,game,notice,version').eq('code', request.code).maybeSingle()
+  if (roomError) throw roomError
+  if (row && (row as RoomRow).game?.id === request.gameId) await recordRewards(admin, toRecord(row as RoomRow))
+
+  const { data, error } = await admin.rpc('credit_game_reward', {
+    p_game_id: request.gameId, p_player_id: request.playerId, p_token_hash: await sha256(request.token), p_user_id: user.id,
+  })
+  if (error) throw error
+  if (!data) throw new GameError(409, 'Für dieses Spiel gibt es keine Belohnung auf diesem Konto.')
+  return json(data as RewardResponse)
+}
+
 async function createNewRoom(admin: SupabaseClient, request: Extract<GameRequest, { action: 'create' }>) {
   const tokenHash = await sha256(request.token)
   for (let attempt = 0; attempt < 6; attempt += 1) {
@@ -125,6 +154,10 @@ async function createNewRoom(admin: SupabaseClient, request: Extract<GameRequest
       const cutoff = new Date(Date.now() - ROOM_TTL_HOURS * 3_600_000).toISOString()
       background(admin.from('game_rooms').delete().lt('updated_at', cutoff).then(({ error: cleanupError }) => {
         if (cleanupError) console.error('room cleanup', cleanupError.message)
+      }))
+      // Guests keep their Federkerne in the browser; their rows are never credited.
+      background(admin.from('game_rewards').delete().is('credited_at', null).lt('created_at', cutoff).then(({ error: cleanupError }) => {
+        if (cleanupError) console.error('reward cleanup', cleanupError.message)
       }))
       return room
     }
@@ -156,6 +189,8 @@ Deno.serve(async (req: Request) => {
       return respond(room, request, Date.now())
     }
 
+    if (request.action === 'reward') return await creditReward(admin, request, req.headers.get('Authorization'))
+
     const tokenHash = request.action === 'peek' ? undefined : await sha256(request.token)
     let deck: Card[] | undefined
 
@@ -167,7 +202,7 @@ Deno.serve(async (req: Request) => {
 
       if (request.action === 'start' && !deck) deck = await loadDeck(admin, current.settings)
       const now = Date.now()
-      const result = applyAction(current, request, { now, tokenHash, deck })
+      const result = applyAction(current, request, { now, tokenHash, deck, gameId: crypto.randomUUID() })
       if (!result.changed) return respond(result.room, request, now)
 
       const next = { ...result.room, version: current.version + 1 }
@@ -183,6 +218,11 @@ Deno.serve(async (req: Request) => {
         .maybeSingle()
       if (writeError) throw writeError
       if (!written) continue // Someone else changed the room meanwhile: read again and retry.
+
+      // The move is saved; a failed write here is made up for by the `reward` action.
+      if (next.game?.phase === 'finished') {
+        await recordRewards(admin, next).catch((rewardError) => console.error('rewards', rewardError))
+      }
 
       background(broadcast(url, serviceKey, next, now).catch((broadcastError) => console.error('broadcast', broadcastError)))
       return respond(next, request, now)

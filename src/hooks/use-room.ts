@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { supabase } from '@/lib/supabase'
-import { callGame, GameApiError, sendAway, type GameCall } from '@/lib/game-api'
+import { callGame, GameApiError, sendAway, type GameCall as AnyGameCall } from '@/lib/game-api'
 import type { RoomSettings } from '@/lib/game-config'
 import {
   ROOM_BROADCAST_EVENT, ROOM_CHANNEL_PREFIX, type GameResponse, type PublicPlayer, type PublicRoom, type RoomBroadcast,
@@ -10,6 +10,8 @@ import { MAX_PLAYERS, type StatKey } from '@/lib/quartett-engine'
 import { getPlayerId } from '@/lib/room'
 import { toast } from '@/hooks/use-toast'
 import type { Card } from '@/types'
+
+type GameCall = Exclude<AnyGameCall, { action: 'reward' }>
 
 /**
  * One multiplayer room. The `game` edge function owns the rules and the hidden piles;

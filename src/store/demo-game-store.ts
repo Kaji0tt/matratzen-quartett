@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { BoosterPack, Card, Rarity } from '@/types'
+import { guaranteedRarity } from '@/lib/booster-odds'
 import { conditionForModifierTotal, getModifierTotal, rollCardStatModifiers } from '@/lib/card-condition'
 import type { MatchResult } from '@/lib/rewards'
 import { migrateDemoCards } from '@/lib/demo-card-migration'
@@ -254,11 +255,7 @@ export const useDemoGameStore = create<DemoGameState>()(
         if (cardPool.length === 0) throw new Error('In der Sammlung sind keine freigegebenen Karten verfügbar.')
 
         const cards = Array.from({ length: pack.card_count }, (_, index) => {
-          const guaranteedRank = pack.name.toLowerCase().includes('mega') && index === 0
-            ? rarityRank.rare
-            : pack.name.toLowerCase().includes('legendary') && index === 0
-              ? rarityRank.epic
-              : 0
+          const guaranteedRank = index === 0 ? rarityRank[guaranteedRarity(pack)] : 0
           const rarity = drawRarity(pack.rarity_weights, availableRarities, guaranteedRank)
           const candidates = cardPool.filter((card) => card.rarity === rarity)
           return candidates[Math.floor(Math.random() * candidates.length)]

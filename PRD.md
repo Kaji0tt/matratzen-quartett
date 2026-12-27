@@ -229,8 +229,8 @@ App
 ### Seltenheitsgewichtung (Standard Pack)
 | Seltenheit | Wahrscheinlichkeit | Elo-Wert |
 |---|---|---|
-| Gewöhnlich | 85% | 1× |
-| Selten | 10% | 8× |
+| Gewöhnlich | 78% | 1× |
+| Selten | 17% | 8× |
 | Episch | 4% | 20× |
 | Legendär | 1% | 50× |
 
@@ -238,7 +238,7 @@ App
 | Name | Preis | Karten | Besonderheit |
 |---|---|---|---|
 | Standard Pack | 100 🪙 | 5 | Basis-Wahrscheinlichkeiten |
-| Premium Pack | 225 🪙 | 7 | 2× erhöhte Rare-Chance |
+| Premium Pack | 225 🪙 | 7 | Erhöhte Chancen ab Selten |
 | Mega Pack | 350 🪙 | 10 | Garantiert ≥1 Rare |
 
 ### Münzquellen

@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Coins, Crown, Zap } from 'lucide-react'
 import { BoosterOpening } from '@/components/booster/BoosterOpening'
+import { DropOddsDialog } from '@/components/booster/DropOddsDialog'
 import { Sparks } from '@/components/booster/Sparks'
 import { useBoosterCarousel } from '@/components/booster/use-booster-carousel'
 import { PlayingCards } from '@/components/ui/playing-cards'
@@ -23,21 +24,21 @@ const BOOSTERS: BoosterPack[] = [
     id: '1', name: 'Standard Pack',
     description: 'Dein Einstieg in den Kiez. Fünf Fundstücke, unendlich viel Geschichte.',
     image_url: '', price_coins: 100, card_count: 5,
-    rarity_weights: { common: 85, rare: 10, epic: 4, legendary: 1 },
+    rarity_weights: { common: 78, rare: 17, epic: 4, legendary: 1 },
     is_available: true, limited_edition: false,
   },
   {
     id: '2', name: 'Premium Pack',
     description: 'Mehr Neon. Mehr Seltenes. Sieben Karten mit erhöhten Chancen auf die Schätze der Straße.',
     image_url: '', price_coins: 225, card_count: 7,
-    rarity_weights: { common: 70, rare: 20, epic: 8, legendary: 2 },
+    rarity_weights: { common: 61, rare: 28, epic: 8.5, legendary: 2.5 },
     is_available: true, limited_edition: false,
   },
   {
     id: '3', name: 'Mega Pack',
     description: 'Der große Straßenfund. Zehn Karten, davon mindestens eine selten oder besser.',
     image_url: '', price_coins: 350, card_count: 10,
-    rarity_weights: { common: 65, rare: 25, epic: 8, legendary: 2 },
+    rarity_weights: { common: 58, rare: 29, epic: 10, legendary: 3 },
     is_available: true, limited_edition: false,
   },
 ]
@@ -428,6 +429,7 @@ export function BoosterPage() {
             {user && livePacks.isError && <p role="alert">Die verfügbaren Booster konnten nicht geladen werden: {livePacks.error.message}</p>}
             {user && accountBalance.isError && <p role="alert">Dein Münzguthaben konnte nicht geladen werden: {accountBalance.error.message}</p>}
             {user && livePacks.isSuccess && boosterPacks.length === 0 && <p role="status">Aktuell sind keine Booster verfügbar.</p>}
+            {phase === 'selecting' && boosterPacks.length > 0 && <DropOddsDialog packs={boosterPacks} activeId={selected?.id} />}
             {boosterPacks.length > 0 && (
             <div ref={carouselRef} className="booster-pack-grid" role="group" aria-label="Booster-Pack auswählen">
               {boosterPacks.map((pack, index) => (

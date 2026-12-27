@@ -23,9 +23,9 @@ export function StreetPageHeader({ first, accent, subtitle, coins }: {
       </div>
       {coins !== undefined && (
         <div className="street-header__meta">
-          <Link to="/shop" className="home-wallet" aria-label="Zum Federkerne-Shop">
+          <Link to="/shop" className="home-wallet" aria-label="Zum Münzen-Shop">
             <Coins aria-hidden="true" />
-            <span role="status" aria-label={`Federkerne: ${coins}`}>{coins.toLocaleString('de-DE')}</span>
+            <span role="status" aria-label={`Münzen: ${coins}`}>{coins.toLocaleString('de-DE')}</span>
             <Plus aria-hidden="true" className="home-wallet__plus" />
           </Link>
         </div>

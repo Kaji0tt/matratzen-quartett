@@ -16,7 +16,7 @@ CREATE TABLE public.game_rewards (
 );
 
 COMMENT ON TABLE public.game_rewards IS
-  'Federkerne earned in multiplayer games. Only the game edge function (service role) reads or writes them.';
+  'Coins earned in multiplayer games. Only the game edge function (service role) reads or writes them.';
 
 CREATE INDEX game_rewards_open_idx ON public.game_rewards (created_at) WHERE credited_at IS NULL;
 CREATE INDEX game_rewards_user_idx ON public.game_rewards (user_id);

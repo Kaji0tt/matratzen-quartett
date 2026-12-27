@@ -968,18 +968,6 @@ main:has(.booster-viewport) { padding-bottom: env(safe-area-inset-bottom, 0px); 
 .training-intro__art { position: relative; width: 200px; flex-shrink: 0; margin-right: 28px; }
 .training-intro__card { height: 250px; width: 155px; margin: auto; transform: rotate(12deg); box-shadow: -22px 10px 0 -3px #24184f, -23px 10px 0 -2px #77cfff80, 0 0 50px #b84dff30; border-radius: 12px; }
 .training-intro__art > span { position: absolute; bottom: 0; right: -15px; font: italic 66px Impact, sans-serif; color: #f1dbff; text-shadow: 0 0 20px #bb6bff; transform: rotate(-10deg); }
-.training-modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-.training-mode { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 24px; text-align: left; transition: border-color 180ms, box-shadow 180ms; }
-.training-mode > svg { width: 28px; height: 28px; color: #b58aff; margin-bottom: 8px; }
-.training-mode strong { font-size: 21px; font-weight: 750; }
-.training-mode > span:not(.training-mode__check) { color: #b4a4ce; font-size: 13px; }
-.training-mode > b { color: #c5a6f2; font: 10px monospace; letter-spacing: 1px; margin-top: 8px; }
-.training-mode--stake > svg, .training-mode--stake > b { color: #ebc67c; }
-.training-mode.is-selected { border-color: #c599ff; box-shadow: 0 0 22px #a855f72b, inset 0 0 25px #a855f712; }
-.training-mode:not(:disabled):hover { border-color: #d5b5ff; }
-.training-mode__check { position: absolute; top: 22px; right: 22px; display: grid; place-items: center; width: 23px; height: 23px; border: 1px solid #b68ce855; border-radius: 50%; }
-.training-mode__check svg { width: 15px; height: 15px; }
-.is-selected .training-mode__check { color: #170e2c; background: #c599ff; }
 .training-start { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 8px 0 28px; }
 .training-start > span { color: #ac9bbf; font-size: 11px; }
 .training-rules { border-top: 1px solid #ad89dd26; padding-top: 22px; }
@@ -1016,11 +1004,6 @@ main:has(.booster-viewport) { padding-bottom: env(safe-area-inset-bottom, 0px); 
   .training-intro__card { width: 95px; height: 155px; }
   .training-intro__card .street-card__stats, .training-intro__card .street-card__location, .training-intro__card .street-card__footer { display: none; }
   .training-intro__art > span { right: -8px; font-size: 44px; }
-  .training-mode { padding: 18px 14px; border-radius: 18px; }
-  .training-mode strong { font-size: 17px; }
-  .training-mode > span:not(.training-mode__check) { font-size: 12px; }
-  .training-mode > b { font-size: 9px; letter-spacing: 0; }
-  .training-mode__check { top: 18px; right: 14px; }
   .training-rules ol { grid-template-columns: 1fr; gap: 12px; }
   .training-hand { grid-template-columns: 1fr; }
   .training-playing-card { width: 190px; }
@@ -1031,7 +1014,6 @@ main:has(.booster-viewport) { padding-bottom: env(safe-area-inset-bottom, 0px); 
   .training-intro__art { display: none; }
   .training-intro h2 { font-size: 27px; }
   .training-intro p { max-width: none; }
-  .training-modes { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) {
   .street-screen *, .street-card-dialog { animation: none !important; transition: none !important; }

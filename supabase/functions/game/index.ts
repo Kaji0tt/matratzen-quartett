@@ -19,6 +19,8 @@ const cors = {
 }
 
 const ROOM_TTL_HOURS = 12
+/** Guests can still claim their coins after creating an account; matches MAX_AGE_MS in pending-rewards.ts. */
+const REWARD_TTL_HOURS = 7 * 24
 const MAX_WRITE_ATTEMPTS = 4
 
 type RoomRow = {
@@ -131,7 +133,7 @@ async function recordRewards(admin: SupabaseClient, room: RoomRecord) {
 async function creditReward(admin: SupabaseClient, request: Extract<GameRequest, { action: 'reward' }>, authorization: string | null) {
   const accessToken = authorization?.replace(/^Bearer\s+/i, '') ?? ''
   const { data: { user } } = await admin.auth.getUser(accessToken)
-  if (!user) throw new GameError(401, 'Melde dich an, um Federkerne auf deinem Konto zu sammeln.')
+  if (!user) throw new GameError(401, 'Melde dich an, um Münzen auf deinem Konto zu sammeln.')
 
   const { data: row, error: roomError } = await admin.from('game_rooms').select('code,host_id,settings,players,game,notice,version').eq('code', request.code).maybeSingle()
   if (roomError) throw roomError
@@ -155,8 +157,8 @@ async function createNewRoom(admin: SupabaseClient, request: Extract<GameRequest
       background(admin.from('game_rooms').delete().lt('updated_at', cutoff).then(({ error: cleanupError }) => {
         if (cleanupError) console.error('room cleanup', cleanupError.message)
       }))
-      // Guests keep their Federkerne in the browser; their rows are never credited.
-      background(admin.from('game_rewards').delete().is('credited_at', null).lt('created_at', cutoff).then(({ error: cleanupError }) => {
+      const rewardCutoff = new Date(Date.now() - REWARD_TTL_HOURS * 3_600_000).toISOString()
+      background(admin.from('game_rewards').delete().is('credited_at', null).lt('created_at', rewardCutoff).then(({ error: cleanupError }) => {
         if (cleanupError) console.error('reward cleanup', cleanupError.message)
       }))
       return room

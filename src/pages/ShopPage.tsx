@@ -5,8 +5,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { useDemoGameStore } from '@/store/demo-game-store'
 
 const demoOffers = [
-  { id: 'demo-small', title: 'Handvoll Federkerne', amount: 250, price: 'Demo-Angebot A' },
-  { id: 'demo-large', title: 'Ganze Matratze voll Federkerne', amount: 1000, price: 'Demo-Angebot B' },
+  { id: 'demo-small', title: 'Handvoll Münzen', amount: 250, price: 'Demo-Angebot A' },
+  { id: 'demo-large', title: 'Großer Münzbeutel', amount: 1000, price: 'Demo-Angebot B' },
 ]
 
 export function ShopPage() {
@@ -63,7 +63,7 @@ export function ShopPage() {
               <CardDescription>{offer.price} · nur zur Vorschau</CardDescription>
             </CardHeader>
             <CardContent>
-              <p className="mb-4 text-2xl font-bold text-amber-300">{offer.amount.toLocaleString('de-DE')} Federkerne</p>
+              <p className="mb-4 text-2xl font-bold text-amber-300">{offer.amount.toLocaleString('de-DE')} Münzen</p>
               <Button className="w-full" variant="outline" onClick={() => beginCheckout(offer.id)}>
                 Sandbox-Vorgang starten
               </Button>

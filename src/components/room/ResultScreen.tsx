@@ -16,6 +16,7 @@ export function ResultScreen({ room, onLeave }: { room: Room; onLeave: () => voi
   const [hideAccountOffer, setHideAccountOffer] = useState(false)
   const me = room.me
   const reward = useGameReward(room.room!.code, game, me)
+  const waiting = reward?.state === 'guest' ? reward.waiting : 0
   const top = game.winners
   const iWon = top.includes(me)
   const shared = top.length > 1
@@ -64,7 +65,7 @@ export function ResultScreen({ room, onLeave }: { room: Room; onLeave: () => voi
           <Coins aria-hidden="true" />
           {reward.state === 'failed'
             ? <>Belohnung noch nicht gutgeschrieben <button type="button" onClick={reward.retry}>Nochmal versuchen</button></>
-            : <><strong>+{formatCurrency(reward.amount)}</strong>{reward.state === 'pending' && ' …'}</>}
+            : <><strong>+{formatCurrency(reward.amount)}</strong>{reward.state === 'pending' ? ' …' : reward.state === 'guest' ? ' · nur mit Konto' : ''}</>}
         </p>
       )}
 
@@ -98,8 +99,12 @@ export function ResultScreen({ room, onLeave }: { room: Room; onLeave: () => voi
           <div className="play-keep__row">
             <span className="play-keep__icon" aria-hidden="true"><Gift /></span>
             <div>
-              <h2 id="keep-cards">{iWon ? 'Dein Sieg verdient ein Pack' : 'Hol dir deine eigenen Karten'}</h2>
-              <p>Mit Konto bekommst du 500 Federkerne zum Start für deine ersten Booster und baust deine Sammlung auf.</p>
+              <h2 id="keep-cards">{waiting > 0 ? `Sichere dir deine ${formatCurrency(waiting)}` : 'Hol dir deine eigenen Karten'}</h2>
+              <p>
+                {waiting > 0
+                  ? 'Münzen werden nur mit Konto gutgeschrieben. Leg eins an, dann bekommst du sie zusätzlich zu 500 Startmünzen.'
+                  : 'Mit Konto bekommst du 500 Startmünzen für deine ersten Booster und baust deine Sammlung auf.'}
+              </p>
             </div>
           </div>
           <div className="play-keep__actions">

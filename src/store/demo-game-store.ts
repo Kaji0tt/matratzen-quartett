@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { BoosterPack, Card, Rarity } from '@/types'
 import { conditionForModifierTotal, getModifierTotal, rollCardStatModifiers } from '@/lib/card-condition'
-import { MATCH_REWARDS, type MatchResult } from '@/lib/rewards'
+import type { MatchResult } from '@/lib/rewards'
 import { migrateDemoCards } from '@/lib/demo-card-migration'
 import { toast } from '@/hooks/use-toast'
 
@@ -35,20 +35,12 @@ export interface DemoCheckout {
   createdAt: string
 }
 
-export type DemoMatchMode = 'quick' | 'stake'
 export type DemoMatchResult = MatchResult
-
-/** Bet in the stake mode. It comes back double on a win and in full on a draw. */
-export const DEMO_STAKE = 50
-
-export function demoPayout(stake: number, result: DemoMatchResult): number {
-  return MATCH_REWARDS[result] + (result === 'win' ? 2 * stake : result === 'draw' ? stake : 0)
-}
 
 interface ActiveDemoMatch {
   id: string
-  mode: DemoMatchMode
-  stake: number
+  /** Only on matches started before training became free; refunded when recovered. */
+  stake?: number
 }
 
 interface DemoGameState {
@@ -70,10 +62,8 @@ interface DemoGameState {
   addCard: (card: Card) => boolean
   openBooster: (pack: BoosterPack, requestId: string, collection: Card[]) => Card[]
   claimDailyReward: () => boolean
-  startMatch: (matchId: string, mode: DemoMatchMode) => boolean
+  startMatch: (matchId: string) => boolean
   finishMatch: (matchId: string, result: DemoMatchResult) => boolean
-  /** Pays a guest for a finished multiplayer game, once per game. */
-  creditGame: (gameId: string, result: DemoMatchResult) => void
   cancelMatch: (matchId: string) => void
   recoverAbandonedMatches: () => void
   startCheckout: (offer: string) => DemoCheckout
@@ -275,7 +265,7 @@ export const useDemoGameStore = create<DemoGameState>()(
           || pack.card_count > 20
           || weights.some((weight) => !Number.isFinite(weight) || weight < 0)
         ) throw new Error('Die Booster-Konfiguration ist ungültig.')
-        if (state.coins < pack.price_coins) throw new Error('Dafür hast du nicht genug Federkerne.')
+        if (state.coins < pack.price_coins) throw new Error('Dafür hast du nicht genug Münzen.')
 
         const cardPool = [...new Map(
           [...state.cards, ...collection]
@@ -339,69 +329,46 @@ export const useDemoGameStore = create<DemoGameState>()(
         }))
         return true
       },
-      startMatch: (matchId, mode) => {
+      startMatch: (matchId) => {
         const state = get()
         if (
           !matchId
           || state.completedMatchIds.includes(matchId)
           || state.activeMatches.some((match) => match.id === matchId)
         ) return false
-        const stake = mode === 'stake' ? DEMO_STAKE : 0
-        if (state.coins < stake) return false
         set((current) => ({
-          coins: current.coins - stake,
-          activeMatches: [...current.activeMatches, { id: matchId, mode, stake }],
-          events: addEvent(current.events, makeEvent('game_started', { mode, opponent: 'simulated' })),
+          activeMatches: [...current.activeMatches, { id: matchId }],
+          events: addEvent(current.events, makeEvent('game_started', { opponent: 'simulated' })),
         }))
         return true
       },
       finishMatch: (matchId, result) => {
-        const activeMatch = get().activeMatches.find((match) => match.id === matchId)
-        if (!activeMatch || get().completedMatchIds.includes(matchId)) return false
-        const reward = demoPayout(activeMatch.stake, result)
+        if (!get().activeMatches.some((match) => match.id === matchId) || get().completedMatchIds.includes(matchId)) return false
         set((state) => ({
-          coins: state.coins + reward,
           roundsPlayed: state.roundsPlayed + 1,
           wins: state.wins + Number(result === 'win'),
           losses: state.losses + Number(result === 'loss'),
           draws: state.draws + Number(result === 'draw'),
           completedMatchIds: [...state.completedMatchIds, matchId].slice(-500),
           activeMatches: state.activeMatches.filter((match) => match.id !== matchId),
-          events: addEvent(state.events, makeEvent('game_finished', {
-            mode: activeMatch.mode,
-            result,
-            reward,
-          })),
+          events: addEvent(state.events, makeEvent('game_finished', { result })),
         }))
         return true
       },
-      creditGame: (gameId, result) => set((state) => {
-        if (state.completedMatchIds.includes(gameId)) return state
-        const reward = MATCH_REWARDS[result]
-        return {
-          coins: state.coins + reward,
-          roundsPlayed: state.roundsPlayed + 1,
-          wins: state.wins + Number(result === 'win'),
-          losses: state.losses + Number(result === 'loss'),
-          draws: state.draws + Number(result === 'draw'),
-          completedMatchIds: [...state.completedMatchIds, gameId].slice(-500),
-          events: addEvent(state.events, makeEvent('game_finished', { mode: 'multiplayer', result, reward })),
-        }
-      }),
       cancelMatch: (matchId) => set((state) => {
         const match = state.activeMatches.find((active) => active.id === matchId)
         if (!match) return state
         return {
-          coins: state.coins + match.stake,
+          coins: state.coins + (match.stake ?? 0),
           activeMatches: state.activeMatches.filter((active) => active.id !== matchId),
-          events: addEvent(state.events, makeEvent('game_abandoned', { mode: match.mode })),
+          events: addEvent(state.events, makeEvent('game_abandoned')),
         }
       }),
       recoverAbandonedMatches: () => set((state) => {
         if (state.activeMatches.length === 0) return state
-        const refundedStake = state.activeMatches.reduce((sum, match) => sum + match.stake, 0)
+        const refundedStake = state.activeMatches.reduce((sum, match) => sum + (match.stake ?? 0), 0)
         const events = state.activeMatches.reduce(
-          (all, match) => addEvent(all, makeEvent('game_abandoned', { mode: match.mode, recovered: true })),
+          (all) => addEvent(all, makeEvent('game_abandoned', { recovered: true })),
           state.events,
         )
         return { coins: state.coins + refundedStake, activeMatches: [], events }

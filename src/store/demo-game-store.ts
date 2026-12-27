@@ -20,7 +20,6 @@ export type DemoEventName =
   | 'shop_opened'
   | 'checkout_started'
   | 'checkout_resolved'
-  | 'daily_challenge_completed'
 
 export interface DemoEvent {
   name: DemoEventName
@@ -53,7 +52,6 @@ interface DemoGameState {
   draws: number
   boostersOpened: number
   cardsContributed: number
-  lastDailyReward: string | null
   completedMatchIds: string[]
   activeMatches: ActiveDemoMatch[]
   boosterRequests: Record<string, string[]>
@@ -61,7 +59,6 @@ interface DemoGameState {
   track: (name: DemoEventName, properties?: DemoEvent['properties']) => void
   addCard: (card: Card) => boolean
   openBooster: (pack: BoosterPack, requestId: string, collection: Card[]) => Card[]
-  claimDailyReward: () => boolean
   startMatch: (matchId: string) => boolean
   finishMatch: (matchId: string, result: DemoMatchResult) => boolean
   cancelMatch: (matchId: string) => void
@@ -171,10 +168,6 @@ function starterCards(): Card[] {
   }))
 }
 
-export function getDemoDayKey(date = new Date()): string {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
-}
-
 function drawRarity(
   weights: BoosterPack['rarity_weights'],
   availableRarities: ReadonlySet<Rarity>,
@@ -213,7 +206,6 @@ export const useDemoGameStore = create<DemoGameState>()(
       draws: 0,
       boostersOpened: 0,
       cardsContributed: 0,
-      lastDailyReward: null,
       completedMatchIds: [],
       activeMatches: [],
       boosterRequests: {},
@@ -319,15 +311,6 @@ export const useDemoGameStore = create<DemoGameState>()(
           events: addEvent(current.events, event),
         }))
         return received
-      },
-      claimDailyReward: () => {
-        if (get().lastDailyReward === getDemoDayKey()) return false
-        set((state) => ({
-          coins: state.coins + 50,
-          lastDailyReward: getDemoDayKey(),
-          events: addEvent(state.events, makeEvent('daily_challenge_completed')),
-        }))
-        return true
       },
       startMatch: (matchId) => {
         const state = get()

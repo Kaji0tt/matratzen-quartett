@@ -952,12 +952,6 @@ main:has(.booster-viewport) { padding-bottom: env(safe-area-inset-bottom, 0px); 
 .collection-carousel__facts dd { flex: 1; min-width: 0; margin: 0; color: #f1eafa; font-weight: 600; overflow-wrap: anywhere; }
 .collection-carousel__status { margin: 8px 0 0; color: #ffe08a; font-size: 13px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
 .street-card-dialog > button { top: 0; right: 0; display: grid; place-items: center; width: 28px; height: 28px; color: white; }
-.training-daily { display: flex; align-items: center; gap: 16px; padding: 18px 22px; margin-bottom: 24px; }
-.training-daily__icon { width: 28px; height: 28px; color: #f3c66d; flex-shrink: 0; }
-.training-daily > div { flex: 1; }
-.training-daily h2 { font-size: 14px; font-weight: 750; }
-.training-daily p { margin-top: 4px; font-size: 12px; color: #b4a4ce; }
-.training-reward { flex-shrink: 0; color: #f6d78a; background: #dca53912; border-color: #e9bc5a40; }
 .training-intro { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 32px; overflow: hidden; background: radial-gradient(ellipse at 85% 50%, #7621b75c, transparent 60%), linear-gradient(130deg, #181039, #080c23) padding-box, linear-gradient(120deg, #ac87ff99, #60468933) border-box; }
 .training-intro > div:first-child { z-index: 1; }
 .training-intro h2 { margin: 22px 0 12px; font: italic 36px/1.15 "Arial Black", sans-serif; letter-spacing: -1.5px; }
@@ -994,9 +988,6 @@ main:has(.booster-viewport) { padding-bottom: env(safe-area-inset-bottom, 0px); 
   .collection-search-row { grid-template-columns: 52px minmax(0, 1fr) 52px; gap: 8px; }
   .collection-search { font-size: 13px; }
   .street-header__meta .home-wallet { min-width: 85px; padding: 8px; gap: 6px; }
-  .training-daily { flex-wrap: wrap; gap: 12px; padding: 18px; }
-  .training-daily > div { min-width: 180px; }
-  .training-reward { width: 100%; }
   .training-intro { padding: 24px 20px; gap: 4px; }
   .training-intro h2 { font-size: 25px; letter-spacing: -1px; }
   .training-intro p { font-size: 11px; max-width: 170px; }

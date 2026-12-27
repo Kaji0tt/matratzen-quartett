@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { Coins, Crown, Plus } from 'lucide-react'
+import { Coins, Crown } from 'lucide-react'
 import { useFittedWordmark } from '@/hooks/use-fitted-wordmark'
 
 export function StreetPageHeader({ first, accent, subtitle, coins }: {
@@ -23,10 +23,9 @@ export function StreetPageHeader({ first, accent, subtitle, coins }: {
       </div>
       {coins !== undefined && (
         <div className="street-header__meta">
-          <Link to="/shop" className="home-wallet" aria-label="Zum Münzen-Shop">
+          <Link to="/coins" className="home-wallet" aria-label={`${coins} Münzen, so verdienst du mehr`}>
             <Coins aria-hidden="true" />
-            <span role="status" aria-label={`Münzen: ${coins}`}>{coins.toLocaleString('de-DE')}</span>
-            <Plus aria-hidden="true" className="home-wallet__plus" />
+            <span>{coins.toLocaleString('de-DE')}</span>
           </Link>
         </div>
       )}

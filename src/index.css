@@ -1448,3 +1448,21 @@ button.deck-button:disabled, .street-screen button.deck-button:disabled { opacit
   .collection-booster-link > svg { display: none; }
 }
 .deck-overlay .deck-hint { margin: 0 0 14px; }
+
+/* How to earn coins */
+.coins-screen { max-width: 480px; }
+.coins-balance { display: flex; align-items: center; gap: 12px; padding: 16px 18px; border: 1px solid #fcd34d59; border-radius: 16px; background: linear-gradient(120deg, #3a2a1466, #1c1436); color: #d7c7e9; font-size: 14px; }
+.coins-balance svg { width: 24px; height: 24px; color: #fbbf24; }
+.coins-balance strong { margin-left: auto; color: #fde68a; font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.coin-sources { display: grid; gap: 10px; }
+.coin-source { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border: 1px solid #ab7de440; border-radius: 16px; background: #1c1436; }
+.coin-source__icon { display: grid; place-items: center; flex: none; width: 42px; height: 42px; border-radius: 12px; background: #ffffff0f; color: #c69afc; }
+.coin-source__icon svg { width: 21px; height: 21px; }
+.coin-source__text { display: grid; gap: 2px; min-width: 0; color: #b4a4ce; font-size: 13px; }
+.coin-source__text b { color: #f5f3ff; font-size: 15px; }
+.coin-source__amount { margin-left: auto; color: #fde68a; font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.coins-play { width: 100%; justify-content: center; }
+.coins-account { display: grid; justify-items: start; gap: 10px; margin-top: 24px; padding: 20px; }
+.coins-account h2 { font-size: 17px; font-weight: 750; }
+.coins-account p { color: #b4a4ce; font-size: 13px; line-height: 1.6; }
+.coins-boosters { display: flex; margin-top: 16px; }

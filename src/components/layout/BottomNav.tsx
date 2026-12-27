@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router-dom'
-import { Home, Package, BookOpen, ArrowLeftRight, Trophy, Store, Swords } from 'lucide-react'
+import { Home, Package, BookOpen, ArrowLeftRight, Trophy, Coins, Swords } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 const items = [
@@ -7,7 +7,7 @@ const items = [
   { href: '/boosters', label: 'Booster', icon: Package },
   { href: '/collection', label: 'Sammlung', icon: BookOpen },
   { href: '/training', label: 'Training', icon: Swords },
-  { href: '/shop', label: 'Shop', icon: Store },
+  { href: '/coins', label: 'Münzen', icon: Coins },
   { href: '/trading', label: 'Handel', icon: ArrowLeftRight },
   { href: '/leaderboard', label: 'Rangliste', icon: Trophy },
 ]

@@ -38,7 +38,7 @@ export function HomePage() {
             <span><span>MATRATZEN</span><br />QUARTETT</span>
           </h1>
           <div className="play-home__meta">
-            <Link to="/shop" className="play-wallet" aria-label={isLoading ? 'Münzen werden geladen' : `Münzen: ${coins}, zum Shop`}>
+            <Link to="/coins" className="play-wallet" aria-label={isLoading ? 'Münzen werden geladen' : `Münzen: ${coins}, so verdienst du mehr`}>
               <Coins aria-hidden="true" />
               {isLoading ? '…' : coins.toLocaleString('de-DE')}
             </Link>

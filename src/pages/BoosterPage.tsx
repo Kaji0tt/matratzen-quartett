@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } fr
 import { useReducedMotion } from 'framer-motion'
 import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Coins, Crown, Plus, Zap } from 'lucide-react'
+import { Coins, Crown, Zap } from 'lucide-react'
 import { BoosterOpening } from '@/components/booster/BoosterOpening'
 import { Sparks } from '@/components/booster/Sparks'
 import { useBoosterCarousel } from '@/components/booster/use-booster-carousel'
@@ -28,28 +28,21 @@ const BOOSTERS: BoosterPack[] = [
   },
   {
     id: '2', name: 'Premium Pack',
-    description: 'Mehr Neon. Mehr Seltenes. Erhöhte Chancen auf die Schätze der Straße.',
-    image_url: '', price_coins: 250, card_count: 5,
+    description: 'Mehr Neon. Mehr Seltenes. Sieben Karten mit erhöhten Chancen auf die Schätze der Straße.',
+    image_url: '', price_coins: 225, card_count: 7,
     rarity_weights: { common: 70, rare: 20, epic: 8, legendary: 2 },
     is_available: true, limited_edition: false,
   },
   {
     id: '3', name: 'Mega Pack',
     description: 'Der große Straßenfund. Zehn Karten, davon mindestens eine selten oder besser.',
-    image_url: '', price_coins: 400, card_count: 10,
+    image_url: '', price_coins: 350, card_count: 10,
     rarity_weights: { common: 65, rare: 25, epic: 8, legendary: 2 },
     is_available: true, limited_edition: false,
   },
-  {
-    id: '4', name: 'Legendary Pack',
-    description: 'Für die Legenden des Kiezes. Mindestens eine epische oder legendäre Karte.',
-    image_url: '', price_coins: 1000, card_count: 5,
-    rarity_weights: { common: 20, rare: 40, epic: 30, legendary: 10 },
-    is_available: true, limited_edition: true,
-  },
 ]
 
-const PACK_STYLES = ['cyan', 'violet', 'pink', 'gold'] as const
+const PACK_STYLES = ['cyan', 'violet', 'pink'] as const
 type Phase = 'selecting' | 'opening' | 'charging' | 'burst' | 'revealing'
 const GRID_FLIGHT_MS = 620
 const RARITIES: Rarity[] = ['common', 'rare', 'epic', 'legendary']
@@ -403,20 +396,12 @@ export function BoosterPage() {
             <span>von der Straße</span>
           </h1>
         </div>
-        {user ? (
-          <div className="home-wallet booster-wallet" aria-label="Dein Münzguthaben">
-            <Coins aria-hidden="true" />
-            <span role="status" aria-label={`Münzen: ${accountBalance.isSuccess ? coins : 'lädt'}`}>
-              {accountBalance.isSuccess ? coins.toLocaleString('de-DE') : '…'}
-            </span>
-          </div>
-        ) : (
-          <Link to="/shop" className="home-wallet booster-wallet" aria-label="Zum Münzen-Shop">
-            <Coins aria-hidden="true" />
-            <span role="status" aria-label={`Münzen: ${coins}`}>{coins.toLocaleString('de-DE')}</span>
-            <Plus aria-hidden="true" className="home-wallet__plus" />
-          </Link>
-        )}
+        <Link to="/coins" className="home-wallet booster-wallet" aria-label="Münzen, so verdienst du mehr">
+          <Coins aria-hidden="true" />
+          <span role="status" aria-label={`Münzen: ${!user || accountBalance.isSuccess ? coins : 'lädt'}`}>
+            {!user || accountBalance.isSuccess ? coins.toLocaleString('de-DE') : '…'}
+          </span>
+        </Link>
       </header>
 
       <section
@@ -464,9 +449,7 @@ export function BoosterPage() {
                       else if (user && !accountBalance.isSuccess) toast({ title: 'Dein Münzguthaben ist noch nicht verfügbar.', variant: 'destructive' })
                       else if (!canAfford) toast({
                         title: 'Nicht genug Münzen',
-                        description: user
-                          ? `Dir fehlen ${selected.price_coins - coins} Münzen.`
-                          : `Dir fehlen ${selected.price_coins - coins} Münzen. Du kannst sie über das Guthaben im Header aufladen.`,
+                        description: `Dir fehlen ${selected.price_coins - coins} Münzen. Tippe oben auf dein Guthaben, um zu sehen, wie du sie verdienst.`,
                         variant: 'destructive',
                       })
                       else if (selected.is_available) void handleOpen()

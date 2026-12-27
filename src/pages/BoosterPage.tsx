@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Coins, Crown, Plus, Zap } from 'lucide-react'
 import { BoosterOpening } from '@/components/booster/BoosterOpening'
+import { Sparks } from '@/components/booster/Sparks'
 import { useBoosterCarousel } from '@/components/booster/use-booster-carousel'
 import { PlayingCards } from '@/components/ui/playing-cards'
 import { useDemoGameStore } from '@/store/demo-game-store'
@@ -15,7 +16,7 @@ import { toast } from '@/hooks/use-toast'
 import { useFittedWordmark } from '@/hooks/use-fitted-wordmark'
 import { useViewportFit } from '@/hooks/use-viewport-fit'
 import type { Json } from '@/types/database-gen'
-import type { BoosterPack, Card } from '@/types'
+import type { BoosterPack, Card, Rarity } from '@/types'
 
 const BOOSTERS: BoosterPack[] = [
   {
@@ -51,6 +52,8 @@ const BOOSTERS: BoosterPack[] = [
 const PACK_STYLES = ['cyan', 'violet', 'pink', 'gold'] as const
 type Phase = 'selecting' | 'opening' | 'charging' | 'burst' | 'revealing'
 const GRID_FLIGHT_MS = 620
+const RARITIES: Rarity[] = ['common', 'rare', 'epic', 'legendary']
+const BURST_MS: Record<Rarity, number> = { common: 560, rare: 700, epic: 900, legendary: 1200 }
 
 function readCardIds(result: Json): string[] {
   if (typeof result !== 'object' || result === null || Array.isArray(result)) {
@@ -126,6 +129,7 @@ export function BoosterPage() {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const { carouselRef, activeIndex, setActiveIndex, isCarouselMoving, selectItem: selectPack } = useBoosterCarousel(phase === 'selecting')
   const [cards, setCards] = useState<Card[]>([])
+  const bestRarity = RARITIES[Math.max(0, ...cards.map(card => RARITIES.indexOf(card.rarity)))]
   const purchaseLock = useRef(false)
   const openingRequestId = useRef<string | null>(null)
   const pullStart = useRef<{ x: number; y: number; pointerId: number; pulling: boolean; maxDistance: number } | null>(null)
@@ -252,10 +256,10 @@ export function BoosterPage() {
     const nextPhase = phase === 'opening' ? 'charging' : phase === 'charging' ? 'burst' : 'revealing'
     // Animation completion drives the impact; keep a timeout if motion is disabled mid-flight.
     const duration = reduceMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      ? 40 : phase === 'opening' ? 180 : phase === 'charging' ? GRID_FLIGHT_MS + 100 : 560
+      ? 40 : phase === 'opening' ? 180 : phase === 'charging' ? GRID_FLIGHT_MS + 100 : BURST_MS[bestRarity]
     const timer = window.setTimeout(() => setPhase(nextPhase), duration)
     return () => window.clearTimeout(timer)
-  }, [phase, reduceMotion])
+  }, [phase, reduceMotion, bestRarity])
 
   useEffect(() => {
     if (phase === 'revealing') headingRef.current?.focus()
@@ -416,8 +420,8 @@ export function BoosterPage() {
       </header>
 
       <section
-        className={`booster-stage booster-stage--${phase}`}
-        style={{ '--grid-flight': `${GRID_FLIGHT_MS}ms` } as CSSProperties}
+        className={`booster-stage booster-stage--${phase}${cards.length > 0 ? ` booster-stage--drop-${bestRarity}` : ''}`}
+        style={{ '--grid-flight': `${GRID_FLIGHT_MS}ms`, '--burst': `${BURST_MS[bestRarity]}ms` } as CSSProperties}
         aria-label="Booster-Bühne"
         aria-busy={isSubmitting || (phase !== 'selecting' && phase !== 'revealing')}
       >
@@ -432,6 +436,7 @@ export function BoosterPage() {
               {Array.from({ length: 7 }, (_, index) => (
                 <span className="booster-floor-line__ray" key={index} />
               ))}
+              {phase === 'burst' && <><span className="booster-floor-line__ring" /><Sparks rarity={bestRarity} upward /></>}
             </div>
             <p id="booster-instructions" className="sr-only">Wische oder nutze die Pfeiltasten, um ein Pack auszuwählen. Tippe das mittige Pack erneut an oder ziehe es nach unten zur violett leuchtenden Grid-Linie, um es zum aufgedruckten Preis zu öffnen. Die Drop-Gewichte pro zufälliger Karte stehen in der Pack-Beschreibung.</p>
             {user && livePacks.isLoading && <p role="status">Booster werden geladen …</p>}

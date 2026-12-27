@@ -1,0 +1,159 @@
+/* Rarity and condition effects, shared by the booster opening and every card view.
+   Loops only animate transform and opacity, so a full collection stays cheap. */
+
+/* ── Foil print on rare cards ────────────────────────────────── */
+.street-card { position: relative; isolation: isolate; }
+.street-card--rare:not(.street-card--editor, .street-card--missing, .deck-card) { box-shadow: 0 0 18px #6dccff40, inset 0 0 6px #d8f3ff80; }
+.street-card--epic:not(.street-card--editor, .street-card--missing, .deck-card) { box-shadow: 0 0 14px #cf8aff80, 0 0 34px #a43dff59, inset 0 0 8px #f1d9ff99; }
+.street-card--legendary:not(.street-card--editor, .street-card--missing, .deck-card) { box-shadow: 0 0 14px #ffcf70b3, 0 0 44px #ff9d2e73, inset 0 0 10px #fff1bd; }
+
+/* content-visibility also pauses the loops while the card is scrolled out of view. */
+.card-foil { --foil: #6dccff; position: absolute; z-index: 2; inset: 0; display: block; overflow: hidden; border-radius: inherit; pointer-events: none; content-visibility: auto; }
+.card-foil--epic { --foil: #e2a8ff; }
+.card-foil--legendary { --foil: #ffdc8a; }
+.card-foil__light, .card-foil__sheen, .card-foil__glint { position: absolute; display: block; }
+.card-foil__light { inset: 0; background: radial-gradient(ellipse at 50% 32%, transparent 35%, #6dccff40 100%); mask-image: linear-gradient(#000 55%, transparent 72%); animation: foil-breathe 4s ease-in-out infinite alternate; }
+.card-foil--epic .card-foil__light { inset: -10% -100% 30%; background: repeating-linear-gradient(115deg, #ff5fd23d 0 6%, #a06bff3d 12%, #4fd8ff3d 18%, #7dffc433 24%, #ffe27a2e 29%, #ff5fd23d 34%); mix-blend-mode: screen; animation: foil-drift 9s ease-in-out infinite alternate; }
+.card-foil--legendary .card-foil__light { inset: auto; left: 50%; top: 34%; width: 260%; aspect-ratio: 1; margin: -130% 0 0 -130%; background: repeating-conic-gradient(#ffd97a4d 0 7deg, transparent 13deg 24deg, #ffb03b33 30deg, transparent 36deg 45deg); mask-image: radial-gradient(circle, #0006 8%, #000 18%, transparent 34%); mix-blend-mode: screen; animation: foil-turn 40s linear infinite; }
+.card-foil__sheen { top: -20%; bottom: -20%; left: 0; width: 55%; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--foil) 35%, transparent) 35%, #ffffff8c 50%, color-mix(in srgb, var(--foil) 35%, transparent) 65%, transparent); transform: translateX(-160%) skewX(-18deg); animation: foil-sheen 6.5s ease-in-out infinite; }
+.card-foil--epic .card-foil__sheen { animation-duration: 5s; }
+.card-foil--legendary .card-foil__sheen { animation-duration: 3.8s; }
+.card-foil__glint { translate: -50% -50%; background: radial-gradient(circle, #fff 25%, var(--foil) 80%); clip-path: polygon(50% 0, 58% 42%, 100% 50%, 58% 58%, 50% 100%, 42% 58%, 0 50%, 42% 42%); opacity: 0; animation: foil-glint 3.9s ease-in-out infinite; }
+@keyframes foil-breathe { from { opacity: .45; } to { opacity: 1; } }
+@keyframes foil-drift { from { transform: translateX(-22%); } to { transform: translateX(22%); } }
+@keyframes foil-turn { to { transform: rotate(360deg); } }
+@keyframes foil-sheen { 0%, 45% { transform: translateX(-160%) skewX(-18deg); } 80%, 100% { transform: translateX(300%) skewX(-18deg); } }
+@keyframes foil-glint { 0%, 60%, 100% { opacity: 0; transform: scale(.2) rotate(0); } 80% { opacity: 1; transform: scale(1.25) rotate(45deg); } }
+
+/* ── Condition highlight ─────────────────────────────────────── */
+.street-card__grade:not(.street-card__grade--ungraded) .street-card__grade-trigger { background: #0d1028a6; }
+.street-card__grade.street-card__grade--tier-high .street-card__grade-trigger { background: #0b2b24; color: #5ef2a5; box-shadow: 0 0 0 1.5px #5ef2a5, 0 0 9px #34d39999; }
+.street-card__grade.street-card__grade--tier-top .street-card__grade-trigger { background: linear-gradient(140deg, #eafff3, #5ef2a5 45%, #18b981); color: #04261b; box-shadow: 0 0 0 1.5px #fff, 0 0 12px 2px #5ef2a5; }
+.street-card__grade--tier-top .street-card__grade-trigger svg { stroke-width: 3; }
+.street-card__grade.street-card__grade--tier-top .street-card__grade-trigger:is(:hover, :focus-visible) { background: #eafff3; }
+.street-card__grade--tier-top::before { content: ''; position: absolute; inset: 0; border-radius: 6px; box-shadow: 0 0 0 2px #5ef2a5; pointer-events: none; animation: grade-ping 2.2s ease-out infinite; }
+.street-card__grade--tier-top::after { content: ''; position: absolute; top: -5px; right: -5px; width: 13px; height: 13px; background: #fff; clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); pointer-events: none; animation: grade-twinkle 2.2s ease-in-out infinite; }
+.condition-chip { flex-shrink: 0; padding: 1px 5px; border-radius: 6px; font-weight: 800; line-height: 1.3; }
+.condition-chip--high { background: #0b2b24; color: #5ef2a5; box-shadow: 0 0 0 1px #5ef2a5; }
+.condition-chip--top { background: linear-gradient(140deg, #eafff3, #5ef2a5 60%); color: #04261b; box-shadow: 0 0 0 1px #fff, 0 0 8px #34d399; }
+@keyframes grade-ping { 0% { opacity: .9; transform: scale(1); } 60%, 100% { opacity: 0; transform: scale(1.55); } }
+@keyframes grade-twinkle { 0%, 100% { transform: scale(.55) rotate(0); } 50% { transform: scale(1.15) rotate(45deg); } }
+
+/* ── Booster: the pack takes the colour of its best card ─────── */
+.booster-stage--drop-rare { --grid-color: #2f9dff; }
+.booster-stage--drop-epic { --grid-color: #d63bff; }
+.booster-stage--drop-legendary { --grid-color: #ff9f1a; }
+.booster-stage--charging:is(.booster-stage--drop-rare, .booster-stage--drop-epic, .booster-stage--drop-legendary) .booster-retrowave__opening-impulses > path { stroke: color-mix(in srgb, var(--grid-color) 55%, #fff); }
+.booster-floor-line .booster-sparks { --fx: color-mix(in srgb, var(--grid-color) 60%, #fff); --stage: var(--burst); top: 0; }
+.booster-floor-line__ring { position: absolute; left: 50%; top: 0; width: 100%; aspect-ratio: 4; border: 3px solid color-mix(in srgb, var(--grid-color) 55%, #fff); border-radius: 50%; translate: -50% -50%; box-shadow: 0 0 18px var(--grid-color), inset 0 0 18px var(--grid-color); animation: reveal-ring var(--burst) ease-out both; }
+
+/* ── Booster: one card in three stages ───────────────────────── */
+.booster-reveal { --fx: #c3cfdf; --fx-deep: #64748b; position: absolute; inset: 0; display: block; perspective: 900px; }
+.booster-reveal--rare { --fx: #6dccff; --fx-deep: #1d6fe0; }
+.booster-reveal--epic { --fx: #d793ff; --fx-deep: #9a21f0; }
+.booster-reveal--legendary { --fx: #ffd36b; --fx-deep: #ff8a00; }
+.booster-reveal > *, .booster-reveal__aura, .booster-reveal__rays { position: absolute; display: block; pointer-events: none; }
+.booster-reveal__light { inset: -36% -46%; overflow: hidden; mask-image: radial-gradient(ellipse closest-side, #000 62%, transparent); }
+.booster-reveal__aura { inset: 0; background: radial-gradient(ellipse closest-side, currentColor 45%, transparent); }
+
+/* Stage 1, charge: the glow climbs from colour to colour up to the card's own rarity. */
+.booster-reveal__sleeve { inset: 0; border-radius: 12px; color: #8ea0b8; box-shadow: 0 0 26px 5px currentColor; animation: reveal-shake var(--stage) linear both; }
+.is-charge .booster-reveal__aura { color: #8ea0b8; animation: reveal-charge var(--stage) ease-in both; }
+.booster-reveal--rare .booster-reveal__sleeve { animation-name: reveal-shake, reveal-tint-rare; }
+.booster-reveal--epic .booster-reveal__sleeve { animation-name: reveal-shake, reveal-tint-epic; }
+.booster-reveal--legendary .booster-reveal__sleeve { animation-name: reveal-shake, reveal-tint-legendary; }
+.booster-reveal--rare.is-charge .booster-reveal__aura { animation-name: reveal-charge, reveal-tint-rare; }
+.booster-reveal--epic.is-charge .booster-reveal__aura { animation-name: reveal-charge, reveal-tint-epic; }
+.booster-reveal--legendary.is-charge .booster-reveal__aura { animation-name: reveal-charge, reveal-tint-legendary; }
+.booster-reveal__cracks { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: #fff; stroke-width: .8; stroke-dasharray: 1; filter: drop-shadow(0 0 3px var(--fx)) drop-shadow(0 0 8px var(--fx-deep)); }
+.booster-reveal__cracks path { animation: reveal-crack var(--stage) ease-in both; }
+.booster-reveal__motes { left: 50%; top: 50%; }
+.booster-reveal__motes i { position: absolute; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: #fff; box-shadow: 0 0 8px 2px var(--fx); animation: reveal-mote calc(var(--stage) * .55) calc(var(--stage) * .45 * var(--mote-delay)) ease-in both; }
+@keyframes reveal-shake {
+  0% { transform: scale(1); }
+  12% { transform: scale(.97) rotate(-.6deg); }
+  24% { transform: scale(.97) rotate(.8deg); }
+  36% { transform: scale(.98) translateX(-2px) rotate(-1.2deg); }
+  48% { transform: scale(.99) translateX(2px) rotate(1.6deg); }
+  58% { transform: scale(1) translateX(-3px) rotate(-2deg); }
+  68% { transform: scale(1.02) translateX(3px) rotate(2.4deg); }
+  77% { transform: scale(1.03) translateX(-4px) rotate(-2.8deg); }
+  86% { transform: scale(1.05) translateX(4px) rotate(3deg); }
+  94% { transform: scale(1.06) translateX(-4px) rotate(-3deg); }
+  100% { transform: scale(1.08); }
+}
+@keyframes reveal-charge { from { opacity: 0; transform: scale(.6); } to { opacity: .85; transform: scale(1); } }
+@keyframes reveal-tint-rare { 0%, 40% { color: #8ea0b8; } 60%, 100% { color: #2f9dff; } }
+@keyframes reveal-tint-epic { 0%, 25% { color: #8ea0b8; } 35%, 55% { color: #2f9dff; } 68%, 100% { color: #b63bff; } }
+@keyframes reveal-tint-legendary { 0%, 18% { color: #8ea0b8; } 25%, 40% { color: #2f9dff; } 48%, 64% { color: #b63bff; } 74%, 100% { color: #ffa51f; } }
+@keyframes reveal-crack { 0%, 45% { stroke-dashoffset: 1; opacity: 0; } 55% { opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 1; } }
+@keyframes reveal-mote { 0% { opacity: 0; transform: translate(var(--mote-x), var(--mote-y)) scale(.4); } 40% { opacity: 1; } 100% { opacity: 0; transform: none; } }
+
+/* Stage 2, break: the sleeve bursts around a core of light. */
+.is-break .booster-reveal__aura { color: var(--fx); animation: reveal-flash var(--stage) ease-out both; }
+.booster-reveal__core { inset: 0; border-radius: 12px; background: radial-gradient(ellipse, #fff 40%, var(--fx)); box-shadow: 0 0 30px 6px var(--fx), 0 0 70px var(--fx-deep); animation: reveal-core var(--stage) ease-in-out both; }
+.booster-shatter { z-index: 2; inset: 0; }
+.booster-shard { position: absolute; inset: 0; animation: booster-shard-burst var(--stage) cubic-bezier(.15, .7, .3, 1) both; }
+.booster-shatter .booster-sleeve { border-color: var(--fx); background-color: var(--fx-deep); box-shadow: inset 0 0 35px var(--fx); }
+.booster-reveal__ring { left: 50%; top: 50%; z-index: 3; width: 95%; aspect-ratio: 1; border: 4px solid var(--fx); border-radius: 50%; translate: -50% -50%; box-shadow: 0 0 20px var(--fx-deep), inset 0 0 20px var(--fx-deep); animation: reveal-ring var(--stage) ease-out both; }
+@keyframes booster-shard-burst {
+  0% { opacity: 1; transform: scale(1.08); }
+  50% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--shard-x), var(--shard-y)) rotate(var(--shard-turn)) scale(.5); }
+}
+@keyframes reveal-flash { 0% { opacity: .85; } 30% { opacity: 1; } 100% { opacity: .9; } }
+@keyframes reveal-core { 0% { transform: scale(1.04); } 40% { transform: scale(1.1); } 100% { transform: scaleX(.06) scaleY(1.06); } }
+@keyframes reveal-ring { 0% { opacity: 1; transform: scale(.25); } 100% { opacity: 0; transform: scale(1.85); } }
+
+/* Stage 3, reveal: the core turns into the card. */
+.is-reveal .booster-reveal__aura { color: var(--fx); animation: reveal-fade var(--stage) ease-out both; }
+.booster-reveal__rays { left: 50%; top: 50%; width: 180%; aspect-ratio: 1; margin: -90% 0 0 -90%; background: repeating-conic-gradient(var(--fx) 0 5deg, transparent 11deg 24deg); animation: reveal-rays var(--stage) ease-out both; }
+.booster-reveal--rare .booster-reveal__rays { opacity: .5; background: repeating-conic-gradient(var(--fx) 0 3deg, transparent 8deg 30deg); }
+.booster-reveal--legendary .booster-reveal__rays { background: repeating-conic-gradient(#fff3c4 0 4deg, var(--fx-deep) 8deg, transparent 13deg 20deg); }
+.booster-card-front { inset: 0; }
+.is-reveal .booster-card-front { animation: reveal-land var(--stage) cubic-bezier(.2, .9, .3, 1) both; }
+.booster-reveal--epic .booster-card-front { --land-scale: 1.13; }
+.booster-reveal--legendary .booster-card-front { --land-scale: 1.2; }
+.is-reveal .street-card__rarity { animation: reveal-stamp calc(var(--stage) * .3) calc(var(--stage) * .4) ease-in both; }
+.is-reveal :is(.street-card__grade--tier-high, .street-card__grade--tier-top) .street-card__grade-trigger { animation: reveal-stamp calc(var(--stage) * .3) calc(var(--stage) * .65) ease-in both; }
+@keyframes reveal-land {
+  0% { transform: scale(1.06) rotateY(-88deg); filter: brightness(4) saturate(.4); }
+  35% { transform: scale(var(--land-scale, 1.06)) rotateY(16deg); filter: brightness(1.5); }
+  55% { transform: scale(var(--land-scale, 1.06)) rotateY(-7deg); filter: brightness(1); }
+  78% { transform: scale(var(--land-scale, 1.06)) rotateY(0); }
+  100% { transform: none; }
+}
+@keyframes reveal-stamp { 0% { opacity: 0; scale: 3; } 70% { opacity: 1; scale: .85; } 100% { opacity: 1; scale: 1; } }
+@keyframes reveal-fade { 0% { opacity: 1; } 60% { opacity: .75; } 100% { opacity: 0; } }
+@keyframes reveal-rays { 0% { opacity: 0; transform: rotate(0) scale(.4); } 18% { opacity: .95; } 65% { opacity: .7; } 100% { opacity: 0; transform: rotate(50deg) scale(1); } }
+
+.booster-sparks { position: absolute; z-index: 4; left: 50%; top: 50%; pointer-events: none; }
+.booster-sparks i { position: absolute; width: var(--spark-size); height: var(--spark-size); margin: calc(var(--spark-size) / -2); background: #fff; box-shadow: 0 0 8px 2px var(--fx); border-radius: 50%; animation: reveal-spark calc(var(--stage) * .85) var(--spark-delay) cubic-bezier(.1, .7, .4, 1) both; }
+.booster-reveal--epic .booster-sparks i:nth-child(2n), .booster-reveal--legendary .booster-sparks i:nth-child(2n) { box-shadow: none; border-radius: 0; background: var(--fx); clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); scale: 2.4; }
+@keyframes reveal-spark {
+  0% { opacity: 0; transform: none; }
+  10% { opacity: 1; }
+  60% { opacity: 1; transform: translate(var(--spark-x), var(--spark-y)); }
+  100% { opacity: 0; transform: translate(calc(var(--spark-x) * 1.05), calc(var(--spark-y) + 38px)) scale(.3); }
+}
+
+/* Epic and legendary cards light up the whole stage; a legendary one also shakes it. */
+.booster-opening::before { content: ''; position: absolute; z-index: 0; inset: -40px 0 0; pointer-events: none; opacity: 0; }
+.booster-opening:has(.booster-reveal--epic:is(.is-break, .is-reveal))::before { background: radial-gradient(ellipse at 50% 45%, #c04bff73, transparent 70%); animation: reveal-wash 1490ms ease-out both; }
+.booster-opening:has(.booster-reveal--legendary:is(.is-break, .is-reveal))::before { background: radial-gradient(ellipse at 50% 45%, #ffc24ab3, #ff7a0040 50%, transparent 75%); animation: reveal-wash 2040ms ease-out both; }
+.booster-opening:has(.booster-reveal--legendary.is-break) .booster-drop-carousel { animation: reveal-quake 540ms linear both; }
+@keyframes reveal-wash { 0%, 100% { opacity: 0; } 15% { opacity: 1; } 55% { opacity: .7; } }
+@keyframes reveal-quake {
+  0%, 100% { transform: none; }
+  15% { transform: translate(-6px, 4px); }
+  30% { transform: translate(6px, -4px); }
+  45% { transform: translate(-5px, -3px); }
+  60% { transform: translate(4px, 3px); }
+  80% { transform: translate(-2px, 1px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-foil *, .street-card__grade::before, .street-card__grade::after { animation: none !important; }
+  .card-foil__sheen, .street-card__grade--tier-top::before { display: none; }
+  .card-foil__glint { opacity: .8; }
+}

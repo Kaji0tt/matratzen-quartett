@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react'
+import { CardFoil } from '@/components/cards/CardFoil'
 import { MattressArt } from '@/components/room/play-art'
 import { SpecialEmblem } from '@/components/room/SpecialEmblem'
 import { describeCondition, signedModifier } from '@/lib/card-condition'
@@ -41,10 +42,11 @@ export function DuelCard({ card, side, value, outcome = null, clash = false, moo
                     alt=""
                     style={card.image_url ? undefined : { objectPosition: '50% 78%' } satisfies CSSProperties}
                   />
+                  <CardFoil rarity={card.rarity} />
                 </span>
                 <span className="duel-card__foot">
                   <span>{getRarityLabel(card.rarity)}</span>
-                  {condition && <b title={`Zustand: ${condition.label}`}>{condition.code} {signedModifier(condition.total)}</b>}
+                  {condition && <b className={condition.tier ? `condition-chip condition-chip--${condition.tier}` : undefined} title={`Zustand: ${condition.label}`}>{condition.code} {signedModifier(condition.total)}</b>}
                 </span>
               </div>
             )}

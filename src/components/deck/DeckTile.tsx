@@ -19,7 +19,7 @@ export function DeckTile({ card, chosen, blocked, onTap, onInfo }: {
         aria-label={`${card.name}, Stärke ${strength}, ${chosen ? 'herausnehmen' : 'hinzufügen'}`}>
         <img src={card.image_url || '/art/street-mattress.svg'} alt="" loading="lazy" />
         <span className="deck-card__name">{card.name}</span>
-        <span className="deck-card__facts"><b>{strength}</b>{condition && <span>{condition.code}</span>}</span>
+        <span className="deck-card__facts"><b>{strength}</b>{condition && <span className={condition.tier ? `condition-chip condition-chip--${condition.tier}` : undefined}>{condition.code}</span>}</span>
         {chosen && <span className="deck-card__check" aria-hidden="true"><Check /></span>}
       </button>
       <button type="button" className="deck-card__info" aria-label={`${card.name}: Details ansehen`} onClick={onInfo}><Info aria-hidden="true" /></button>

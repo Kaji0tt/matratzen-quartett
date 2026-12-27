@@ -8,9 +8,10 @@ import {
 } from '../../../src/lib/quartett-engine.ts'
 import { MATCH_REWARDS, matchResult } from '../../../src/lib/rewards.ts'
 import { rollCardCopy } from '../../../src/lib/card-condition.ts'
-import { DEFAULT_ROOM_SETTINGS, MODES, type ModeId, type RoomSettings } from '../../../src/lib/game-config.ts'
+import { cardsPerPlayer, pickLineup, RANDOM_EPIC_CHANCE } from '../../../src/lib/deck.ts'
+import { DEFAULT_ROOM_SETTINGS, MODES, playerDeckSize, type ModeId, type RoomSettings } from '../../../src/lib/game-config.ts'
 import {
-  AWAY_TURN_MS, MAX_MEMBERS, type GameRequest, type GameResponse, type PublicGame, type PublicRoom,
+  AWAY_TURN_MS, MAX_MEMBERS, type GameRequest, type GameResponse, type Lineup, type PublicGame, type PublicRoom,
 } from '../../../src/lib/game-protocol.ts'
 import type { Card } from '../../../src/types/index.ts'
 
@@ -31,6 +32,8 @@ export interface PlayerEntry {
   left: boolean
   /** The signed-in account behind this seat, verified by the edge function. Never public. */
   userId?: string | null
+  /** Own choice of cards for games in which not the whole deck plays. Only shown to this player. */
+  lineup?: Lineup | null
 }
 
 export interface RoomRecord {
@@ -104,6 +107,14 @@ export function parseRequest(body: unknown): GameRequest {
       const round = field(input, 'round')
       if (typeof round !== 'number' || !Number.isInteger(round) || round < 1) throw new GameError(400, 'Ungültige Runde.')
       return { action, code, playerId, token, cardId: requireString(input, 'cardId', /^[\w-]{1,64}$/, 'Diese Karte gibt es nicht.'), round }
+    }
+    case 'lineup': {
+      const mode = field(input, 'mode')
+      const cardIds = field(input, 'cardIds')
+      if (typeof mode !== 'string' || !Object.hasOwn(MODES, mode)) throw new GameError(400, 'Diesen Modus gibt es nicht.')
+      if (!Array.isArray(cardIds) || cardIds.length > playerDeckSize(mode as ModeId) || new Set(cardIds).size !== cardIds.length
+        || !cardIds.every((id) => typeof id === 'string' && /^[\w-]{1,64}$/.test(id))) throw new GameError(400, 'Ungültige Kartenauswahl.')
+      return { action, code, playerId, token, mode: mode as ModeId, cardIds: cardIds as string[] }
     }
     case 'reward':
       return { action, code, playerId, token, gameId: requireString(input, 'gameId', UUID_RE, 'Ungültiges Spiel.') }
@@ -196,9 +207,10 @@ export function publicRoom(room: RoomRecord): PublicRoom {
   }
 }
 
-/** What only the caller may see: their top card, or in hand mode their hand. */
-export function privateView(room: RoomRecord, playerId: string): Pick<GameResponse, 'hand' | 'handCards' | 'laidCardId'> {
+/** What only the caller may see: their top card, in hand mode their hand, in the lobby their lineup. */
+export function privateView(room: RoomRecord, playerId: string): Pick<GameResponse, 'hand' | 'handCards' | 'laidCardId' | 'lineup'> {
   const game = room.game
+  if (!game) return { lineup: room.players.find((player) => player.id === playerId)?.lineup ?? null }
   if (game?.handMode) {
     if ((game.phase !== 'playing' && game.phase !== 'laying') || !game.seats.includes(playerId)) return {}
     return { handCards: handCards(game, playerId), laidCardId: game.handMode.laid[playerId] ?? null }
@@ -231,35 +243,47 @@ export function gameRewards(room: RoomRecord): { game_id: string; player_id: str
 
 // ── Decks ───────────────────────────────────────────────────────
 
+/** Adds random catalogue cards: never legendary, very rarely epic. Every card gets a condition of its own. */
+function randomDeck(catalogue: Card[], count: number, used: Set<string>, random: () => number): Card[] {
+  const cards: Card[] = []
+  const draw = (pool: Card[]): boolean => {
+    const free = pool.filter((card) => !cards.some((entry) => entry.id === card.id))
+    // Motifs nobody else holds come first; a small catalogue may run out of them.
+    const fresh = free.filter((card) => !used.has(card.id))
+    const card = shuffle(fresh.length > 0 ? fresh : free, random)[0]
+    if (!card) return false
+    used.add(card.id)
+    cards.push(rollCardCopy(card, random))
+    return true
+  }
+  const epic = catalogue.filter((card) => card.rarity === 'epic')
+  const ordinary = catalogue.filter((card) => card.rarity !== 'epic' && card.rarity !== 'legendary')
+  while (cards.length < count) {
+    const [first, second] = random() < RANDOM_EPIC_CHANCE ? [epic, ordinary] : [ordinary, epic]
+    if (!draw(first) && !draw(second)) break
+  }
+  return cards
+}
+
 /**
- * Everyone's cards for one game. Accounts play a random draw from their own deck; what is
- * missing, and everything for guests, comes from the catalogue. Within one player's cards a
- * motif never repeats; two players may bring the same one, so ids are made unique per seat.
+ * Everyone's cards for one game. Who has a complete deck plays it; with three or four players
+ * that means their chosen or strongest cards. Everyone else gets a random deck. No motif repeats
+ * within one player's cards; two players may hold the same one, so ids are unique per seat.
  */
 export function dealHands(
-  seats: string[], catalogue: Card[], decks: Record<string, Card[]>, deckSize: number, random: () => number,
+  seats: string[], catalogue: Card[], decks: Record<string, Card[]>, lineups: Record<string, string[]>, mode: ModeId, random: () => number,
 ): Record<string, Card[]> {
-  const perPlayer = Math.floor(Math.min(deckSize, catalogue.length) / seats.length)
-  const own = Object.fromEntries(seats.map((id) => {
-    const unique = [...new Map((decks[id] ?? []).map((card) => [card.id, card])).values()]
-    return [id, shuffle(unique, random).slice(0, perPlayer)]
+  const own = Object.fromEntries(seats.flatMap((id) => {
+    const deck = [...new Map((decks[id] ?? []).map((card) => [card.id, card])).values()]
+    return deck.length === playerDeckSize(mode) ? [[id, deck]] : []
   }))
-  const used = new Set(Object.values(own).flat().map((card) => card.id))
-  const pool = shuffle(catalogue, random)
+  const available = catalogue.filter((card) => card.rarity !== 'legendary').length
+  const planned = cardsPerPlayer(mode, seats.length)
+  const perPlayer = seats.every((id) => own[id]) ? planned : Math.min(planned, available)
+  const hands = Object.fromEntries(seats.flatMap((id) => own[id] ? [[id, pickLineup(own[id], lineups[id] ?? [], perPlayer)]] : []))
+  const used = new Set(Object.values(hands).flat().map((card) => card.id))
   return Object.fromEntries(seats.map((id, seat) => {
-    const cards = [...own[id]]
-    const add = (candidates: Card[]) => {
-      for (const card of candidates) {
-        if (cards.length >= perPlayer) return
-        if (cards.some((entry) => entry.id === card.id)) continue
-        used.add(card.id)
-        // Guests own no copies, so a catalogue card gets a condition of its own for this game.
-        cards.push(rollCardCopy(card, random))
-      }
-    }
-    add(pool.filter((card) => !used.has(card.id)))
-    // A small catalogue may run out of motifs nobody else holds.
-    add(pool)
+    const cards = hands[id] ?? randomDeck(catalogue, perPlayer, used, random)
     return [id, shuffle(cards, random).map((card) => ({ ...card, id: `${seat}-${card.id}` }))]
   }))
 }
@@ -395,6 +419,13 @@ export function applyAction(room: RoomRecord, request: GameRequest, context: App
       set({ settings: roomSettings({ ...next.settings, ...request.settings }) })
       break
     }
+    case 'lineup': {
+      if (game) throw new GameError(409, 'Während einer Runde lässt sich das nicht ändern.')
+      const { mode, cardIds } = request
+      players = updatePlayer(players, playerId, { lineup: cardIds.length > 0 ? { mode, cardIds } : null })
+      set({ players })
+      break
+    }
     case 'start': {
       if (game && game.phase !== 'finished') throw new GameError(409, 'Die Runde läuft schon.')
       if (playerId !== next.hostId && !hostIsGone(next)) throw new GameError(403, 'Nur die Gastgeber:in kann starten.')
@@ -402,9 +433,11 @@ export function applyAction(room: RoomRecord, request: GameRequest, context: App
       if (seats.length < MIN_PLAYERS) throw new GameError(409, `Für ein Spiel braucht es mindestens ${MIN_PLAYERS} Spieler:innen.`)
       if (!context.deck) throw new GameError(500, 'Das Deck konnte nicht geladen werden.')
       const random = context.random ?? Math.random
-      const mode = MODES[roomSettings(next.settings).mode]
+      const modeId = roomSettings(next.settings).mode
+      const mode = MODES[modeId]
+      const lineups = Object.fromEntries(seats.map(({ id, lineup }) => [id, lineup?.mode === modeId ? lineup.cardIds : []]))
       game = createGame(seats.map(({ id, name }) => ({ id, name })), [], {
-        hands: dealHands(seats.map(({ id }) => id), context.deck, context.playerDecks ?? {}, mode.deckSize, random),
+        hands: dealHands(seats.map(({ id }) => id), context.deck, context.playerDecks ?? {}, lineups, modeId, random),
         maxRounds: mode.maxRounds,
         targetTricks: mode.targetTricks,
         handMode: mode.handMode,

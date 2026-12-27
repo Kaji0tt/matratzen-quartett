@@ -10,8 +10,8 @@ export interface RoomSettings {
 
 export const DEFAULT_ROOM_SETTINGS: RoomSettings = { mode: 'classic' }
 
-/** What players without a deck of their own get: approved cards from the `cards` table, at random. */
-export const DECK_INFO = { label: 'Zufällige Karten', hint: 'Eigenes Deck nur mit Konto' }
+/** What guests and everyone without a complete deck for the mode play with. */
+export const DECK_INFO = { label: 'Zufallsdeck', hint: 'Eigene Decks nur mit Konto' }
 
 export const MODES: Record<ModeId, { label: string; hint: string; deckSize: number; maxRounds: number; targetTricks: number | null; handMode?: boolean; rules?: string }> = {
   classic: { label: 'Klassisch', hint: '24 Karten · bis 40 Runden', deckSize: 24, maxRounds: 40, targetTricks: null },
@@ -25,8 +25,9 @@ export const MODES: Record<ModeId, { label: string; hint: string; deckSize: numb
 export const MODE_ORDER: ModeId[] = ['classic', 'quick', 'sprint', 'hand']
 
 /**
- * Cards in a player's own deck: what one of two players gets dealt. With more players the
- * game draws from it. `save_deck` in the database enforces the same sizes.
+ * Cards in a player's own deck: what one of two players gets dealt. With more players only
+ * some of them play (`pickLineup`). A deck counts only when it is complete; `save_deck` in
+ * the database enforces the same sizes.
  */
 export function playerDeckSize(mode: ModeId): number {
   return MODES[mode].deckSize / 2

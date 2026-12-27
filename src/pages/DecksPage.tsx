@@ -7,7 +7,7 @@ export function DecksPage() {
   return (
     <div className="street-screen deck-screen">
       <StreetPageHeader first="Deck" accent="Bau" subtitle="Deine Auswahl" />
-      <DeckBuilder backLabel="Zurück zu Home" onClose={() => navigate('/')} />
+      <DeckBuilder backLabel="Zurück zur Sammlung" onClose={() => navigate('/collection')} />
     </div>
   )
 }

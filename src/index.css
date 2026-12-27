@@ -1460,3 +1460,4 @@ button.deck-button:disabled, .street-screen button.deck-button:disabled { opacit
   .deck-button { gap: 5px; padding: 0 8px; font-size: 13px; }
   .collection-booster-link > svg { display: none; }
 }
+.deck-overlay .deck-hint { margin: 0 0 14px; }

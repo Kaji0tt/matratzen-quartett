@@ -90,7 +90,8 @@ async function loadCatalogue(admin: SupabaseClient): Promise<Card[]> {
     photographer_id: row.photographer_id, photographer_username: row.photographer_username ?? 'Community',
     created_at: row.created_at, is_approved: true, report_count: 0, attributes: [],
   }))
-  if (cards.length < MIN_DECK_CARDS) {
+  // Random decks contain no legendary cards.
+  if (cards.filter((card) => card.rarity !== 'legendary').length < MIN_DECK_CARDS) {
     throw new GameError(409, `Für ein Spiel braucht es mindestens ${MIN_DECK_CARDS} freigegebene Karten im Katalog.`)
   }
   return cards

@@ -22,16 +22,19 @@ DECLARE
   bad RECORD;
 BEGIN
   PERFORM public.save_deck('classic', twelve);
-  PERFORM public.save_deck('classic', twelve[1:3]);
-  PERFORM public.save_deck('hand', twelve);
-  IF (SELECT count(*) FROM public.deck_cards WHERE mode = 'classic') <> 3 OR (SELECT count(*) FROM public.deck_cards WHERE mode = 'hand') <> 12 THEN
+  PERFORM public.save_deck('classic', twelve[2:12] || (c || '13')::UUID);
+  PERFORM public.save_deck('quick', twelve[1:8]);
+  IF (SELECT count(*) FROM public.deck_cards WHERE mode = 'classic') <> 12 OR (SELECT count(*) FROM public.deck_cards WHERE mode = 'quick') <> 8
+    OR EXISTS (SELECT 1 FROM public.deck_cards WHERE mode = 'classic' AND card_id = twelve[1]) THEN
     RAISE EXCEPTION 'Decks were not replaced per mode';
   END IF;
   FOR bad IN SELECT * FROM (VALUES
-    ('duplicate', 'classic', ARRAY[(c || '01')::UUID, (c || '01')::UUID]),
-    ('not owned', 'classic', ARRAY[(c || '14')::UUID]),
+    ('duplicate', 'classic', twelve[1:11] || (c || '01')::UUID),
+    ('not owned', 'classic', twelve[1:11] || (c || '14')::UUID),
     ('too large', 'quick', twelve[1:9]),
-    ('null', 'classic', ARRAY[NULL::UUID]),
+    ('incomplete', 'classic', twelve[1:11]),
+    ('empty', 'classic', '{}'::UUID[]),
+    ('null', 'classic', twelve[1:11] || NULL::UUID),
     ('mode', 'poker', twelve[1:1])) AS v(label, mode, ids)
   LOOP
     failed := FALSE;

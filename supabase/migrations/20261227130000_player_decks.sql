@@ -41,8 +41,8 @@ BEGIN
   IF v_size IS NULL THEN
     RAISE EXCEPTION 'Diesen Spielmodus gibt es nicht.' USING ERRCODE = '22023';
   END IF;
-  IF cardinality(v_ids) > v_size THEN
-    RAISE EXCEPTION 'In dieses Deck passen höchstens % Karten.', v_size USING ERRCODE = '22023';
+  IF cardinality(v_ids) <> v_size THEN
+    RAISE EXCEPTION 'Ein Deck für diesen Modus braucht genau % Karten.', v_size USING ERRCODE = '22023';
   END IF;
   IF array_position(v_ids, NULL) IS NOT NULL
     OR (SELECT count(DISTINCT id) FROM unnest(v_ids) AS id) <> cardinality(v_ids) THEN

@@ -65,8 +65,8 @@ export interface PublicTrick extends Omit<TrickResult, 'plays'> {
 export interface PublicSpecials {
   ready: Record<string, SpecialId[]>
   progress: SpecialProgress
-  /** Sperrmüll played by anyone in this game. */
-  junkUsed: number
+  /** Sperrmüll each player has played. Missing on a server that does not count per player yet. */
+  junkPlayed?: Record<string, number>
   active: PlayedSpecial[]
   /** Reaction window: the announced stat and who can still answer. */
   announced: StatKey | null

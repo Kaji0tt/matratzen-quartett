@@ -73,7 +73,7 @@ export function SpecialBar({ specials, me, rules, mayPlay, reacting, busy, annou
               <p className="special-sheet__hint">
                 {ready.includes(open)
                   ? `Bereit! Einsetzen kannst du es, ${rules.handMode ? 'bevor du deine Karte legst' : 'bevor du einen Wert wählst oder als Antwort auf einen Gegner'}. Nur eine Aktion pro Stich.`
-                  : open === 'junk' && bonus === 0 ? 'In dieser Partie gibt es keinen mehr.'
+                  : open === 'junk' && bonus === 0 ? 'In dieser Partie bekommst du keinen mehr.'
                     : `Dein Stand: ${Math.min(specialGoal(open, rules.handMode), specials.progress[me]?.[open] ?? 0)} von ${specialGoal(open, rules.handMode)}.`}
               </p>
             ) : open === 'junk' && !announced ? (

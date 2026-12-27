@@ -61,9 +61,9 @@ Special Actions (`src/lib/specials.ts`, Texte in `special-texts.ts`) schaltet ma
 
 | Aktion | Freischalten | Wirkung im laufenden Stich |
 |---|---|---|
-| Schutzschild | 3-mal hintereinander denselben Wert ansagen | Bei einer Niederlage bleibt die gespielte Karte. Sprint: Der Gewinner bekommt einen Stich weniger. Handkarten: Die Karte zählt für ihren Besitzer. |
-| Matratze wenden | Ein Gegner sagt 3-mal in Folge einen Wert über 75 an | Der niedrigste Wert gewinnt; zweimal Wenden hebt sich auf. |
-| Sperrmüll | 3 Stiche hintereinander verlieren | Ein Wert +20. Der zweite Sperrmüll der Partie bringt +10, der dritte +5, für alle zusammen gezählt; danach ist er verbraucht (`JUNK_BONUS`). |
+| Schutzschild | Ein Gegner sagt 3-mal in Folge einen Wert über 75 an (`HIGH_VALUE`) | Bei einer Niederlage bleibt die gespielte Karte. Sprint: Der Gewinner bekommt einen Stich weniger. Handkarten: Die Karte zählt für ihren Besitzer. |
+| Matratze wenden | 3 Stiche mit mindestens 50 Punkten Abstand zum Gewinnerwert verlieren, nicht zwingend hintereinander (`WIDE_GAP`) | Der niedrigste Wert gewinnt; zweimal Wenden hebt sich auf. |
+| Sperrmüll | 3 Stiche hintereinander verlieren | Ein Wert +30. Der zweite eigene Sperrmüll der Partie bringt +20, der dritte +10; danach ist er für diese Person verbraucht (`JUNK_BONUS`). |
 | All In | 3 Stiche hintereinander gewinnen | Auch die nächste Karte aller Beteiligten steht auf dem Spiel. Im Sprint zählt der Stich doppelt. |
 | Schöner Schuss | 5 Stiche hintereinander verlieren (Handkarten: 3) | Alle Werte der eigenen Karte zählen doppelt. |
 

@@ -368,13 +368,34 @@
 .duel-plate--right .duel-plate__text { align-items: flex-end; }
 .duel-plate--right .duel-pips { flex-direction: row-reverse; }
 .duel-plate--out { opacity: .5; }
-.duel-plate__text { display: flex; flex: 1; flex-direction: column; gap: 5px; min-width: 0; }
+.duel-plate__text { display: flex; flex: 1; flex-direction: column; gap: 4px; min-width: 0; }
 .duel-plate__name { display: flex; align-items: center; gap: 4px; max-width: 100%; color: var(--play-soft); font-size: 13px; font-weight: 600; white-space: nowrap; }
 .duel-plate__name strong { overflow: hidden; color: var(--play-text); font-weight: 800; text-overflow: ellipsis; }
 .duel-plate__name svg { flex: 0 0 auto; width: 13px; height: 13px; color: #fda4af; }
 .duel-pips { display: flex; gap: 3px; width: 100%; max-width: 116px; }
 .duel-pips i { flex: 1; height: 6px; border-radius: 3px; background: #ffffff2b; transition: background 300ms ease; }
 .duel-pips i.is-won { background: var(--play-gold); box-shadow: 0 0 6px #ffcf7066; }
+
+/* Life bar: one segment per card of the starting hand. Green, then amber, then red. */
+.duel-plate { --life: #6ee7a0; position: relative; }
+.duel-plate--warning { --life: #ff9340; }
+.duel-plate--critical, .duel-plate--dead { --life: #ff5470; }
+.duel-life { display: flex; align-items: center; gap: 5px; width: 100%; max-width: 132px; color: var(--life); }
+.duel-life svg { flex: 0 0 auto; width: 13px; height: 13px; }
+.duel-life > span { display: flex; flex: 1; gap: 2px; min-width: 0; }
+.duel-life i { flex: 1; height: 8px; border-radius: 2px; background: #ffffff1f; transition: background 300ms ease; }
+.duel-life i.is-left { background: var(--life); }
+.duel-plate--right .duel-life, .duel-plate--right .duel-life > span { flex-direction: row-reverse; }
+.duel-plate.duel-plate--critical { background: #4a1230 !important; }
+.duel-plate--critical:not(.duel-plate--active) { box-shadow: 0 0 0 2px var(--life), 0 0 16px #ff547066; }
+.duel-plate--critical .duel-life { animation: duel-alarm 900ms ease-in-out infinite; }
+.duel-plate__alarm {
+  position: absolute; z-index: 6; bottom: -15px; left: 50%; padding: 1px 9px; transform: translateX(-50%) rotate(-2deg);
+  background: var(--life); clip-path: var(--play-brush); color: #1f0510; font: italic 12px/1.3 var(--play-impact); white-space: nowrap;
+}
+
+/* At the table there is room above the plate; below it the arena ends. */
+.duel-arena--table .duel-plate__alarm { top: -14px; bottom: auto; }
 
 /* Arena: runs edge to edge behind the cards. */
 /* The arena takes the height the values leave over; the cards follow its size (cqh/cqw). */
@@ -458,7 +479,7 @@
 
 /* Three or four players: opponents on top, own card in front. */
 .duel-arena--table { min-height: 392px; }
-.duel-arena--table .duel-row { --card-h: calc((100cqh - 190px) / 2); gap: 10px; padding: 0 12px; transform: none; }
+.duel-arena--table .duel-row { --card-h: calc((100cqh - 220px) / 2); gap: 10px; padding: 0 12px; transform: none; }
 .duel-arena--table .duel-seat { display: flex; flex: 1 1 0; flex-direction: column; align-items: center; gap: 16px; min-width: 0; max-width: 132px; }
 .duel-arena--table .duel-seat .duel-card { width: min(100%, calc(var(--card-h) * .69)); height: auto; aspect-ratio: .69; }
 .duel-arena--table .duel-card__face { padding: 3px; }
@@ -474,6 +495,12 @@
 
 .duel-status { display: grid; place-items: center; min-height: 46px; margin: 0; padding: 4px 0; box-sizing: border-box; color: #ddd4f2; font-size: 14px; font-weight: 700; line-height: 1.3; text-align: center; overflow-wrap: anywhere; }
 .duel-status--mine { color: #fff; }
+.duel-status--locked > span { display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; border: 1px solid #ff8fc7aa; border-radius: 18px; background: #3b1a4a; color: #fff; text-wrap: balance; }
+.duel-status--locked svg { flex: 0 0 auto; width: 15px; height: 15px; color: #ff8fc7; }
+
+/* Someone else chooses the value. */
+:is(.duel-values, .play-stats, .hand-tray).is-locked { cursor: not-allowed; }
+.is-locked :is(.duel-value, .play-stat, .hand-tray__row:not(.hand-tray__cards)) { opacity: .42 !important; filter: grayscale(1); }
 
 .duel-values { display: flex; flex: 1 0 auto; flex-direction: column; gap: 5px; max-height: 330px; }
 .duel-value {
@@ -554,6 +581,7 @@
 @keyframes duel-breathe { 50% { translate: 0 -5px; } }
 @keyframes duel-wait { 50% { border-color: #e3b8ff40; } }
 @keyframes duel-think { 30% { rotate: -2.5deg; } 60% { rotate: 2.5deg; } }
+@keyframes duel-alarm { 50% { opacity: .45; } }
 @keyframes duel-slam { from { opacity: 0; transform: scale(2.4); } }
 @keyframes duel-shake { 20% { transform: translate(-7px, 3px); } 40% { transform: translate(6px, -4px); } 60% { transform: translate(-4px, 2px); } 80% { transform: translate(3px, -1px); } }
 

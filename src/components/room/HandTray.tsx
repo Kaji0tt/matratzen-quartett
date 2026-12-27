@@ -8,11 +8,13 @@ import { STAT_LABELS } from '@/types/card-stats'
  * The own hand in hand mode as one table: a column per card, a row per value.
  * Announcing taps a row, laying taps a card's value in the announced row.
  */
-export function HandTray({ cards, stat, laidId, canAnnounce, canLay, onAnnounce, onLay, onOpen }: {
+export function HandTray({ cards, stat, laidId, locked, canAnnounce, canLay, onAnnounce, onLay, onOpen }: {
   cards: Card[]
   /** The announced value of the running trick. */
   stat: StatKey | null
   laidId: string | null
+  /** Someone else is announcing a value: the rows are greyed out. */
+  locked: boolean
   canAnnounce: boolean
   canLay: boolean
   onAnnounce: (stat: StatKey) => void
@@ -22,7 +24,7 @@ export function HandTray({ cards, stat, laidId, canAnnounce, canLay, onAnnounce,
   const playable = cards.filter((card) => card.id !== laidId)
   const columnClass = (card: Card) => card.id === laidId ? ' is-laid' : ''
   return (
-    <section className="hand-tray" aria-label="Deine Handkarten" style={{ '--cards': cards.length } as CSSProperties}>
+    <section className={`hand-tray${locked ? ' is-locked' : ''}`} aria-label="Deine Handkarten" style={{ '--cards': cards.length } as CSSProperties}>
       <div className="hand-tray__row hand-tray__cards">
         <span className="hand-tray__title">Deine Hand</span>
         {cards.map((card) => (

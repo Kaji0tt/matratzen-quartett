@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react'
-import { LogOut, Trophy, WifiOff } from 'lucide-react'
+import { Heart, Lock, LogOut, Skull, Trophy, WifiOff } from 'lucide-react'
 import { CardDetailModal, type CollectionCarouselSlide } from '@/components/cards/CardDetailModal'
 import { DuelCard, type DuelOutcome } from '@/components/room/DuelCard'
 import { HandTray } from '@/components/room/HandTray'
@@ -11,6 +11,7 @@ import type { Room } from '@/hooks/use-room'
 import { describeCondition, signedModifier } from '@/lib/card-condition'
 import type { PublicGame } from '@/lib/game-protocol'
 import { bestStat, LAY_MS, statValue, STAT_KEYS, TURN_MS } from '@/lib/quartett-engine'
+import { startingCards, survivalOf, type Survival } from '@/lib/survival'
 import type { Card } from '@/types'
 import { STAT_LABELS } from '@/types/card-stats'
 
@@ -59,6 +60,16 @@ function TrickPips({ won, target }: { won: number; target: number }) {
   )
 }
 
+/** One segment per card of the starting hand: an empty bar means knocked out. */
+function LifeBar({ cards, start, survival }: { cards: number; start: number; survival: Survival }) {
+  return (
+    <span className="duel-life" aria-hidden="true">
+      {survival === 'critical' || survival === 'out' ? <Skull /> : <Heart />}
+      <span>{Array.from({ length: start }, (_, index) => <i key={index} className={index < cards ? 'is-left' : undefined} />)}</span>
+    </span>
+  )
+}
+
 export function GameScreen({ room, onLeave }: { room: Room; onLeave: () => void }) {
   const game = room.game!
   const me = room.me
@@ -84,6 +95,8 @@ export function GameScreen({ room, onLeave }: { room: Room; onLeave: () => void 
   // Hand mode: a value is announced, then everyone lays one of three cards face down.
   const handMode = game.handMode ?? null
   const laid = handMode?.laid ?? []
+  // Someone else chooses the value: the own values are greyed out until then.
+  const locked = playing && seated && !myTurn && myCount > 0
   const mustLay = laying && seated && !laid.includes(me) && room.handReady
   // clockOffset = server clock − local clock.
   const msLeft = game.turnEndsAt ? Math.max(0, game.turnEndsAt - (now + room.clockOffset)) : 0
@@ -112,6 +125,7 @@ export function GameScreen({ room, onLeave }: { room: Room; onLeave: () => void 
     return (game.counts[id] ?? 0) + played - (pending?.winnerId === id ? pending.wonCards : 0)
   }
   const tricksOf = (id: string) => (game.tricks[id] ?? 0) - (pending?.winnerId === id ? 1 : 0)
+  const startCards = startingCards(game.counts, game.pot, game.seats.length)
   const pot = pending ? (pending.winnerId ? pending.wonCards : game.pot) - pending.plays.length : game.pot
 
   const outcomeOf = (id: string): DuelOutcome =>
@@ -148,9 +162,10 @@ export function GameScreen({ room, onLeave }: { room: Room; onLeave: () => void 
     const player = players.get(id)
     const cards = cardsOf(id)
     const gone = player?.left ?? false
+    const survival = handMode ? null : survivalOf(cards, startCards)
     const offline = id !== me && (gone || player?.away || !online.has(id))
     return (
-      <div key={id} className={`duel-plate${className}${(laying ? !laid.includes(id) : highlightId === id) ? ' duel-plate--active' : ''}${!inTrick(id) || gone ? ' duel-plate--out' : ''}`}>
+      <div key={id} className={`duel-plate${className}${(laying ? !laid.includes(id) : highlightId === id) ? ' duel-plate--active' : ''}${!inTrick(id) || gone ? ' duel-plate--out' : ''}${survival ? ` duel-plate--${survival === 'out' ? 'dead' : survival}` : ''}`}>
         <PlayerAvatar id={id} name={name(game, id)} small />
         <span className="duel-plate__text">
           <span className="duel-plate__name">
@@ -159,7 +174,9 @@ export function GameScreen({ room, onLeave }: { room: Room; onLeave: () => void 
             <span>· {cards}<span className={duel ? undefined : 'sr-only'}> {cards === 1 ? 'Karte' : 'Karten'}</span></span>
           </span>
           {sprint && <TrickPips won={tricksOf(id)} target={target} />}
+          {survival && <LifeBar cards={cards} start={startCards} survival={survival} />}
         </span>
+        {survival === 'critical' && <span className="duel-plate__alarm">{cards === 1 ? 'Letzte Karte!' : `Nur noch ${cards}!`}</span>}
       </div>
     )
   }
@@ -192,10 +209,10 @@ export function GameScreen({ room, onLeave }: { room: Room; onLeave: () => void 
       return missing.length > 0 ? `${STAT_LABELS[handMode.stat]} zählt! Warte auf ${missing.length > 2 ? 'die anderen' : missing.join(' und ')} …` : 'Karten werden aufgedeckt …'
     }
     if (handMode && myTurn) return room.picking ? 'Wert angesagt …' : 'Du bist dran! Tippe den Wert an, der zählen soll.'
-    if (handMode && !chooserAway) return `${name(game, game.activeId)} sagt gleich einen Wert an …`
+    if (handMode && !chooserAway) return `${name(game, game.activeId)} sagt gerade einen Wert an\u00a0…`
     if (myTurn) return room.picking ? 'Wert gewählt …' : 'Du bist dran! Mit welchem Wert greifst du an?'
     if (chooserAway) return `${name(game, game.activeId)} ist nicht da – wird gleich automatisch gespielt …`
-    return `${name(game, game.activeId)} wählt einen Wert …`
+    return `${name(game, game.activeId)} wählt gerade einen Wert\u00a0…`
   }
 
   const turnLength = laying ? LAY_MS : TURN_MS
@@ -276,13 +293,16 @@ export function GameScreen({ room, onLeave }: { room: Room; onLeave: () => void 
           )}
         </section>
 
-        <p className={`duel-status${myTurn || mustLay ? ' duel-status--mine' : ''}`} role="status" aria-live="polite">{status()}</p>
+        <p className={`duel-status${myTurn || mustLay ? ' duel-status--mine' : ''}${locked ? ' duel-status--locked' : ''}`} role="status" aria-live="polite">
+          {locked ? <span><Lock aria-hidden="true" />{status()}</span> : status()}
+        </p>
 
         {seated && handMode && room.handCards.length > 0 && (
           <HandTray
             cards={room.handCards}
             stat={announced}
             laidId={trick ? playOf(me)?.card.id ?? null : room.laidCardId}
+            locked={locked}
             canAnnounce={myTurn && room.handReady && !room.picking}
             canLay={mustLay && !room.laying}
             onAnnounce={room.pick}
@@ -292,7 +312,7 @@ export function GameScreen({ room, onLeave }: { room: Room; onLeave: () => void 
         )}
 
         {seated && !handMode && (myCard || myCount > 0) && (
-          <div className={duel ? 'duel-values' : 'play-stats duel-values--table'} role="group" aria-label="Wert wählen">
+          <div className={`${duel ? 'duel-values' : 'play-stats duel-values--table'}${locked ? ' is-locked' : ''}`} role="group" aria-label="Wert wählen">
             {STAT_KEYS.map((stat) => {
               const chosen = trick?.stat === stat
               const mine = myCard ? statValue(myCard, stat) : null

@@ -42,6 +42,6 @@ test('recycling a whole booster returns between a fifth and three tenths of its 
 })
 
 test('the database pays the same rewards', () => {
-  const sql = readFileSync(new URL('../supabase/migrations/20261227220000_recycle_cards.sql', import.meta.url), 'utf8')
+  const sql = readFileSync(new URL('../supabase/migrations/20261227220031_recycle_cards.sql', import.meta.url), 'utf8')
   for (const [rarity, coins] of Object.entries(RECYCLE_REWARDS)) assert.ok(sql.includes(`WHEN '${rarity}' THEN ${coins}`), rarity)
 })

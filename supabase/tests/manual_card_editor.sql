@@ -107,7 +107,7 @@ END $$;
 SELECT pg_temp.expect_error($q$UPDATE public.user_cards SET manual_entry_id=NULL
 WHERE id=current_setting('test.linked_copy')::UUID$q$, '42501');
 SELECT pg_temp.expect_error($q$UPDATE public.user_cards SET is_for_trade=TRUE
-WHERE id=current_setting('test.linked_copy')::UUID$q$, '23514');
+WHERE id=current_setting('test.linked_copy')::UUID$q$, '42501');
 UPDATE public.user_cards SET is_favorite=TRUE WHERE id=current_setting('test.linked_copy')::UUID;
 RESET ROLE;
 INSERT INTO public.trade_offers (id, sender_id, receiver_id)

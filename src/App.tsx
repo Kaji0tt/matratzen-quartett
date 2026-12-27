@@ -19,6 +19,7 @@ import { CoinsPage } from '@/pages/CoinsPage'
 import { TrainingPage } from '@/pages/TrainingPage'
 import { RoomPage } from '@/pages/RoomPage'
 import { useAuth } from '@/hooks/use-auth'
+import { useNotificationCount } from '@/hooks/use-notifications'
 import { usePendingRewards } from '@/hooks/use-pending-rewards'
 
 const queryClient = new QueryClient({
@@ -33,6 +34,7 @@ const queryClient = new QueryClient({
 function AppRoutes() {
   useAuth() // Initialize auth listener
   usePendingRewards()
+  useNotificationCount()
   return (
     <Routes>
       <Route element={<Layout />}>

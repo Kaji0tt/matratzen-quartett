@@ -7,7 +7,7 @@ import type { Card } from '@/types'
 export async function fetchCatalogue(userId: string) {
   const [cardResult, ownershipResult] = await Promise.all([
     supabase.from('cards').select('*, profiles!cards_photographer_id_fkey(username)').eq('is_approved', true).order('created_at', { ascending: false }),
-    supabase.from('user_cards').select('id,card_id,user_id,acquisition_type,manual_entry_id,collectible_condition,stat_modifiers').eq('user_id', userId).order('acquired_at', { ascending: false }).order('id'),
+    supabase.from('user_cards').select('id,card_id,user_id,acquisition_type,manual_entry_id,collectible_condition,stat_modifiers,is_for_trade,trade_price').eq('user_id', userId).order('acquired_at', { ascending: false }).order('id'),
   ])
   if (cardResult.error) throw cardResult.error
   if (ownershipResult.error) throw ownershipResult.error

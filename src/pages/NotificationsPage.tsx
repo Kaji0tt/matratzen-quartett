@@ -1,40 +1,14 @@
 import { motion } from 'framer-motion'
-import { Navigate } from 'react-router-dom'
+import { Navigate, useNavigate } from 'react-router-dom'
 import { Bell, ArrowLeftRight, Trophy, Star, Package, CheckCircle } from 'lucide-react'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { useNotifications } from '@/hooks/use-notifications'
+import { errorMessage } from '@/lib/submissions'
 import { useAuthStore } from '@/store/auth-store'
 import { cn } from '@/lib/utils'
-import type { Notification, NotificationType } from '@/types'
-
-const DEMO_NOTIFICATIONS: Notification[] = [
-  {
-    id: '1', user_id: 'me', type: 'trade_offer', title: 'Neues Handelsangebot',
-    message: 'MatresMaster99 möchte eine Karte tauschen.', is_read: false,
-    created_at: new Date(Date.now() - 1000 * 60 * 5).toISOString(),
-  },
-  {
-    id: '2', user_id: 'me', type: 'achievement_unlocked', title: 'Erfolg freigeschaltet!',
-    message: 'Du hast den Erfolg "Sammler" freigeschaltet und 200 XP erhalten.', is_read: false,
-    created_at: new Date(Date.now() - 1000 * 60 * 30).toISOString(),
-  },
-  {
-    id: '3', user_id: 'me', type: 'card_approved', title: 'Karte genehmigt',
-    message: 'Deine Karte "Neuköllner Bettfund" wurde von einem Moderator genehmigt.',
-    is_read: true, created_at: new Date(Date.now() - 1000 * 60 * 60 * 2).toISOString(),
-  },
-  {
-    id: '4', user_id: 'me', type: 'battle_result', title: 'Kampf beendet',
-    message: 'Du hast gegen BürgersteigKing gewonnen! +18 Elo.', is_read: true,
-    created_at: new Date(Date.now() - 1000 * 60 * 60 * 24).toISOString(),
-  },
-  {
-    id: '5', user_id: 'me', type: 'level_up', title: 'Level Up! 🎉',
-    message: 'Du bist jetzt Level 15! Neue Inhalte wurden freigeschaltet.', is_read: true,
-    created_at: new Date(Date.now() - 1000 * 60 * 60 * 48).toISOString(),
-  },
-]
+import type { NotificationType } from '@/types'
 
 const notifConfig: Record<NotificationType, { icon: React.ElementType; color: string }> = {
   trade_offer: { icon: ArrowLeftRight, color: 'text-blue-400' },
@@ -60,37 +34,50 @@ function timeAgo(date: string): string {
 }
 
 export function NotificationsPage() {
-  const { profile } = useAuthStore()
-  if (!profile) return <Navigate to="/auth" replace />
+  const user = useAuthStore((state) => state.user)
+  const isLoading = useAuthStore((state) => state.isLoading)
+  const navigate = useNavigate()
+  const { list, markRead } = useNotifications()
+  if (!user) return isLoading ? null : <Navigate to="/auth" replace />
 
-  const unreadCount = DEMO_NOTIFICATIONS.filter(n => !n.is_read).length
+  const notifications = list.data ?? []
+  const unread = notifications.filter((entry) => !entry.is_read).map((entry) => entry.id)
+  const unreadCount = unread.length
+  const open = (entry: typeof notifications[number]) => {
+    if (!entry.is_read) markRead.mutate([entry.id])
+    if (entry.type.startsWith('trade_')) navigate('/trading')
+  }
 
   return (
     <div className="container mx-auto px-4 py-8 max-w-2xl">
       <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
-        <div className="flex items-center justify-between mb-6">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-6">
           <div className="flex items-center gap-3">
             <Bell className="w-6 h-6 text-white" />
             <h1 className="text-2xl font-bold text-white">Benachrichtigungen</h1>
             {unreadCount > 0 && (
-              <Badge variant="destructive">{unreadCount} neu</Badge>
+              <Badge variant="destructive" className="whitespace-nowrap">{unreadCount} neu</Badge>
             )}
           </div>
           {unreadCount > 0 && (
-            <Button variant="ghost" size="sm">
+            <Button variant="ghost" size="sm" disabled={markRead.isPending} onClick={() => markRead.mutate(unread)}>
               Alle als gelesen markieren
             </Button>
           )}
         </div>
 
-        {DEMO_NOTIFICATIONS.length === 0 ? (
+        {list.isPending ? (
+          <p role="status">Wird geladen …</p>
+        ) : list.isError ? (
+          <div role="alert"><p>{errorMessage(list.error)}</p><Button variant="outline" onClick={() => void list.refetch()}>Erneut laden</Button></div>
+        ) : notifications.length === 0 ? (
           <div className="text-center py-20 text-muted-foreground">
             <Bell className="w-12 h-12 mx-auto mb-4 opacity-30" />
             <p>Keine Benachrichtigungen</p>
           </div>
         ) : (
           <div className="space-y-2">
-            {DEMO_NOTIFICATIONS.map((notif, i) => {
+            {notifications.map((notif, i) => {
               const config = notifConfig[notif.type]
               const Icon = config.icon
               return (
@@ -100,6 +87,7 @@ export function NotificationsPage() {
                   animate={{ opacity: 1, x: 0 }}
                   transition={{ delay: i * 0.05 }}
                 >
+                  <button type="button" className="block w-full text-left" onClick={() => open(notif)}>
                   <Card className={cn(
                     'border transition-colors cursor-pointer hover:border-border',
                     !notif.is_read ? 'border-border/80 bg-card' : 'border-border/30 bg-muted/10'
@@ -128,6 +116,7 @@ export function NotificationsPage() {
                       </div>
                     </CardContent>
                   </Card>
+                  </button>
                 </motion.div>
               )
             })}

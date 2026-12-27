@@ -36,18 +36,21 @@ test('without Special Actions nothing changes', () => {
   assert.equal(state.specials, null)
 })
 
-test('shield: unlocked by announcing the same stat three times in a row', () => {
-  let state = game({ a: cards(60, 60, 60, 60, 60, 60, 60), b: cards(10, 10, 10, 10, 10, 10, 10) })
-  state = round(round(state, 'komfort'), 'komfort')
-  assert.equal(specialProgress(state, 'a').shield, 2)
-  state = round(state, 'flecken')
-  assert.equal(specialProgress(state, 'a').shield, 1)
-  assert.ok(!state.specials.ready.a.includes('shield'))
-  state = round(state, 'flecken')
-  const done = playTrick(state, 'a', 'flecken')
-  const reveal = done.phase === 'reacting' ? autoPlay(done) : done
-  assert.ok(reveal.lastTrick.unlocked.some((item) => item.playerId === 'a' && item.special === 'shield'))
+test('shield: three announced values above 75 in a row unlock it for the opponents', () => {
+  let state = game({ a: cards(76, 80, 90, 95), b: cards(40, 40, 40, 40), c: cards(45, 45, 45, 45) })
+  state = round(round(state))
+  assert.deepEqual([specialProgress(state, 'b').shield, specialProgress(state, 'a').shield], [2, 0])
+  const reveal = playTrick(state, 'a', 'komfort')
+  const holders = reveal.lastTrick.unlocked.filter((item) => item.special === 'shield').map((item) => item.playerId)
+  assert.deepEqual(holders, ['b', 'c'])
   assert.equal(reveal.lastTrick.revealMs, REVEAL_MS + UNLOCK_SHOW_MS)
+})
+
+test('shield: a value of exactly 75 ends the series, announcing the same stat no longer matters', () => {
+  let state = round(round(game({ a: cards(80, 80, 75, 60), b: cards(40, 40, 40, 40) })))
+  state = round(state)
+  assert.equal(specialProgress(state, 'b').shield, 0)
+  assert.ok(!Object.values(state.specials.ready).flat().includes('shield'))
 })
 
 test('shield: the card goes back under the own pile when the trick is lost', () => {
@@ -70,44 +73,66 @@ test('shield on the last card prevents being knocked out', () => {
   assert.equal(state.piles.a.length, 1)
 })
 
-test('flip: three announced values above 75 unlock it for the opponents, then the lowest value wins', () => {
-  let state = game({ a: cards(76, 80, 90, 95, 95), b: cards(10, 10, 10, 10, 10), c: cards(5, 5, 5, 5, 5) })
-  state = round(round(state))
-  assert.equal(specialProgress(state, 'b').flip, 2)
+test('flip: three tricks lost by 50 or more unlock it, also with closer ones in between', () => {
+  let state = game({ a: cards(70, 70, 70, 70, 70, 70), b: cards(20, 21, 20, 10, 10, 10), c: cards(60, 60, 60, 60, 60, 60) })
   state = round(state)
-  assert.ok(state.specials.ready.b.includes('flip') && state.specials.ready.c.includes('flip'))
-  assert.ok(!state.specials.ready.a.includes('flip'))
-  state = playTrick(state, 'a', 'komfort', { now: 100 })
+  assert.deepEqual(['a', 'b', 'c'].map((id) => specialProgress(state, id).flip), [0, 1, 0])
+  state = round(state)
+  assert.equal(specialProgress(state, 'b').flip, 1, 'a gap of 49 neither counts nor resets')
+  state = round(round(state))
+  assert.ok(state.specials.ready.b.includes('flip'))
+  assert.ok(!state.specials.ready.a.includes('flip') && !state.specials.ready.c.includes('flip'))
+  state = round(state)
+  assert.equal(specialProgress(state, 'b').flip, 0, 'nothing is collected while one is waiting')
+})
+
+test('flip: the lowest value wins, two flips cancel each other out', () => {
+  const start = give(game({ a: cards(76, 80), b: cards(10, 10), c: cards(5, 5) }), { b: ['flip'], c: ['flip'] })
+  let state = playTrick(start, 'a', 'komfort', { now: 100 })
   assert.equal(state.phase, 'reacting')
   state = playSpecial(state, 'b', 'flip', { now: 200 })
   assert.equal(state.phase, 'reacting', 'c may still answer')
   const single = passReaction(state, 'c', { now: 300 })
   assert.equal(single.lastTrick.winnerId, 'c')
-  const twice = playSpecial(state, 'c', 'flip', { now: 300 })
-  assert.equal(twice.lastTrick.winnerId, 'a', 'two flips cancel each other out')
+  assert.equal(specialProgress(single, 'a').flip, 1, 'the distance to the winner counts in a flipped trick too')
+  assert.equal(playSpecial(state, 'c', 'flip', { now: 300 }).lastTrick.winnerId, 'a')
 })
 
-test('a value of exactly 75 does not count towards the flip', () => {
-  const state = round(game({ a: cards(75, 75, 75), b: cards(10, 10, 10) }))
-  assert.equal(specialProgress(state, 'b').flip, 0)
-})
-
-test('junk: three lost tricks in a row unlock it; the bonus shrinks for everyone and ends after three', () => {
+test('junk: three lost tricks in a row unlock it; everyone has their own three with a shrinking bonus', () => {
   let state = game({ a: cards(50, 50, 50, 50, 50, 50), b: cards(10, 10, 10, 10, 10, 10) })
   state = round(round(round(state)))
   assert.ok(state.specials.ready.b.includes('junk'))
 
   const amounts = []
-  state = give(game({ a: cards(50, 50, 50, 50, 50), b: cards(35, 35, 35, 35, 35) }), {})
-  for (const player of ['a', 'b', 'a']) {
+  state = game({ a: cards(50, 50, 50, 50, 50), b: cards(35, 35, 35, 35, 35) })
+  for (const player of ['a', 'b', 'a', 'a']) {
     state = give({ ...state, activeId: player }, { a: ['junk'], b: ['junk'] })
     state = playSpecial(state, player, 'junk', { stat: 'komfort' })
     amounts.push(state.specials.active[0].amount)
     state = playTrick(state, player, 'komfort')
     state = advance(state.phase === 'reacting' ? autoPlay(state) : state)
   }
-  assert.deepEqual(amounts, [20, 10, 5])
-  assert.ok(!Object.values(state.specials.ready).flat().includes('junk'), 'the unused one is gone too')
+  assert.deepEqual(amounts, [30, 30, 20, 10])
+  assert.deepEqual(state.specials.junkPlayed, { a: 3, b: 1 })
+  assert.ok(state.specials.ready.b.includes('junk'), 'the others keep theirs')
+})
+
+test('junk: whoever has played three cannot unlock another', () => {
+  let state = game({ a: cards(50, 50, 50, 50, 50), b: cards(10, 10, 10, 10, 10) })
+  state = { ...state, specials: { ...state.specials, junkPlayed: { b: 3 } } }
+  state = round(round(round(state)))
+  assert.ok(!state.specials.ready.b.includes('junk'))
+})
+
+test('a game started under the previous rules goes on', () => {
+  let state = game({ a: cards(90, 90, 90, 90, 90), b: cards(10, 10, 10, 10, 10) })
+  const streak = { stat: 'komfort', shield: 2, high: 0, junk: 0, allin: 0, shot: 0 }
+  const { junkPlayed: _, ...rest } = state.specials
+  state = { ...state, specials: { ...rest, junkUsed: 2, streaks: { a: streak, b: streak } } }
+  state = round(round(round(state)))
+  assert.deepEqual([...state.specials.ready.b].sort(), ['flip', 'junk', 'shield'])
+  state = playSpecial(playTrick(state, 'a', 'komfort'), 'b', 'junk')
+  assert.equal(state.specials.active[0].amount, 30)
 })
 
 test('junk: raises the chosen stat only, in a reaction always the announced one', () => {
@@ -118,7 +143,7 @@ test('junk: raises the chosen stat only, in a reaction always the announced one'
   const answered = playSpecial(playTrick(start, 'a', 'komfort'), 'b', 'junk', { stat: 'flecken' })
   assert.equal(answered.specials.active[0].stat, 'komfort')
   assert.equal(answered.lastTrick.winnerId, 'b')
-  assert.equal(answered.lastTrick.plays[1].value, 55)
+  assert.equal(answered.lastTrick.plays[1].value, 65)
 })
 
 test('all in: three won tricks unlock it, then the next card is at stake too', () => {
@@ -226,7 +251,7 @@ test('random games always end, never lose a card and hold at most one of each ac
       else state = autoPlay(state)
       const captured = handMode ? Object.values(state.handMode.won).reduce((sum, count) => sum + count, 0) : 0
       assert.equal(totalCards(state) + captured, total)
-      assert.ok(state.specials.junkUsed <= 3)
+      assert.ok(Object.values(state.specials.junkPlayed).every((count) => count <= 3))
       for (const list of Object.values(state.specials.ready)) assert.equal(new Set(list).size, list.length)
       assert.ok(state.phase !== 'laying' || missingLayers(state).length > 0)
     }

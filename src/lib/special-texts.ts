@@ -1,11 +1,12 @@
 import type { StatKey } from '@/lib/quartett-engine'
-import { HIGH_VALUE, JUNK_BONUS, junkBonus, specialGoal, type PlayedSpecial, type SpecialId } from '@/lib/specials'
+import { HIGH_VALUE, JUNK_BONUS, junkBonus, specialGoal, WIDE_GAP, type PlayedSpecial, type SpecialId } from '@/lib/specials'
 import { STAT_LABELS } from '@/types/card-stats'
 
 /** Wording of the Special Actions. The rules are in `quartett-engine.ts`. */
 export interface SpecialRules {
   sprint: boolean
   handMode: boolean
+  /** Sperrmüll the viewer has played. */
   junkUsed: number
 }
 
@@ -32,7 +33,7 @@ export function specialEffect(special: SpecialId, { sprint, handMode, junkUsed }
     case 'flip': return 'In diesem Stich gewinnt der niedrigste Wert.'
     case 'junk': return junkBonus(junkUsed) > 0
       ? `Ein Wert deiner Karte bekommt +${junkBonus(junkUsed)}.`
-      : `Alle ${JUNK_BONUS.length} Sperrmüll dieser Partie sind verbraucht.`
+      : `Deine ${JUNK_BONUS.length} Sperrmüll sind verbraucht.`
     case 'allin': return `Der Stich geht um zwei Karten: die aktuelle und die nächste.${sprint ? ' Er zählt doppelt.' : ''}`
     case 'shot': return 'Alle Werte deiner Karte zählen doppelt.'
   }
@@ -41,9 +42,9 @@ export function specialEffect(special: SpecialId, { sprint, handMode, junkUsed }
 export function specialCondition(special: SpecialId, { handMode }: SpecialRules): string {
   const goal = specialGoal(special, handMode)
   switch (special) {
-    case 'shield': return `Sag ${goal}-mal hintereinander denselben Wert an.`
-    case 'flip': return `Ein Gegner sagt ${goal}-mal in Folge einen Wert über ${HIGH_VALUE} an.`
-    case 'junk': return `Verlier ${goal} Stiche hintereinander. Gibt es ${JUNK_BONUS.length}-mal pro Partie, für alle zusammen: ${JUNK_BONUS.map((bonus) => `+${bonus}`).join(', ')}.`
+    case 'shield': return `Ein Gegner sagt ${goal}-mal in Folge einen Wert über ${HIGH_VALUE} an.`
+    case 'flip': return `Verlier ${goal} Stiche mit mindestens ${WIDE_GAP} Punkten Abstand zum Gewinner. Sie müssen nicht hintereinander kommen.`
+    case 'junk': return `Verlier ${goal} Stiche hintereinander. Du hast ${JUNK_BONUS.length} pro Partie: ${JUNK_BONUS.map((bonus) => `+${bonus}`).join(', ')}.`
     case 'allin': return `Gewinn ${goal} Stiche hintereinander.`
     case 'shot': return `Verlier ${goal} Stiche hintereinander.`
   }

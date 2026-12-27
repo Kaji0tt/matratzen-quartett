@@ -650,6 +650,10 @@
 .special-show__item:not(:only-child) .special-show__emblem { width: min(26cqh, 84px); }
 .special-show__item:not(:only-child) .special-show__name { font-size: clamp(13px, 4.4cqw, 18px); }
 .special-show__item:not(:only-child) .special-show__effect { padding: 4px 6px; font-size: 12px; }
+/* Up to four at once: every name has to fit its column. */
+.special-show__list:has(> :nth-child(3)) { gap: 6px; }
+.special-show__item:nth-last-child(n + 3) .special-show__name, .special-show__item:nth-last-child(n + 3) ~ .special-show__item .special-show__name { font-size: clamp(10px, 3.3cqw, 16px); }
+.special-show__item:nth-last-child(n + 4) .special-show__name, .special-show__item:nth-last-child(n + 4) ~ .special-show__item .special-show__name { font-size: clamp(9px, 2.5cqw, 14px); }
 .special-show__rival { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px 4px 8px; border: 1px solid var(--sp); border-radius: 14px; background: var(--sp-deep); font-size: 13px; line-height: 1.25; text-align: left; animation: special-rise 300ms ease-out both; }
 .special-show__rival .special-emblem { flex: 0 0 auto; width: 30px; }
 .special-show:has(.special-show__rivals) { gap: 3px; }

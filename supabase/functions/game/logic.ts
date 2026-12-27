@@ -205,7 +205,7 @@ export function publicGame(game: QuartettState, players: PlayerEntry[]): PublicG
     specials: game.specials ? {
       ready: game.specials.ready,
       progress: allSpecialProgress(game),
-      junkUsed: game.specials.junkUsed,
+      junkPlayed: game.specials.junkPlayed ?? {},
       active: game.specials.active,
       announced: game.specials.announced?.stat ?? null,
       reactors: pendingReactors(game),

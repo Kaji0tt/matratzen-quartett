@@ -1,6 +1,6 @@
 import type { Card, CardStats } from '../types/index.ts'
 import {
-  boostedValue, HIGH_VALUE, isAllIn, isFlipped, JUNK_BONUS, junkBonus, REACT_MS, SPECIAL_IDS, SPECIAL_SHOW_MS, specialGoal, UNLOCK_SHOW_MS,
+  boostedValue, HIGH_VALUE, isAllIn, isFlipped, JUNK_BONUS, junkBonus, REACT_MS, SPECIAL_IDS, SPECIAL_SHOW_MS, specialGoal, UNLOCK_SHOW_MS, WIDE_GAP,
   type PlayedSpecial, type SpecialId, type UnlockedSpecial,
 } from './specials.ts'
 
@@ -95,11 +95,10 @@ export interface QuartettState {
 
 /** Current streaks of one player. */
 export interface SpecialStreaks {
-  /** Same stat announced in a row. */
-  stat: StatKey | null
-  shield: number
-  /** Own announced values above HIGH_VALUE in a row; unlocks `flip` for the opponents. */
+  /** Own announced values above HIGH_VALUE in a row; unlocks `shield` for the opponents. */
   high: number
+  /** Tricks lost by at least WIDE_GAP. Missing in games started before this rule. */
+  flip?: number
   junk: number
   allin: number
   shot: number
@@ -109,8 +108,8 @@ export interface SpecialsState {
   /** Unlocked and not played yet, at most one of each. */
   ready: Record<string, SpecialId[]>
   streaks: Record<string, SpecialStreaks>
-  /** Sperrmüll played by anyone in this game. */
-  junkUsed: number
+  /** Sperrmüll each player has played. Missing in games started before it was counted per player. */
+  junkPlayed?: Record<string, number>
   /** Played in the running trick, at most one per player. */
   active: PlayedSpecial[]
   /** Reaction window: the announced stat and who does not want to react. */
@@ -202,8 +201,8 @@ export function createGame(
     specials: specials
       ? {
         ready: Object.fromEntries(seats.map((id) => [id, []])),
-        streaks: Object.fromEntries(seats.map((id) => [id, { stat: null, shield: 0, high: 0, junk: 0, allin: 0, shot: 0 }])),
-        junkUsed: 0, active: [], announced: null, passed: [],
+        streaks: Object.fromEntries(seats.map((id) => [id, { high: 0, flip: 0, junk: 0, allin: 0, shot: 0 }])),
+        junkPlayed: {}, active: [], announced: null, passed: [],
       }
       : null,
   }
@@ -412,9 +411,9 @@ function countStreaks(
     unlocked.push({ playerId, special })
   }
   /** Streaks only grow while that action is not waiting to be played already. */
-  const count = (playerId: string, special: Exclude<SpecialId, 'flip'>, met: boolean) => {
+  const count = (playerId: string, special: Exclude<SpecialId, 'shield' | 'flip'>, met: boolean) => {
     const streak = streaks[playerId]
-    if (special === 'junk' && specials.junkUsed >= JUNK_BONUS.length) return
+    if (special === 'junk' && junkPlayed(specials, playerId) >= JUNK_BONUS.length) return
     streak[special] = met && !ready[playerId].includes(special) ? streak[special] + 1 : 0
     if (streak[special] < specialGoal(special, !!state.handMode)) return
     streak[special] = 0
@@ -422,29 +421,39 @@ function countStreaks(
   }
 
   const chooser = streaks[chooserId]
-  if (chooser.stat !== stat) chooser.shield = 0
-  chooser.stat = stat
-  count(chooserId, 'shield', true)
   // The printed value counts, not one raised by a Special Action.
   chooser.high = statValue(state.cards[laid[chooserId]], stat) > HIGH_VALUE ? chooser.high + 1 : 0
-  if (chooser.high >= specialGoal('flip', !!state.handMode)) {
+  if (chooser.high >= specialGoal('shield', !!state.handMode)) {
     chooser.high = 0
-    for (const id of state.seats) if (id !== chooserId) unlock(id, 'flip')
+    for (const id of state.seats) if (id !== chooserId) unlock(id, 'shield')
   }
-  for (const { playerId } of plays) {
+  const winningValue = plays.find((play) => play.playerId === winnerId)?.value
+  for (const { playerId, value } of plays) {
     const lost = winnerId !== null && winnerId !== playerId
     count(playerId, 'allin', winnerId === playerId)
     count(playerId, 'junk', lost)
     count(playerId, 'shot', lost)
+    // The values as compared, Special Actions included. Closer tricks in between do not reset it.
+    if (winningValue === undefined || Math.abs(winningValue - value) < WIDE_GAP || ready[playerId].includes('flip')) continue
+    const streak = streaks[playerId]
+    streak.flip = (streak.flip ?? 0) + 1
+    if (streak.flip < specialGoal('flip', !!state.handMode)) continue
+    streak.flip = 0
+    unlock(playerId, 'flip')
   }
   return { specials: { ...specials, streaks, ready }, unlocked }
+}
+
+/** How many Sperrmüll a player has played in this game. */
+function junkPlayed(specials: SpecialsState, playerId: string): number {
+  return specials.junkPlayed?.[playerId] ?? 0
 }
 
 /** How far a player is towards each Special Action. */
 export function specialProgress(state: QuartettState, playerId: string): Record<SpecialId, number> {
   const streaks = state.specials?.streaks ?? {}
-  const { shield = 0, junk = 0, allin = 0, shot = 0 } = streaks[playerId] ?? {}
-  const flip = Math.max(0, ...state.seats.filter((id) => id !== playerId).map((id) => streaks[id]?.high ?? 0))
+  const { flip = 0, junk = 0, allin = 0, shot = 0 } = streaks[playerId] ?? {}
+  const shield = Math.max(0, ...state.seats.filter((id) => id !== playerId).map((id) => streaks[id]?.high ?? 0))
   return { shield, flip, junk, allin, shot }
 }
 
@@ -476,18 +485,17 @@ export function playSpecial(
   if (!SPECIAL_IDS.includes(special) || !specials.ready[playerId].includes(special)) throw new QuartettMoveError('Diese Special Action hast du noch nicht freigeschaltet.')
 
   const entry: PlayedSpecial = { playerId, special, showAt: now + showTimeLeft(state, now) }
-  let { ready, junkUsed } = specials
-  ready = { ...ready, [playerId]: ready[playerId].filter((id) => id !== special) }
+  const used = junkPlayed(specials, playerId)
+  const ready = { ...specials.ready, [playerId]: specials.ready[playerId].filter((id) => id !== special) }
   if (special === 'junk') {
     // Once a stat is announced, only that one can still be raised.
     const target = specials.announced?.stat ?? (state.phase === 'laying' ? state.handMode?.stat : null) ?? stat
     if (!target || !STAT_KEYS.includes(target)) throw new QuartettMoveError('Wähle den Wert, den der Sperrmüll erhöhen soll.')
     entry.stat = target
-    entry.amount = junkBonus(junkUsed)
-    junkUsed += 1
-    if (junkUsed >= JUNK_BONUS.length) ready = Object.fromEntries(Object.entries(ready).map(([id, list]) => [id, list.filter((item) => item !== 'junk')]))
+    entry.amount = junkBonus(used)
   }
-  return endReactions({ ...state, specials: { ...specials, ready, junkUsed, active: [...specials.active, entry] } }, now)
+  const played = special === 'junk' ? { ...specials.junkPlayed, [playerId]: used + 1 } : specials.junkPlayed
+  return endReactions({ ...state, specials: { ...specials, ready, junkPlayed: played, active: [...specials.active, entry] } }, now)
 }
 
 /** Reaction window: this player lets the trick go on without a Special Action. */

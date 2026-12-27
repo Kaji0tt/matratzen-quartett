@@ -126,7 +126,7 @@ export function GameScreen({ room, onLeave }: { room: Room; onLeave: () => void 
   const played = settled?.specials ?? specials?.active ?? []
   const show = usePlayedSpecial(played, room.clockOffset)
   const playedBy = (id: string) => played.find((entry) => entry.playerId === id) ?? null
-  const rules: SpecialRules = { sprint, handMode: !!handMode, junkUsed: specials?.junkUsed ?? 0 }
+  const rules: SpecialRules = { sprint, handMode: !!handMode, junkUsed: specials?.junkPlayed?.[me] ?? 0 }
   const mustReact = reacting && !!specials?.reactors.includes(me)
   const mayPlaySpecial = !!specials && !playedBy(me) && (myTurn || mustReact || mustLay)
   const flipped = isFlipped(played)

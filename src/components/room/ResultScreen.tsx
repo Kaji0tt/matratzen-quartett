@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Gift, Home, RotateCcw, Share2, Trophy } from 'lucide-react'
+import { Coins, Gift, Home, RotateCcw, Share2, Trophy } from 'lucide-react'
 import { PlayerAvatar } from '@/components/room/play-art'
 import { PlayScreen } from '@/components/room/PlayScreen'
 import { shareOrCopy } from '@/lib/share'
+import { useGameReward } from '@/hooks/use-game-reward'
 import type { Room } from '@/hooks/use-room'
 import { toast } from '@/hooks/use-toast'
+import { formatCurrency } from '@/lib/rewards'
 import { useAuthStore } from '@/store/auth-store'
 
 export function ResultScreen({ room, onLeave }: { room: Room; onLeave: () => void }) {
@@ -13,6 +15,7 @@ export function ResultScreen({ room, onLeave }: { room: Room; onLeave: () => voi
   const user = useAuthStore((state) => state.user)
   const [hideAccountOffer, setHideAccountOffer] = useState(false)
   const me = room.me
+  const reward = useGameReward(room.room!.code, game, me)
   const top = game.winners
   const iWon = top.includes(me)
   const shared = top.length > 1
@@ -56,6 +59,15 @@ export function ResultScreen({ room, onLeave }: { room: Room; onLeave: () => voi
       <h1 className="play-result__title">{title}</h1>
       <p className="play-result__lead">{lead}</p>
 
+      {reward && (
+        <p className="play-reward" role="status">
+          <Coins aria-hidden="true" />
+          {reward.state === 'failed'
+            ? <>Belohnung noch nicht gutgeschrieben <button type="button" onClick={reward.retry}>Nochmal versuchen</button></>
+            : <><strong>+{formatCurrency(reward.amount)}</strong>{reward.state === 'pending' && ' …'}</>}
+        </p>
+      )}
+
       <ol className="play-ranking" aria-label="Rangliste">
         {game.ranking.map((id, index) => (
           <li key={id}>
@@ -87,7 +99,7 @@ export function ResultScreen({ room, onLeave }: { room: Room; onLeave: () => voi
             <span className="play-keep__icon" aria-hidden="true"><Gift /></span>
             <div>
               <h2 id="keep-cards">{iWon ? 'Dein Sieg verdient ein Pack' : 'Hol dir deine eigenen Karten'}</h2>
-              <p>Mit Konto bekommst du 500 Startmünzen für deine ersten Booster und baust deine Sammlung auf.</p>
+              <p>Mit Konto bekommst du 500 Federkerne zum Start für deine ersten Booster und baust deine Sammlung auf.</p>
             </div>
           </div>
           <div className="play-keep__actions">

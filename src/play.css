@@ -567,6 +567,9 @@
 .play-trophy svg { width: 48%; height: 48%; }
 .play-result__title { margin: 12px 0 0; font-family: var(--play-display); font-weight: 400; font-size: clamp(24px, 7vw, 30px); line-height: 1.1; text-align: center; text-transform: uppercase; color: #ffe1a1; text-shadow: 0 0 22px #e9a83c88; overflow-wrap: anywhere; }
 .play-result__lead { margin: 6px 0 0; color: #ddd4f2; font-size: 14px; text-align: center; }
+.play-reward { display: flex; align-items: center; justify-content: center; gap: 8px; align-self: center; margin: 10px 0 0; padding: 7px 16px; border: 1px solid #ffcf7066; border-radius: 20px; background: #ffcf701a; color: #fde68a; font-size: 15px; }
+.play-reward svg { width: 18px; height: 18px; flex: 0 0 auto; }
+.play-reward button { min-height: 30px; color: #fff; font-weight: 700; text-decoration: underline; }
 .play-ranking { display: flex; flex-direction: column; gap: 6px; margin: 14px 0 0; padding: 0; list-style: none; }
 .play-ranking li { display: flex; align-items: center; gap: 12px; min-height: 50px; padding: 0 14px; box-sizing: border-box; border: 1px solid #ffffff1a; border-radius: 14px; background: #ffffff08; }
 .play-ranking li:first-child { border-color: #ffcf7066; background: #ffcf7014; }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  applyAction, catchUp, createRoom, GameError, handFor, parseRequest, privateView, publicRoom, turnDeadline,
+  applyAction, catchUp, createRoom, GameError, gameRewards, handFor, parseRequest, privateView, publicRoom, turnDeadline,
 } from '../supabase/functions/game/logic.ts'
 import { conditionForModifierTotal } from '../src/lib/card-condition.ts'
 import { DEMO_CARDS } from '../src/lib/demo-cards.ts'
@@ -152,4 +152,20 @@ test('hand mode over the wire: nobody sees what the others hold or laid', () => 
   assert.equal(turnDeadline(room.game, away), 1_000 + 2_500)
   assert.equal(catchUp(room.game, away, 1_000 + 2_500).phase, 'reveal')
   assert.throws(() => parseRequest({ action: 'lay', code: 'MQ7K2', playerId: HOST.id, token: HOST.token, cardId: 'a b', round: 1 }), GameError)
+})
+
+test('rewards: 100 for the winner, 50 for losing, 75 for a shared win, nothing for leaving', () => {
+  const gameId = '33333333-3333-4333-8333-333333333333'
+  const started = act(lobby(), { action: 'start', code: 'MQ7K2', playerId: HOST.id, token: HOST.token }, { tokenHash: HOST.hash, deck, gameId }).room
+  assert.equal(started.game.id, gameId)
+  assert.deepEqual(gameRewards(started), [], 'nothing before the end')
+  const piles = (host, guest) => ({ [HOST.id]: started.game.piles[HOST.id].slice(0, host), [GUEST.id]: started.game.piles[GUEST.id].slice(0, guest) })
+  const finished = (host, guest, players = started.players) => ({ ...started, players, game: { ...started.game, phase: 'finished', ranking: [HOST.id, GUEST.id], piles: piles(host, guest) } })
+  const amounts = (room) => Object.fromEntries(gameRewards(room).map((row) => [row.player_id, row.amount]))
+  assert.deepEqual(amounts(finished(3, 1)), { [HOST.id]: 100, [GUEST.id]: 50 })
+  assert.deepEqual(amounts(finished(2, 2)), { [HOST.id]: 75, [GUEST.id]: 75 })
+  assert.deepEqual(amounts(finished(3, 1, started.players.map((player) => player.id === GUEST.id ? { ...player, left: true } : player))), { [HOST.id]: 100 })
+  assert.equal(gameRewards(finished(3, 1))[0].token_hash, HOST.hash)
+  assert.deepEqual(gameRewards({ ...finished(3, 1), game: { ...finished(3, 1).game, id: undefined } }), [], 'games from before the update')
+  assert.throws(() => parseRequest({ action: 'reward', code: 'MQ7K2', playerId: HOST.id, token: HOST.token, gameId: 'x' }), GameError)
 })

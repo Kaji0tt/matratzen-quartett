@@ -163,7 +163,7 @@ function MarketCard({ card }: { card: CardType }) {
             <div className="flex items-center gap-1.5 mb-2">
               <Coins className="w-3.5 h-3.5 text-amber-400" />
               <span className="font-bold text-amber-400 text-sm">{price}</span>
-              <span className="text-xs text-muted-foreground">Münzen</span>
+              <span className="text-xs text-muted-foreground">Federkerne</span>
             </div>
             <Button variant="gaming" size="sm" className="w-full text-xs h-7">
               Kaufen

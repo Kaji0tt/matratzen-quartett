@@ -1,5 +1,6 @@
-import type { GameRequest, GameResponse } from '@/lib/game-protocol'
+import type { GameRequest, GameResponse, RewardResponse } from '@/lib/game-protocol'
 import { getPlayerId, getPlayerToken } from '@/lib/room'
+import { supabase } from '@/lib/supabase'
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL ?? ''
 const publicKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY || ''
@@ -21,21 +22,32 @@ function withIdentity(call: GameCall): GameRequest {
   return { ...call, playerId: getPlayerId(), token: getPlayerToken() } as GameRequest
 }
 
-/** Sends one action to the `game` edge function, signed with this browser's player token. */
-export async function callGame(call: GameCall): Promise<GameResponse> {
+async function post<T>(call: GameCall, bearer: string): Promise<T> {
   let response: Response
   try {
     response = await fetch(endpoint, {
       method: 'POST',
-      headers: { apikey: publicKey, Authorization: `Bearer ${publicKey}`, 'Content-Type': 'application/json' },
+      headers: { apikey: publicKey, Authorization: `Bearer ${bearer}`, 'Content-Type': 'application/json' },
       body: JSON.stringify(withIdentity(call)),
     })
   } catch {
     throw new GameApiError(0, 'Keine Verbindung zum Spielserver. Prüfe dein Internet.')
   }
-  const body = await response.json().catch(() => null) as (GameResponse & { error?: string }) | null
+  const body = await response.json().catch(() => null) as (T & { error?: string }) | null
   if (!response.ok || !body) throw new GameApiError(response.status, body?.error ?? 'Der Spielserver hat nicht geantwortet.')
   return body
+}
+
+/** Sends one action to the `game` edge function, signed with this browser's player token. */
+export function callGame(call: Exclude<GameCall, { action: 'reward' }>): Promise<GameResponse> {
+  return post<GameResponse>(call, publicKey)
+}
+
+/** Has a finished game credited to the signed-in account. The server pays each game only once. */
+export async function claimReward(code: string, gameId: string): Promise<RewardResponse> {
+  const { data: { session } } = await supabase.auth.getSession()
+  if (!session) throw new GameApiError(401, 'Deine Anmeldung ist abgelaufen.')
+  return post<RewardResponse>({ action: 'reward', code, gameId }, session.access_token)
 }
 
 /** Fire-and-forget when the tab goes away, so the others don't wait for a closed tab. */

@@ -6,6 +6,7 @@ import {
   advance, announceStat, autoPlay, createGame, handCards, LAY_MS, layCard, MAX_PLAYERS, MIN_PLAYERS, missingLayers,
   playTrick, QuartettMoveError, renamePlayer, STAT_KEYS, TURN_MS, winners, type QuartettState, type StatKey,
 } from '../../../src/lib/quartett-engine.ts'
+import { MATCH_REWARDS, matchResult } from '../../../src/lib/rewards.ts'
 import { rollCardCopy } from '../../../src/lib/card-condition.ts'
 import { DEFAULT_ROOM_SETTINGS, MODES, type ModeId, type RoomSettings } from '../../../src/lib/game-config.ts'
 import {
@@ -102,6 +103,8 @@ export function parseRequest(body: unknown): GameRequest {
       if (typeof round !== 'number' || !Number.isInteger(round) || round < 1) throw new GameError(400, 'Ungültige Runde.')
       return { action, code, playerId, token, cardId: requireString(input, 'cardId', /^[\w-]{1,64}$/, 'Diese Karte gibt es nicht.'), round }
     }
+    case 'reward':
+      return { action, code, playerId, token, gameId: requireString(input, 'gameId', UUID_RE, 'Ungültiges Spiel.') }
     case 'pick': {
       const stat = field(input, 'stat')
       const round = field(input, 'round')
@@ -168,6 +171,7 @@ export function publicGame(game: QuartettState, players: PlayerEntry[]): PublicG
     revealEndsAt: game.revealEndsAt,
     ranking: game.ranking,
     winners: winners(game),
+    id: game.id ?? null,
     handMode: game.handMode && { stat: game.handMode.stat, laid: Object.keys(game.handMode.laid), won: game.handMode.won },
   }
 }
@@ -209,6 +213,20 @@ export function handFor(room: RoomRecord, playerId: string): Card | null | undef
   return cardId ? game.cards[cardId] : null
 }
 
+// ── Rewards ─────────────────────────────────────────────────────
+
+/** Rows for `game_rewards`. Whoever left the game early gets nothing. */
+export function gameRewards(room: RoomRecord): { game_id: string; player_id: string; token_hash: string; amount: number }[] {
+  const { game } = room
+  if (!game?.id || game.phase !== 'finished') return []
+  const top = winners(game)
+  return game.seats.flatMap((id) => {
+    const player = room.players.find((entry) => entry.id === id)
+    if (!player || player.left) return []
+    return [{ game_id: game.id!, player_id: id, token_hash: player.tokenHash, amount: MATCH_REWARDS[matchResult(top, id)] }]
+  })
+}
+
 // ── Actions ──────────────────────────────────────────────────────────
 
 export function createRoom(code: string, player: { id: string; name: string; tokenHash: string }, now: number): RoomRecord {
@@ -246,6 +264,8 @@ export interface ApplyContext {
   /** Loaded by the caller for `start`. */
   deck?: Card[]
   random?: () => number
+  /** Fresh id for a game that starts now. */
+  gameId?: string
 }
 
 export interface ApplyResult {
@@ -352,7 +372,7 @@ export function applyAction(room: RoomRecord, request: GameRequest, context: App
         random,
         startingPlayerId: seats[Math.floor(random() * seats.length)].id,
       })
-      set({ game, notice: null })
+      set({ game: { ...game, id: context.gameId }, notice: null })
       break
     }
     case 'pick': {
@@ -388,6 +408,7 @@ export function applyAction(room: RoomRecord, request: GameRequest, context: App
       break
     }
     case 'sync':
+    case 'reward':
       break
   }
 

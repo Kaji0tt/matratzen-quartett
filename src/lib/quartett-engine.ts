@@ -65,6 +65,8 @@ export interface QuartettState {
   revealEndsAt: number | null
   /** Player ids, best first. Only set once the game is finished. */
   ranking: string[]
+  /** Identifies one game for its rewards; games started before rewards existed have none. */
+  id?: string
   /** Only set in hand mode; the first HAND_SIZE cards of a pile are that player's hand. */
   handMode?: HandModeState | null
 }

@@ -22,6 +22,8 @@ export type GameRequest =
   | { action: 'settings'; code: string; playerId: string; token: string; settings: Partial<RoomSettings> }
   | { action: 'pick'; code: string; playerId: string; token: string; stat: StatKey; round: number }
   | { action: 'lay'; code: string; playerId: string; token: string; cardId: string; round: number }
+  /** Credits a finished game to the signed-in account; needs the user's access token. */
+  | { action: 'reward'; code: string; playerId: string; token: string; gameId: string }
 
 export type GameAction = GameRequest['action']
 
@@ -68,6 +70,8 @@ export interface PublicGame {
   revealEndsAt: number | null
   ranking: string[]
   winners: string[]
+  /** Set once the game is over: whose reward is it for? */
+  id?: string | null
   /** Hand mode only. Who has laid a card is public, which one is not. */
   handMode?: { stat: StatKey | null; laid: string[]; won: Record<string, number> } | null
 }
@@ -95,4 +99,11 @@ export interface GameResponse {
 export interface RoomBroadcast {
   room: PublicRoom
   serverNow: number
+}
+
+/** Answer to the `reward` action. */
+export interface RewardResponse {
+  amount: number
+  /** The account's new balance. */
+  coins: number
 }

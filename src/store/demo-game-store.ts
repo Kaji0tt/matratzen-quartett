@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { BoosterPack, Card, Rarity } from '@/types'
 import { conditionForModifierTotal, getModifierTotal, rollCardStatModifiers } from '@/lib/card-condition'
+import { MATCH_REWARDS, type MatchResult } from '@/lib/rewards'
 import { migrateDemoCards } from '@/lib/demo-card-migration'
 import { toast } from '@/hooks/use-toast'
 
@@ -35,7 +36,14 @@ export interface DemoCheckout {
 }
 
 export type DemoMatchMode = 'quick' | 'stake'
-export type DemoMatchResult = 'win' | 'loss' | 'draw'
+export type DemoMatchResult = MatchResult
+
+/** Bet in the stake mode. It comes back double on a win and in full on a draw. */
+export const DEMO_STAKE = 50
+
+export function demoPayout(stake: number, result: DemoMatchResult): number {
+  return MATCH_REWARDS[result] + (result === 'win' ? 2 * stake : result === 'draw' ? stake : 0)
+}
 
 interface ActiveDemoMatch {
   id: string
@@ -64,6 +72,8 @@ interface DemoGameState {
   claimDailyReward: () => boolean
   startMatch: (matchId: string, mode: DemoMatchMode) => boolean
   finishMatch: (matchId: string, result: DemoMatchResult) => boolean
+  /** Pays a guest for a finished multiplayer game, once per game. */
+  creditGame: (gameId: string, result: DemoMatchResult) => void
   cancelMatch: (matchId: string) => void
   recoverAbandonedMatches: () => void
   startCheckout: (offer: string) => DemoCheckout
@@ -265,7 +275,7 @@ export const useDemoGameStore = create<DemoGameState>()(
           || pack.card_count > 20
           || weights.some((weight) => !Number.isFinite(weight) || weight < 0)
         ) throw new Error('Die Booster-Konfiguration ist ungültig.')
-        if (state.coins < pack.price_coins) throw new Error('Dafür hast du nicht genug Demo-Münzen.')
+        if (state.coins < pack.price_coins) throw new Error('Dafür hast du nicht genug Federkerne.')
 
         const cardPool = [...new Map(
           [...state.cards, ...collection]
@@ -336,7 +346,7 @@ export const useDemoGameStore = create<DemoGameState>()(
           || state.completedMatchIds.includes(matchId)
           || state.activeMatches.some((match) => match.id === matchId)
         ) return false
-        const stake = mode === 'stake' ? 50 : 0
+        const stake = mode === 'stake' ? DEMO_STAKE : 0
         if (state.coins < stake) return false
         set((current) => ({
           coins: current.coins - stake,
@@ -348,9 +358,7 @@ export const useDemoGameStore = create<DemoGameState>()(
       finishMatch: (matchId, result) => {
         const activeMatch = get().activeMatches.find((match) => match.id === matchId)
         if (!activeMatch || get().completedMatchIds.includes(matchId)) return false
-        const reward = activeMatch.mode === 'stake'
-          ? result === 'win' ? 100 : result === 'draw' ? 50 : 0
-          : result === 'win' ? 40 : result === 'draw' ? 20 : 10
+        const reward = demoPayout(activeMatch.stake, result)
         set((state) => ({
           coins: state.coins + reward,
           roundsPlayed: state.roundsPlayed + 1,
@@ -367,6 +375,19 @@ export const useDemoGameStore = create<DemoGameState>()(
         }))
         return true
       },
+      creditGame: (gameId, result) => set((state) => {
+        if (state.completedMatchIds.includes(gameId)) return state
+        const reward = MATCH_REWARDS[result]
+        return {
+          coins: state.coins + reward,
+          roundsPlayed: state.roundsPlayed + 1,
+          wins: state.wins + Number(result === 'win'),
+          losses: state.losses + Number(result === 'loss'),
+          draws: state.draws + Number(result === 'draw'),
+          completedMatchIds: [...state.completedMatchIds, gameId].slice(-500),
+          events: addEvent(state.events, makeEvent('game_finished', { mode: 'multiplayer', result, reward })),
+        }
+      }),
       cancelMatch: (matchId) => set((state) => {
         const match = state.activeMatches.find((active) => active.id === matchId)
         if (!match) return state

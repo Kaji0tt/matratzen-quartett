@@ -17,6 +17,7 @@ import { ShopPage } from '@/pages/ShopPage'
 import { TrainingPage } from '@/pages/TrainingPage'
 import { RoomPage } from '@/pages/RoomPage'
 import { useAuth } from '@/hooks/use-auth'
+import { usePendingRewards } from '@/hooks/use-pending-rewards'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -29,6 +30,7 @@ const queryClient = new QueryClient({
 
 function AppRoutes() {
   useAuth() // Initialize auth listener
+  usePendingRewards()
   return (
     <Routes>
       <Route element={<Layout />}>

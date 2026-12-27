@@ -73,7 +73,7 @@ export function ProfilePage() {
             { icon: BookOpen, label: 'Karten', value: profile.cards_collected, color: 'text-blue-400' },
             { icon: Trophy, label: 'Elo-Rating', value: profile.elo_rating, color: 'text-amber-400' },
             { icon: Package, label: 'Boosters', value: profile.boosters_opened, color: 'text-purple-400' },
-            { icon: Coins, label: 'Federkerne', value: profile.coins, color: 'text-green-400' },
+            { icon: Coins, label: 'Münzen', value: profile.coins, color: 'text-green-400' },
           ].map(({ icon: Icon, label, value, color }) => (
             <Card key={label} className="border-border/50">
               <CardContent className="p-4 flex items-center gap-3">

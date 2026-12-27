@@ -242,7 +242,7 @@ App
 | Mega Pack | 400 🪙 | 10 | Garantiert ≥1 Rare |
 | Legendary Pack | 1000 🪙 | 5 | Garantiert ≥1 Epic/Legendary |
 
-### Quellen für Federkerne
+### Münzquellen
 - Täglich: +50 🪙
 - Karte einreichen (genehmigt): +200 🪙
 - Spiel gewonnen: +100, verloren: +50, unentschieden: +75

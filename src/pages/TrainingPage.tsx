@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, Check, Coins, Gift, RotateCcw, Swords, Zap } from 'lucide-react'
+import { ArrowRight, Check, Coins, Gift, RotateCcw, Swords } from 'lucide-react'
 import { StreetCard } from '@/components/cards/StreetCard'
 import { StreetPageHeader } from '@/components/layout/StreetPageHeader'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import { DEMO_STAKE, demoPayout, getDemoDayKey, useDemoGameStore, type DemoMatchMode, type DemoMatchResult } from '@/store/demo-game-store'
-import { formatCurrency, MATCH_REWARDS } from '@/lib/rewards'
+import { getDemoDayKey, useDemoGameStore, type DemoMatchResult } from '@/store/demo-game-store'
 import { applyCardStatModifiers } from '@/lib/card-condition'
 import type { Card as GameCard, CardStats } from '@/types'
 
@@ -14,7 +13,6 @@ import { STAT_LABELS as statLabels } from '@/types/card-stats'
 
 interface MatchState {
   id: string
-  mode: DemoMatchMode
   playerCards: GameCard[]
   opponentCards: GameCard[]
   round: number
@@ -27,7 +25,6 @@ function chooseOpponentCard(cards: GameCard[]): GameCard {
 }
 
 export function TrainingPage() {
-  const [mode, setMode] = useState<DemoMatchMode>('quick')
   const [match, setMatch] = useState<MatchState | null>(null)
   const [rewardNotice, setRewardNotice] = useState('')
   const coins = useDemoGameStore((state) => state.coins)
@@ -46,10 +43,9 @@ export function TrainingPage() {
 
   const beginMatch = () => {
     const id = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`
-    if (!startMatch(id, mode)) return
+    if (!startMatch(id)) return
     setMatch({
       id,
-      mode,
       playerCards: [...sortedCards],
       opponentCards: [...sortedCards].reverse().map((card) => ({
         ...card,
@@ -114,12 +110,12 @@ export function TrainingPage() {
       <StreetPageHeader first="Dein Kiez." accent="Dein Spiel." coins={coins} />
       <section className="home-panel training-daily" aria-label="Tägliche Belohnung">
           <Gift aria-hidden="true" className="training-daily__icon" />
-          <div><h2>Neuer Tag. Neuer Fund.</h2><p>Hol dir jeden Tag 50 Federkerne.</p></div>
+          <div><h2>Neuer Tag. Neuer Fund.</h2><p>Hol dir jeden Tag 50 Münzen.</p></div>
           <button
             className="street-secondary training-reward"
             disabled={lastDailyReward === getDemoDayKey()}
             onClick={() => setRewardNotice(claimDailyReward()
-              ? '50 Federkerne wurden gutgeschrieben.'
+              ? '50 Münzen wurden gutgeschrieben.'
               : 'Die tägliche Belohnung hast du heute schon abgeholt.')}
           >
             {lastDailyReward === getDemoDayKey() ? <Check aria-hidden="true" /> : <Coins aria-hidden="true" />}
@@ -142,28 +138,12 @@ export function TrainingPage() {
               <span>VS</span>
             </div>
           </section>
-          <section aria-labelledby="training-mode-heading">
-            <div className="street-section-heading"><h2 id="training-mode-heading">Wähle deinen Modus</h2><span>01 / MATCH VORBEREITEN</span></div>
-            <div className="training-modes">
-              <button className={`home-panel training-mode${mode === 'quick' ? ' is-selected' : ''}`} aria-pressed={mode === 'quick'} onClick={() => setMode('quick')}>
-                <Zap aria-hidden="true" /><span className="training-mode__check" aria-hidden="true">{mode === 'quick' && <Check />}</span>
-                <strong>Schnelles Spiel</strong><span>Ohne Einsatz. Einfach loslegen.</span><b>SIEG +{MATCH_REWARDS.win} / NIEDERLAGE +{MATCH_REWARDS.loss}</b>
-              </button>
-              <button
-                className={`home-panel training-mode training-mode--stake${mode === 'stake' ? ' is-selected' : ''}`}
-                aria-pressed={mode === 'stake'}
-                onClick={() => setMode('stake')}
-                disabled={coins < DEMO_STAKE}
-              >
-                <Coins aria-hidden="true" /><span className="training-mode__check" aria-hidden="true">{mode === 'stake' && <Check />}</span>
-                <strong>Einsatzspiel</strong><span>{coins < DEMO_STAKE ? 'Dir fehlen noch Federkerne.' : 'Bei Sieg kommt dein Einsatz doppelt zurück.'}</span><b>{DEMO_STAKE} FEDERKERNE EINSATZ</b>
-              </button>
-            </div>
+          <section aria-label="Training starten">
             <div className="training-start">
               <button onClick={beginMatch} disabled={cards.length < 2} className="home-cta">
                 <Swords aria-hidden="true" /> Trainingsmatch starten<ArrowRight aria-hidden="true" />
               </button>
-              <span>{mode === 'quick' ? 'Ohne Einsatz' : `${formatCurrency(DEMO_STAKE)} Einsatz`} · Max. 20 Runden</span>
+              <span>Zum Üben, ohne Münzen · Max. 20 Runden</span>
             </div>
             {cards.length < 2 && <p className="text-sm text-destructive">Mindestens zwei Karten sind für ein Match erforderlich.</p>}
           </section>
@@ -219,7 +199,7 @@ export function TrainingPage() {
                   <h2 className="font-bold text-white">
                     {match.result === 'win' ? 'Match gewonnen!' : match.result === 'loss' ? 'Match verloren' : 'Unentschieden'}
                   </h2>
-                  <p className="text-sm text-muted-foreground">+{formatCurrency(demoPayout(match.mode === 'stake' ? DEMO_STAKE : 0, match.result))}{match.mode === 'stake' && match.result !== 'loss' ? ' inklusive Einsatz' : ''}</p>
+                  <p className="text-sm text-muted-foreground">Münzen gibt es nur in Spielen gegen echte Menschen.</p>
                 </div>
                 <Button onClick={() => setMatch(null)} className="gap-2">
                   <RotateCcw className="h-4 w-4" /> Neues Match
@@ -228,11 +208,11 @@ export function TrainingPage() {
             </Card>
           )}
           {!match.result && (
-            <Button variant="ghost" onClick={abandonMatch}>Match abbrechen und Einsatz erstatten</Button>
+            <Button variant="ghost" onClick={abandonMatch}>Match abbrechen</Button>
           )}
         </div>
       )}
-      <p className="street-demo-note">Training gegen den Bot. Diese Federkerne liegen nur in diesem Browser, getrennt von deinem Online-Konto.</p>
+      <p className="street-demo-note">Im Training gegen den Bot gibt es keine Münzen. Die verdienst du nur gegen echte Menschen.</p>
     </div>
   )
 }

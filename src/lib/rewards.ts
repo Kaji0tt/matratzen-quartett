@@ -1,5 +1,5 @@
 /**
- * Rewards in Federkerne, the game's currency. Relative imports only, so the browser
+ * Coins for multiplayer games against people; the bot pays nothing. Relative imports only, so the browser
  * and the `game` edge function (Deno) pay the same amounts.
  */
 export type MatchResult = 'win' | 'loss' | 'draw'
@@ -13,5 +13,5 @@ export function matchResult(winners: readonly string[], playerId: string): Match
 }
 
 export function formatCurrency(amount: number): string {
-  return `${amount.toLocaleString('de-DE')} ${Math.abs(amount) === 1 ? 'Federkern' : 'Federkerne'}`
+  return `${amount.toLocaleString('de-DE')} ${Math.abs(amount) === 1 ? 'Münze' : 'Münzen'}`
 }

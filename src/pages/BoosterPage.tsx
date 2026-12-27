@@ -400,16 +400,16 @@ export function BoosterPage() {
           </h1>
         </div>
         {user ? (
-          <div className="home-wallet booster-wallet" aria-label="Dein Guthaben an Federkernen">
+          <div className="home-wallet booster-wallet" aria-label="Dein Münzguthaben">
             <Coins aria-hidden="true" />
-            <span role="status" aria-label={`Federkerne: ${accountBalance.isSuccess ? coins : 'lädt'}`}>
+            <span role="status" aria-label={`Münzen: ${accountBalance.isSuccess ? coins : 'lädt'}`}>
               {accountBalance.isSuccess ? coins.toLocaleString('de-DE') : '…'}
             </span>
           </div>
         ) : (
-          <Link to="/shop" className="home-wallet booster-wallet" aria-label="Zum Federkerne-Shop">
+          <Link to="/shop" className="home-wallet booster-wallet" aria-label="Zum Münzen-Shop">
             <Coins aria-hidden="true" />
-            <span role="status" aria-label={`Federkerne: ${coins}`}>{coins.toLocaleString('de-DE')}</span>
+            <span role="status" aria-label={`Münzen: ${coins}`}>{coins.toLocaleString('de-DE')}</span>
             <Plus aria-hidden="true" className="home-wallet__plus" />
           </Link>
         )}
@@ -436,7 +436,7 @@ export function BoosterPage() {
             <p id="booster-instructions" className="sr-only">Wische oder nutze die Pfeiltasten, um ein Pack auszuwählen. Tippe das mittige Pack erneut an oder ziehe es nach unten zur violett leuchtenden Grid-Linie, um es zum aufgedruckten Preis zu öffnen. Die Drop-Gewichte pro zufälliger Karte stehen in der Pack-Beschreibung.</p>
             {user && livePacks.isLoading && <p role="status">Booster werden geladen …</p>}
             {user && livePacks.isError && <p role="alert">Die verfügbaren Booster konnten nicht geladen werden: {livePacks.error.message}</p>}
-            {user && accountBalance.isError && <p role="alert">Dein Guthaben an Federkernen konnte nicht geladen werden: {accountBalance.error.message}</p>}
+            {user && accountBalance.isError && <p role="alert">Dein Münzguthaben konnte nicht geladen werden: {accountBalance.error.message}</p>}
             {user && livePacks.isSuccess && boosterPacks.length === 0 && <p role="status">Aktuell sind keine Booster verfügbar.</p>}
             {boosterPacks.length > 0 && (
             <div ref={carouselRef} className="booster-pack-grid" role="group" aria-label="Booster-Pack auswählen">
@@ -446,7 +446,7 @@ export function BoosterPage() {
                     type="button"
                     className={`booster-option booster-tone--${PACK_STYLES[index % PACK_STYLES.length]}${index === activeIndex ? ' is-selected' : ''}${index === activeIndex && canAfford && pack.is_available && phase === 'selecting' ? ' is-pullable' : ''}`}
                     aria-pressed={index === activeIndex}
-                    aria-label={`${pack.name}, ${pack.card_count} Karten, ${pack.price_coins} Federkerne${index === activeIndex ? ', zum Öffnen antippen' : ', auswählen'}`}
+                    aria-label={`${pack.name}, ${pack.card_count} Karten, ${pack.price_coins} Münzen${index === activeIndex ? ', zum Öffnen antippen' : ', auswählen'}`}
                     aria-describedby={`booster-instructions booster-details-${pack.id}`}
                     disabled={phase !== 'selecting' || isSubmitting}
                     onClick={event => {
@@ -456,12 +456,12 @@ export function BoosterPage() {
                       }
                       if (index !== activeIndex || (event.detail > 0 && !pressedSelectedPack.current)) selectPack(index)
                       else if (!selected) return
-                      else if (user && !accountBalance.isSuccess) toast({ title: 'Dein Guthaben an Federkernen ist noch nicht verfügbar.', variant: 'destructive' })
+                      else if (user && !accountBalance.isSuccess) toast({ title: 'Dein Münzguthaben ist noch nicht verfügbar.', variant: 'destructive' })
                       else if (!canAfford) toast({
-                        title: 'Nicht genug Federkerne',
+                        title: 'Nicht genug Münzen',
                         description: user
-                          ? `Dir fehlen ${selected.price_coins - coins} Federkerne.`
-                          : `Dir fehlen ${selected.price_coins - coins} Federkerne. Du kannst sie über das Guthaben im Header aufladen.`,
+                          ? `Dir fehlen ${selected.price_coins - coins} Münzen.`
+                          : `Dir fehlen ${selected.price_coins - coins} Münzen. Du kannst sie über das Guthaben im Header aufladen.`,
                         variant: 'destructive',
                       })
                       else if (selected.is_available) void handleOpen()

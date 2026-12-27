@@ -15,7 +15,7 @@ export const HAND_SHOT_GOAL = 3
 /** The shield counts values above this that an opponent announces in a row. */
 export const HIGH_VALUE = 70
 /** "Matratze wenden" counts tricks lost by at least this much to the winning value; they need not be in a row. */
-export const WIDE_GAP = 50
+export const WIDE_GAP = 45
 /** Bonus of a player's first, second and third "Sperrmüll" of a game. Then it is used up for them. */
 export const JUNK_BONUS: readonly number[] = [30, 20, 10]
 /** Time for the others to answer an announced value. */

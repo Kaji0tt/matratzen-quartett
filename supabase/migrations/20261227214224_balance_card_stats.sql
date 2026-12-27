@@ -1,6 +1,5 @@
 -- Card values follow their rarity: ranges for the highest value and for the total.
 -- `src/lib/card-balance.ts` holds the same ranges and calculated the values below.
-BEGIN;
 SET LOCAL lock_timeout = '5s';
 
 -- The values before this migration, to look them up or bring them back.
@@ -111,4 +110,3 @@ DO $$ BEGIN
   PERFORM private.check_card_balance(rarity, ARRAY[stat_witterung, stat_flecken, stat_ambiente, stat_komfort, stat_charakter])
   FROM public.cards;
 END $$;
-COMMIT;

@@ -73,12 +73,12 @@ test('shield on the last card prevents being knocked out', () => {
   assert.equal(state.piles.a.length, 1)
 })
 
-test('flip: three tricks lost by 50 or more unlock it, also with closer ones in between', () => {
-  let state = game({ a: cards(70, 70, 70, 70, 70, 70), b: cards(20, 21, 20, 10, 10, 10), c: cards(60, 60, 60, 60, 60, 60) })
+test('flip: three tricks lost by 45 or more unlock it, also with closer ones in between', () => {
+  let state = game({ a: cards(70, 70, 70, 70, 70, 70), b: cards(25, 26, 25, 10, 10, 10), c: cards(60, 60, 60, 60, 60, 60) })
   state = round(state)
   assert.deepEqual(['a', 'b', 'c'].map((id) => specialProgress(state, id).flip), [0, 1, 0])
   state = round(state)
-  assert.equal(specialProgress(state, 'b').flip, 1, 'a gap of 49 neither counts nor resets')
+  assert.equal(specialProgress(state, 'b').flip, 1, 'a gap of 44 neither counts nor resets')
   state = round(round(state))
   assert.ok(state.specials.ready.b.includes('flip'))
   assert.ok(!state.specials.ready.a.includes('flip') && !state.specials.ready.c.includes('flip'))

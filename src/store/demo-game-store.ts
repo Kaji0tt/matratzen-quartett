@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { BoosterPack, Card, Rarity } from '@/types'
+import { guaranteedRarity } from '@/lib/booster-odds'
 import { conditionForModifierTotal, getModifierTotal, rollCardStatModifiers } from '@/lib/card-condition'
 import type { MatchResult } from '@/lib/rewards'
 import { migrateDemoCards } from '@/lib/demo-card-migration'
@@ -17,21 +18,11 @@ export type DemoEventName =
   | 'game_started'
   | 'game_finished'
   | 'game_abandoned'
-  | 'shop_opened'
-  | 'checkout_started'
-  | 'checkout_resolved'
 
 export interface DemoEvent {
   name: DemoEventName
   at: string
   properties?: Record<string, string | number | boolean>
-}
-
-export interface DemoCheckout {
-  id: string
-  offer: string
-  status: 'pending' | 'sandbox-approved' | 'sandbox-declined'
-  createdAt: string
 }
 
 export type DemoMatchResult = MatchResult
@@ -55,7 +46,6 @@ interface DemoGameState {
   completedMatchIds: string[]
   activeMatches: ActiveDemoMatch[]
   boosterRequests: Record<string, string[]>
-  checkout: DemoCheckout | null
   track: (name: DemoEventName, properties?: DemoEvent['properties']) => void
   addCard: (card: Card) => boolean
   openBooster: (pack: BoosterPack, requestId: string, collection: Card[]) => Card[]
@@ -63,8 +53,6 @@ interface DemoGameState {
   finishMatch: (matchId: string, result: DemoMatchResult) => boolean
   cancelMatch: (matchId: string) => void
   recoverAbandonedMatches: () => void
-  startCheckout: (offer: string) => DemoCheckout
-  resolveCheckout: (approved: boolean) => void
 }
 
 const rarityRank: Record<Rarity, number> = {
@@ -209,7 +197,6 @@ export const useDemoGameStore = create<DemoGameState>()(
       completedMatchIds: [],
       activeMatches: [],
       boosterRequests: {},
-      checkout: null,
       track: (name, properties) => set((state) => ({
         events: addEvent(state.events, makeEvent(name, properties)),
       })),
@@ -268,11 +255,7 @@ export const useDemoGameStore = create<DemoGameState>()(
         if (cardPool.length === 0) throw new Error('In der Sammlung sind keine freigegebenen Karten verfügbar.')
 
         const cards = Array.from({ length: pack.card_count }, (_, index) => {
-          const guaranteedRank = pack.name.toLowerCase().includes('mega') && index === 0
-            ? rarityRank.rare
-            : pack.name.toLowerCase().includes('legendary') && index === 0
-              ? rarityRank.epic
-              : 0
+          const guaranteedRank = index === 0 ? rarityRank[guaranteedRarity(pack)] : 0
           const rarity = drawRarity(pack.rarity_weights, availableRarities, guaranteedRank)
           const candidates = cardPool.filter((card) => card.rarity === rarity)
           return candidates[Math.floor(Math.random() * candidates.length)]
@@ -355,35 +338,6 @@ export const useDemoGameStore = create<DemoGameState>()(
           state.events,
         )
         return { coins: state.coins + refundedStake, activeMatches: [], events }
-      }),
-      startCheckout: (offer) => {
-        if (!offer.trim()) throw new Error('Bitte wähle ein Demo-Angebot aus.')
-        const checkout = {
-          id: makeId(),
-          offer,
-          status: 'pending' as const,
-          createdAt: new Date().toISOString(),
-        }
-        set((state) => ({
-          checkout,
-          events: addEvent(state.events, makeEvent('checkout_started', { offer, sandbox: true })),
-        }))
-        return checkout
-      },
-      resolveCheckout: (approved) => set((state) => {
-        if (!state.checkout || state.checkout.status !== 'pending') return state
-        const checkout = {
-          ...state.checkout,
-          status: approved ? 'sandbox-approved' as const : 'sandbox-declined' as const,
-        }
-        return {
-          checkout,
-          events: addEvent(state.events, makeEvent('checkout_resolved', {
-            offer: checkout.offer,
-            approved,
-            sandbox: true,
-          })),
-        }
       }),
     }),
     {

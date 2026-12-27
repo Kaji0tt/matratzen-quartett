@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import { BrowserRouter, Navigate, Routes, Route } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Layout } from '@/components/layout/Layout'
 import { HomePage } from '@/pages/HomePage'
@@ -14,7 +14,7 @@ import { AdminPage } from '@/pages/AdminPage'
 import { ManualCardsPage } from '@/pages/ManualCardsPage'
 import { SubmitCardPage } from '@/pages/SubmitCardPage'
 import { SubmissionsPage } from '@/pages/SubmissionsPage'
-import { ShopPage } from '@/pages/ShopPage'
+import { CoinsPage } from '@/pages/CoinsPage'
 import { TrainingPage } from '@/pages/TrainingPage'
 import { RoomPage } from '@/pages/RoomPage'
 import { useAuth } from '@/hooks/use-auth'
@@ -50,7 +50,8 @@ function AppRoutes() {
         <Route path="/admin/cards" element={<ManualCardsPage />} />
         <Route path="/submit" element={<SubmitCardPage />} />
         <Route path="/submissions" element={<SubmissionsPage />} />
-        <Route path="/shop" element={<ShopPage />} />
+        <Route path="/coins" element={<CoinsPage />} />
+        <Route path="/shop" element={<Navigate to="/coins" replace />} />
         <Route path="/training" element={<TrainingPage />} />
         <Route path="/r/:code" element={<RoomPage />} />
       </Route>

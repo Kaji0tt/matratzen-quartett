@@ -229,8 +229,8 @@ App
 ### Seltenheitsgewichtung (Standard Pack)
 | Seltenheit | Wahrscheinlichkeit | Elo-Wert |
 |---|---|---|
-| Gewöhnlich | 85% | 1× |
-| Selten | 10% | 8× |
+| Gewöhnlich | 78% | 1× |
+| Selten | 17% | 8× |
 | Episch | 4% | 20× |
 | Legendär | 1% | 50× |
 
@@ -238,11 +238,11 @@ App
 | Name | Preis | Karten | Besonderheit |
 |---|---|---|---|
 | Standard Pack | 100 🪙 | 5 | Basis-Wahrscheinlichkeiten |
-| Premium Pack | 250 🪙 | 5 | 2× erhöhte Rare-Chance |
-| Mega Pack | 400 🪙 | 10 | Garantiert ≥1 Rare |
-| Legendary Pack | 1000 🪙 | 5 | Garantiert ≥1 Epic/Legendary |
+| Premium Pack | 225 🪙 | 7 | Erhöhte Chancen ab Selten |
+| Mega Pack | 350 🪙 | 10 | Garantiert ≥1 Rare |
 
 ### Münzquellen
+Münzen lassen sich nicht kaufen. Bisher umgesetzt sind 500 Startmünzen und die Belohnungen pro Spiel.
 - Karte einreichen (genehmigt): +200 🪙
 - Spiel gewonnen: +100, verloren: +50, unentschieden: +75
 - Achievement freigeschaltet: Variable Belohnung

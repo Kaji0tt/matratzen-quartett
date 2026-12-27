@@ -1448,3 +1448,38 @@ button.deck-button:disabled, .street-screen button.deck-button:disabled { opacit
   .collection-booster-link > svg { display: none; }
 }
 .deck-overlay .deck-hint { margin: 0 0 14px; }
+
+/* How to earn coins */
+.coins-screen { max-width: 480px; }
+.coins-balance { display: flex; align-items: center; gap: 12px; padding: 16px 18px; border: 1px solid #fcd34d59; border-radius: 16px; background: linear-gradient(120deg, #3a2a1466, #1c1436); color: #d7c7e9; font-size: 14px; }
+.coins-balance svg { width: 24px; height: 24px; color: #fbbf24; }
+.coins-balance strong { margin-left: auto; color: #fde68a; font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.coin-sources { display: grid; gap: 10px; }
+.coin-source { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border: 1px solid #ab7de440; border-radius: 16px; background: #1c1436; }
+.coin-source__icon { display: grid; place-items: center; flex: none; width: 42px; height: 42px; border-radius: 12px; background: #ffffff0f; color: #c69afc; }
+.coin-source__icon svg { width: 21px; height: 21px; }
+.coin-source__text { display: grid; gap: 2px; min-width: 0; color: #b4a4ce; font-size: 13px; }
+.coin-source__text b { color: #f5f3ff; font-size: 15px; }
+.coin-source__amount { margin-left: auto; color: #fde68a; font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.coins-play { width: 100%; justify-content: center; }
+.coins-account { display: grid; justify-items: start; gap: 10px; margin-top: 24px; padding: 20px; }
+.coins-account h2 { font-size: 17px; font-weight: 750; }
+.coins-account p { color: #b4a4ce; font-size: 13px; line-height: 1.6; }
+.coins-boosters { display: flex; margin-top: 16px; }
+
+/* Drop chances */
+.booster-info { position: absolute; z-index: 4; top: calc(var(--pack-top) - 58px); left: calc(50% + var(--foil-width) / 2 - 44px); display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid #c18bff99; border-radius: 50%; background: #211334e6; color: #f5eaff; box-shadow: 0 0 18px #a855f733; }
+.booster-info:hover { border-color: #e0b6ff; background: #392052; }
+.booster-info svg { width: 22px; height: 22px; }
+.drop-odds { width: calc(100% - 32px); max-width: 420px; max-height: calc(100dvh - 32px); overflow-y: auto; gap: 18px; padding: 22px 18px; border: 1px solid #ac7de680; border-radius: 20px; background: linear-gradient(130deg, #20133c, #090c20); color: #f5f3ff; }
+.drop-odds__title { font-size: 20px; font-weight: 750; }
+.drop-odds__table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.drop-odds__table caption { padding-bottom: 6px; color: #b4a4ce; font-size: 13px; text-align: left; }
+.drop-odds__table :is(th, td) { white-space: nowrap; padding: 7px 6px; border-bottom: 1px solid #ba9ae522; text-align: right; }
+.drop-odds__table :is(th[scope="row"], td:first-child) { padding-left: 0; text-align: left; }
+.drop-odds__table th { font-weight: 650; }
+.drop-odds__table th small { display: block; color: #b4a4ce; font-size: 11px; font-weight: 400; }
+.drop-odds__table .is-active { background: #a855f726; }
+.drop-odds__note { color: #b4a4ce; font-size: 12px; line-height: 1.6; }
+.drop-odds__note b { color: #f5f3ff; }
+@media (max-width: 379px) { .drop-odds { padding-inline: 14px; } .drop-odds__table { font-size: 13px; } .drop-odds__table :is(th, td) { padding-inline: 4px; } }

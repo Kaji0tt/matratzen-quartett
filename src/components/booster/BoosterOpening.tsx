@@ -135,7 +135,6 @@ function CardReveal({ card, index, done, onRevealed }: {
       {current !== 'done' && (
         <span className="booster-reveal__light" key={`light-${current}`}>
           <span className="booster-reveal__aura" />
-          {current === 'reveal' && card.rarity !== 'common' && <span className="booster-reveal__rays" />}
         </span>
       )}
       {current === 'charge' && (

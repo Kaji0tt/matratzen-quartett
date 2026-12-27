@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { BoosterPack, Card, Rarity } from '@/types'
+import { fitStats } from '@/lib/card-balance'
 import { guaranteedRarity } from '@/lib/booster-odds'
 import { conditionForModifierTotal, getModifierTotal, rollCardStatModifiers } from '@/lib/card-condition'
 import type { MatchResult } from '@/lib/rewards'
@@ -114,13 +115,13 @@ function makeCard(rarity: Rarity, imageUrl = ''): Card {
     location: locations[Math.floor(Math.random() * locations.length)],
     city: cities[Math.floor(Math.random() * cities.length)],
     country: 'DE',
-    stats: {
+    stats: fitStats({
       witterung: values[0],
       flecken: values[1],
       ambiente: values[2],
       komfort: values[3],
       charakter: values[4],
-    },
+    }, rarity),
     photographer_id: 'demo-local',
     photographer_username: 'Demo-Spiel',
     created_at: new Date().toISOString(),
@@ -152,7 +153,7 @@ function starterCards(): Card[] {
     id: `starter-${index + 1}`,
     name,
     city: cities[index],
-    stats: stats[index],
+    stats: fitStats(stats[index], rarities[index]),
   }))
 }
 

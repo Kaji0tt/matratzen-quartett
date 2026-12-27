@@ -3,9 +3,11 @@ import { Link, Navigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { BalanceStatus } from '@/components/cards/BalanceStatus'
 import { StatInputs } from '@/components/cards/StatInputs'
 import { ImageCropper } from '@/components/cards/ImageCropper'
 import { validateCardImage } from '@/lib/image-crop'
+import { fitStats, statsFit } from '@/lib/card-balance'
 import { supabase } from '@/lib/supabase'
 import { errorMessage } from '@/lib/submissions'
 import { toast } from '@/hooks/use-toast'
@@ -106,7 +108,7 @@ function ManualCardForm({ entry, onSaved, onClose }: {
   const [stats, setStats] = useState(entry ? {
     witterung: entry.cards.stat_witterung, flecken: entry.cards.stat_flecken, ambiente: entry.cards.stat_ambiente,
     komfort: entry.cards.stat_komfort, charakter: entry.cards.stat_charakter,
-  } : { ...DEFAULT_STATS })
+  } : fitStats(DEFAULT_STATS, 'common'))
   const [owner, setOwner] = useState<Owner | null>(entry?.user_cards ? {
     id: entry.user_cards.user_id, username: entry.user_cards.profiles?.username ?? entry.user_cards.user_id,
   } : null)
@@ -123,8 +125,7 @@ function ManualCardForm({ entry, onSaved, onClose }: {
   const selecting = useRef(0)
   const uploaded = useRef<{ file: File; path: string } | null>(null)
   const originalOwner = entry?.user_cards?.user_id ?? null
-  const total = Object.values(stats).reduce((sum, value) => sum + value, 0)
-  const balanced = total <= 300 && Object.values(stats).filter((value) => value > 85).length <= 1
+  const balanced = statsFit(stats, rarity)
   const valid = name.trim().length >= 2 && description.trim().length >= 10 && city.trim().length >= 2
     && location.trim().length >= 2 && /^[A-Z]{2}$/.test(country) && balanced && !validatingImage && !imageError && !cropping
     && photographerUsername.length <= 50 && !/[\r\n]/.test(photographerUsername)
@@ -241,12 +242,16 @@ function ManualCardForm({ entry, onSaved, onClose }: {
         <label className="block text-sm">Stadt<Input required minLength={2} maxLength={100} value={city} onChange={(event) => setCity(event.target.value)} /></label>
         <label className="block text-sm">Fundort / Viertel<Input required minLength={2} maxLength={150} value={location} onChange={(event) => setLocation(event.target.value)} /></label>
         <label className="block text-sm">Land (Ländercode)<Input required pattern="[A-Z]{2}" maxLength={2} value={country} onChange={(event) => setCountry(event.target.value.toUpperCase())} /></label>
-        <label className="block text-sm">Seltenheit<select className="mt-1 w-full rounded-lg border border-input bg-background p-3" value={rarity} onChange={(event) => setRarity(event.target.value as Rarity)}>
+        <label className="block text-sm">Seltenheit<select className="mt-1 w-full rounded-lg border border-input bg-background p-3" value={rarity} onChange={(event) => {
+          const next = event.target.value as Rarity
+          setRarity(next)
+          setStats(fitStats(stats, next))
+        }}>
           <option value="common">Gewöhnlich</option><option value="rare">Selten</option><option value="epic">Episch</option><option value="legendary">Legendär</option>
         </select></label>
       </div>
       <StatInputs value={stats} onChange={setStats} />
-      <p role="status" className={balanced ? 'text-sm text-muted-foreground' : 'text-sm text-red-300'}>{total} / 300 Punkte · höchstens ein Wert über 85.</p>
+      <BalanceStatus stats={stats} rarity={rarity} onFit={setStats} />
       <label className="block text-sm">Notizen (optional)<textarea maxLength={1500} className="mt-1 min-h-20 w-full rounded-lg border border-input bg-background p-3 text-sm" value={notes} onChange={(event) => setNotes(event.target.value)} /></label>
       <OwnerPicker selected={owner} onChange={setOwner} />
       {originalOwner !== (owner?.id ?? null) && <p className="rounded-lg border border-amber-300/30 p-3 text-sm text-amber-200">

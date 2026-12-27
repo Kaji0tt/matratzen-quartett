@@ -36,8 +36,8 @@ test('without Special Actions nothing changes', () => {
   assert.equal(state.specials, null)
 })
 
-test('shield: three announced values above 75 in a row unlock it for the opponents', () => {
-  let state = game({ a: cards(76, 80, 90, 95), b: cards(40, 40, 40, 40), c: cards(45, 45, 45, 45) })
+test('shield: three announced values above 70 in a row unlock it for the opponents', () => {
+  let state = game({ a: cards(71, 80, 90, 95), b: cards(40, 40, 40, 40), c: cards(45, 45, 45, 45) })
   state = round(round(state))
   assert.deepEqual([specialProgress(state, 'b').shield, specialProgress(state, 'a').shield], [2, 0])
   const reveal = playTrick(state, 'a', 'komfort')
@@ -46,8 +46,8 @@ test('shield: three announced values above 75 in a row unlock it for the opponen
   assert.equal(reveal.lastTrick.revealMs, REVEAL_MS + UNLOCK_SHOW_MS)
 })
 
-test('shield: a value of exactly 75 ends the series, announcing the same stat no longer matters', () => {
-  let state = round(round(game({ a: cards(80, 80, 75, 60), b: cards(40, 40, 40, 40) })))
+test('shield: a value of exactly 70 ends the series, announcing the same stat no longer matters', () => {
+  let state = round(round(game({ a: cards(80, 80, 70, 60), b: cards(40, 40, 40, 40) })))
   state = round(state)
   assert.equal(specialProgress(state, 'b').shield, 0)
   assert.ok(!Object.values(state.specials.ready).flat().includes('shield'))

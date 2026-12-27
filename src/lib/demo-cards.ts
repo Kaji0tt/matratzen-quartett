@@ -1,6 +1,7 @@
 import type { Card } from '../types/index.ts'
+import { fitStats } from './card-balance.ts'
 
-export const DEMO_CARDS: Card[] = [
+const CARDS: Card[] = [
   {
     id: '1', name: 'Berliner Bürgersteig-Bett', description: 'Ein klassischer Fund aus Prenzlauer Berg.',
     rarity: 'common', image_url: '', location: 'Schönhauser Allee', city: 'Berlin', country: 'DE',
@@ -44,3 +45,5 @@ export const DEMO_CARDS: Card[] = [
     is_approved: true, report_count: 0, attributes: [],
   },
 ]
+
+export const DEMO_CARDS: Card[] = CARDS.map((card) => ({ ...card, stats: fitStats(card.stats, card.rarity) }))

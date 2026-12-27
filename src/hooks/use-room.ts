@@ -2,9 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { supabase } from '@/lib/supabase'
 import { callGame, GameApiError, sendAway, type GameCall as AnyGameCall } from '@/lib/game-api'
-import type { RoomSettings } from '@/lib/game-config'
+import type { ModeId, RoomSettings } from '@/lib/game-config'
 import {
-  ROOM_BROADCAST_EVENT, ROOM_CHANNEL_PREFIX, type GameResponse, type PublicPlayer, type PublicRoom, type RoomBroadcast,
+  ROOM_BROADCAST_EVENT, ROOM_CHANNEL_PREFIX, type GameResponse, type Lineup, type PublicPlayer, type PublicRoom, type RoomBroadcast,
 } from '@/lib/game-protocol'
 import { MAX_PLAYERS, type StatKey } from '@/lib/quartett-engine'
 import { getPlayerId } from '@/lib/room'
@@ -43,6 +43,7 @@ export function useRoom(code: string, { joined, name }: { joined: boolean; name:
   const me = useMemo(() => getPlayerId(), [])
   const [room, setRoom] = useState<PublicRoom | null>(null)
   const [hand, setHand] = useState<PrivateHand | null>(null)
+  const [lineup, setLineup] = useState<Lineup | null>(null)
   const [online, setOnline] = useState<ReadonlySet<string>>(() => new Set())
   const [status, setStatus] = useState<RoomStatus>('connecting')
   const [connection, setConnection] = useState(0)
@@ -67,6 +68,7 @@ export function useRoom(code: string, { joined, name }: { joined: boolean; name:
   }, [])
 
   const takeHand = useCallback((response: GameResponse) => {
+    if (response.lineup !== undefined) setLineup(response.lineup)
     const round = response.room.game?.round
     if (round === undefined || (response.hand === undefined && response.handCards === undefined)) return
     // An older answer may arrive late: never go back a round or forget a card that was already laid.
@@ -231,6 +233,7 @@ export function useRoom(code: string, { joined, name }: { joined: boolean; name:
   const startGame = useCallback(() => run('start', { action: 'start', code }), [run, code])
   const rematch = useCallback(() => run('rematch', { action: 'rematch', code }), [run, code])
   const updateSettings = useCallback((settings: Partial<RoomSettings>) => run('settings', { action: 'settings', code, settings }), [run, code])
+  const saveLineup = useCallback((mode: ModeId, cardIds: string[]) => run('lineup', { action: 'lineup', code, mode, cardIds }), [run, code])
   const leave = useCallback(async () => {
     await callGame({ action: 'leave', code }).catch(() => undefined)
   }, [code])
@@ -275,6 +278,9 @@ export function useRoom(code: string, { joined, name }: { joined: boolean; name:
     lay,
     rematch,
     updateSettings,
+    /** Which cards of the own deck play with three or four players. */
+    lineup,
+    saveLineup,
     leave,
   }
 }

@@ -67,7 +67,11 @@ export function useDecks() {
     retry: () => { void catalogue.refetch(); void saved.refetch() },
     cards,
     deck,
-    savedDeck,
+    /** The saved deck when it is complete; otherwise the player gets the random deck. */
+    completeDeck: (mode: ModeId) => {
+      const ids = savedDeck(mode)
+      return ids.length === playerDeckSize(mode) ? cards.filter((card) => ids.includes(card.id)) : null
+    },
     isDirty,
     toggle: (mode: ModeId, id: string) => {
       const ids = deck(mode)
@@ -75,12 +79,6 @@ export function useDecks() {
       else if (ids.length < playerDeckSize(mode)) setDraft(keyOf(mode), [...ids, id])
     },
     clear: (mode: ModeId) => setDraft(keyOf(mode), []),
-    /** Fills the free places with the strongest cards that are not in the deck yet. */
-    fill: (mode: ModeId) => {
-      const ids = deck(mode)
-      const rest = cards.map((card) => card.id).filter((id) => !ids.includes(id))
-      setDraft(keyOf(mode), [...ids, ...rest].slice(0, playerDeckSize(mode)))
-    },
     save,
   }
 }

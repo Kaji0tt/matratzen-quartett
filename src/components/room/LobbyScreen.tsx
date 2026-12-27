@@ -1,14 +1,15 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Check, ChevronLeft, Copy, Crown, Loader2, Pencil, Play, Plus, QrCode, Share2 } from 'lucide-react'
 import QRCode from 'qrcode'
-import { DeckBuilder } from '@/components/deck/DeckBuilder'
+import { LineupPicker } from '@/components/deck/LineupPicker'
 import { PlayerAvatar } from '@/components/room/play-art'
 import { PlayScreen } from '@/components/room/PlayScreen'
 import { copyText, shareOrCopy } from '@/lib/share'
 import type { Room } from '@/hooks/use-room'
 import { useDecks } from '@/hooks/use-decks'
 import { toast } from '@/hooks/use-toast'
-import { DECK_INFO, MODE_ORDER, MODES, playerDeckSize } from '@/lib/game-config'
+import { DECK_INFO, MODE_ORDER, MODES } from '@/lib/game-config'
+import { cardsPerPlayer } from '@/lib/deck'
 import { MAX_PLAYERS, MIN_PLAYERS } from '@/lib/quartett-engine'
 import { cleanPlayerName, inviteUrl, MAX_NAME_LENGTH } from '@/lib/room'
 
@@ -27,10 +28,12 @@ export function LobbyScreen({ room, code, onRename, onLeave }: {
   const [qr, setQr] = useState<string | null>(null)
   const [showQr, setShowQr] = useState(false)
   const [renaming, setRenaming] = useState(false)
-  const [showDeck, setShowDeck] = useState(false)
+  const [showLineup, setShowLineup] = useState(false)
   const decks = useDecks()
   const settings = room.room?.settings
-  const deckCount = settings ? decks.savedDeck(settings.mode).length : 0
+  const deck = settings && decks.ready ? decks.completeDeck(settings.mode) : null
+  const playing = settings ? cardsPerPlayer(settings.mode, room.seated.length) : 0
+  const lineup = room.lineup && room.lineup.mode === settings?.mode ? room.lineup.cardIds : []
   // The server lets anyone start when the host has left or closed their tab.
   const hostGone = !room.isHost && (!room.host || room.host.away)
   const mayStart = room.isHost || hostGone
@@ -145,15 +148,17 @@ export function LobbyScreen({ room, code, onRename, onLeave }: {
 
       {settings && (
         <div className="play-options">
-          {decks.signedIn ? (
-            <button type="button" className="play-option" onClick={() => setShowDeck(true)}>
+          {deck && playing < deck.length ? (
+            <button type="button" className="play-option" onClick={() => setShowLineup(true)}>
               <small>Dein Deck</small>
-              <strong>{!decks.ready ? '…' : deckCount > 0 ? `${deckCount} / ${playerDeckSize(settings.mode)} Karten` : DECK_INFO.label}</strong>
-              <span>{deckCount > 0 ? 'Tippen zum Ändern' : 'Tippen und Deck bauen'}</span>
+              <strong>{playing} von {deck.length} Karten</strong>
+              <span>{lineup.length > 0 ? 'Eigene Auswahl' : 'Die stärksten'} · tippen</span>
             </button>
           ) : (
             <div className="play-option play-option--static">
-              <small>Dein Deck</small><strong>{DECK_INFO.label}</strong><span>{DECK_INFO.hint}</span>
+              <small>Dein Deck</small>
+              <strong>{deck ? 'Eigenes Deck' : decks.signedIn && !decks.ready && !decks.error ? '…' : DECK_INFO.label}</strong>
+              <span>{deck ? `Alle ${deck.length} Karten spielen` : decks.signedIn ? 'Eigenes: in der Sammlung bauen' : DECK_INFO.hint}</span>
             </div>
           )}
           <button
@@ -193,13 +198,15 @@ export function LobbyScreen({ room, code, onRename, onLeave }: {
         </p>
       </div>
     </PlayScreen>
-    {showDeck && settings && (
-      <div className="deck-overlay" role="dialog" aria-modal="true" aria-labelledby="lobby-deck">
-        <div className="deck-screen">
-          <h2 id="lobby-deck">Dein Deck</h2>
-          <DeckBuilder initialMode={settings.mode} backLabel="Zurück zur Lobby" onClose={() => setShowDeck(false)} />
-        </div>
-      </div>
+    {showLineup && settings && deck && playing < deck.length && (
+      <LineupPicker
+        key={`${settings.mode}-${playing}`}
+        deck={deck}
+        chosen={lineup}
+        count={playing}
+        onSave={async (cardIds) => !!await room.saveLineup(settings.mode, cardIds)}
+        onClose={() => setShowLineup(false)}
+      />
     )}
     </>
   )

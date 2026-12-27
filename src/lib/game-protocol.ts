@@ -3,7 +3,7 @@
  * Shared by both sides; relative imports only so Deno can load it.
  */
 import type { Card } from '../types/index.ts'
-import type { RoomSettings } from './game-config.ts'
+import type { ModeId, RoomSettings } from './game-config.ts'
 import type { StatKey } from './quartett-engine.ts'
 
 /** Players allowed in one room: up to MAX_PLAYERS seats plus a waiting list. */
@@ -20,12 +20,19 @@ export type GameRequest =
   | { action: 'sync' | 'leave' | 'away' | 'rematch' | 'start'; code: string; playerId: string; token: string }
   | { action: 'rename'; code: string; playerId: string; token: string; name: string }
   | { action: 'settings'; code: string; playerId: string; token: string; settings: Partial<RoomSettings> }
+  /** Which cards of the own deck play when only some fit; empty for the strongest. */
+  | { action: 'lineup'; code: string; playerId: string; token: string; mode: ModeId; cardIds: string[] }
   | { action: 'pick'; code: string; playerId: string; token: string; stat: StatKey; round: number }
   | { action: 'lay'; code: string; playerId: string; token: string; cardId: string; round: number }
   /** Credits a finished game to the signed-in account; needs the user's access token. */
   | { action: 'reward'; code: string; playerId: string; token: string; gameId: string }
 
 export type GameAction = GameRequest['action']
+
+export interface Lineup {
+  mode: ModeId
+  cardIds: string[]
+}
 
 export interface PublicPlayer {
   id: string
@@ -93,6 +100,8 @@ export interface GameResponse {
   /** Hand mode: the caller's own cards and the one they already laid in this trick. */
   handCards?: Card[]
   laidCardId?: string | null
+  /** The caller's own choice, only in the lobby. */
+  lineup?: Lineup | null
   serverNow: number
 }
 

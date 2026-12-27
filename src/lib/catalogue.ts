@@ -1,4 +1,5 @@
-import { applyCardStatModifiers, getCopyKind, getModifierTotal, readCardStatModifiers, selectCollectionCopy, type CollectionCopy } from '@/lib/card-condition'
+import { getCopyKind, getModifierTotal, readCardStatModifiers, selectCollectionCopy, type CollectionCopy } from '@/lib/card-condition'
+import { byStrength } from '@/lib/deck'
 import { supabase } from '@/lib/supabase'
 import type { Card } from '@/types'
 
@@ -41,12 +42,6 @@ export const catalogueKey = (userId: string | undefined) => ['catalogue', userId
 
 export type Catalogue = Awaited<ReturnType<typeof fetchCatalogue>>
 
-/** Average of the five values this copy plays with. */
-export function cardStrength(card: Pick<Card, 'stats' | 'stat_modifiers'>): number {
-  const values = Object.values(applyCardStatModifiers(card.stats, card.stat_modifiers))
-  return values.reduce((sum, value) => sum + value, 0) / values.length
-}
-
 /** One entry per owned motif in its best copy, which is also the one the game server plays. Strongest first. */
 export function playableCards({ cards, copies }: Pick<Catalogue, 'cards'> & { copies: (CollectionCopy & { stat_modifiers: NonNullable<CollectionCopy['stat_modifiers']> })[] }): Card[] {
   return cards.flatMap((card) => {
@@ -55,5 +50,5 @@ export function playableCards({ cards, copies }: Pick<Catalogue, 'cards'> & { co
     return best ? [{
       ...card, collectible_condition: best.collectible_condition, stat_modifiers: best.stat_modifiers, copy_kind: getCopyKind(best, card.photographer_id),
     }] : []
-  }).sort((a, b) => cardStrength(b) - cardStrength(a) || a.name.localeCompare(b.name, 'de'))
+  }).sort(byStrength)
 }

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, Search, SlidersHorizontal, PackageOpen, X } from 'lucide-react'
+import { ArrowLeft, Layers, Search, SlidersHorizontal, PackageOpen, X } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { StreetCard } from '@/components/cards/StreetCard'
@@ -9,9 +9,9 @@ import { StreetPageHeader } from '@/components/layout/StreetPageHeader'
 import { useDemoGameStore } from '@/store/demo-game-store'
 import { useAuthStore } from '@/store/auth-store'
 import { useQuery } from '@tanstack/react-query'
-import { supabase } from '@/lib/supabase'
+import { catalogueKey, fetchCatalogue } from '@/lib/catalogue'
 import { errorMessage } from '@/lib/submissions'
-import { countCollectionCopies, getCopyKind, readCardStatModifiers, selectCollectionCopy } from '@/lib/card-condition'
+import { countCollectionCopies, getCopyKind } from '@/lib/card-condition'
 import type { CollectionCarouselSlide } from '@/components/cards/CardDetailModal'
 import { DEMO_CARDS } from '@/lib/demo-cards'
 
@@ -37,47 +37,7 @@ const RARITY_CONFIG: { value: FilterRarity; label: string; color: string }[] = [
 
 export function CollectionPage() {
   const user = useAuthStore((state) => state.user)
-  const catalogue = useQuery({
-    queryKey: ['catalogue', user?.id],
-    enabled: !!user,
-    queryFn: async () => {
-      const [cardResult, ownershipResult] = await Promise.all([
-        supabase.from('cards').select('*, profiles!cards_photographer_id_fkey(username)').eq('is_approved', true).order('created_at', { ascending: false }),
-        supabase.from('user_cards').select('id,card_id,user_id,acquisition_type,manual_entry_id,collectible_condition,stat_modifiers').eq('user_id', user!.id).order('acquired_at', { ascending: false }).order('id'),
-      ])
-      if (cardResult.error) throw cardResult.error
-      if (ownershipResult.error) throw ownershipResult.error
-      const copies = ownershipResult.data.map((copy) => {
-        const stat_modifiers = readCardStatModifiers(copy.stat_modifiers)
-        if (!stat_modifiers) throw new Error('Für ein Sammlungsexemplar fehlen die Kartenwert-Änderungen.')
-        return { ...copy, stat_modifiers }
-      })
-      const liveCards: Card[] = cardResult.data.map((row) => {
-        const copy = selectCollectionCopy(copies, row.id, row.photographer_id)
-        return {
-          id: row.id, name: row.name, description: row.description, rarity: row.rarity,
-          image_url: row.image_url, location: row.location, city: row.city, country: row.country,
-          stats: {
-            witterung: row.stat_witterung, flecken: row.stat_flecken, ambiente: row.stat_ambiente,
-            komfort: row.stat_komfort, charakter: row.stat_charakter,
-          },
-          collectible_condition: copy?.collectible_condition,
-          stat_modifiers: copy?.stat_modifiers,
-          copy_kind: copy ? getCopyKind(copy, row.photographer_id) : undefined,
-          photographer_id: row.photographer_id,
-          photographer_username: row.photographer_username ?? row.profiles?.username ?? 'Unbekannt',
-          created_at: row.created_at, is_approved: row.is_approved, report_count: row.report_count,
-          notes: row.notes ?? undefined,
-          attributes: row.stats_need_review ? [{ key: 'Werteprüfung', value: 'Migrierte Werte bitte prüfen. Frühere Fleckenwerte wurden wiederverwendet; ohne frühere Bewertung gilt vorläufig 50.' }] : [],
-        }
-      })
-      return {
-        cards: liveCards, ownedIds: copies.map((row) => row.card_id),
-        copies,
-      }
-    },
-    staleTime: 0,
-  })
+  const catalogue = useQuery({ queryKey: catalogueKey(user?.id), enabled: !!user, queryFn: () => fetchCatalogue(user!.id), staleTime: 0 })
   const [search, setSearch] = useState('')
   const [filterOpen, setFilterOpen] = useState(false)
   const [filterRarity, setFilterRarity] = useState<FilterRarity>('all')
@@ -156,8 +116,11 @@ export function CollectionPage() {
           </div>
           <span className="collection-summary__label">gesammelt</span>
         </div>
+        <Link to="/decks" className="collection-booster-link" aria-label="Decks bauen">
+          <Layers aria-hidden="true" /><span>Decks</span>
+        </Link>
         <Link to="/boosters" className="collection-booster-link" aria-label="Booster entdecken">
-          <PackageOpen aria-hidden="true" /><span>Booster</span><ArrowRight aria-hidden="true" />
+          <PackageOpen aria-hidden="true" /><span>Booster</span>
         </Link>
       </section>
       {user && catalogue.isPending && <p role="status">Deine Sammlung wird geladen …</p>}

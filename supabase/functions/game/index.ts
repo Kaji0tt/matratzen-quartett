@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
-import { shuffle } from '../../../src/lib/quartett-engine.ts'
-import { MIN_DECK_CARDS, MODES, type RoomSettings } from '../../../src/lib/game-config.ts'
+import { MAX_PLAYERS } from '../../../src/lib/quartett-engine.ts'
+import { getModifierTotal, readCardStatModifiers, type CollectibleCondition } from '../../../src/lib/card-condition.ts'
+import { MIN_DECK_CARDS, type RoomSettings } from '../../../src/lib/game-config.ts'
 import { ROOM_BROADCAST_EVENT, ROOM_CHANNEL_PREFIX, type GameRequest, type GameResponse, type RewardResponse } from '../../../src/lib/game-protocol.ts'
 import type { Card, Rarity } from '../../../src/types/index.ts'
 import {
@@ -72,9 +73,8 @@ type CardRow = {
   photographer_id: string; photographer_username: string | null; created_at: string
 }
 
-/** The approved cards from the catalogue, shuffled and cut to the mode's deck size. */
-async function loadDeck(admin: SupabaseClient, settings: RoomSettings): Promise<Card[]> {
-  const { deckSize } = MODES[settings.mode] ?? MODES.classic
+/** All approved cards of the catalogue. */
+async function loadCatalogue(admin: SupabaseClient): Promise<Card[]> {
   const { data, error } = await admin.from('cards')
     .select('id,name,description,rarity,image_url,location,city,country,stat_witterung,stat_flecken,stat_ambiente,stat_komfort,stat_charakter,photographer_id,photographer_username,created_at')
     .eq('is_approved', true)
@@ -93,7 +93,41 @@ async function loadDeck(admin: SupabaseClient, settings: RoomSettings): Promise<
   if (cards.length < MIN_DECK_CARDS) {
     throw new GameError(409, `Für ein Spiel braucht es mindestens ${MIN_DECK_CARDS} freigegebene Karten im Katalog.`)
   }
-  return shuffle(cards).slice(0, deckSize)
+  return cards
+}
+
+/** Own decks by player id: only cards the account still owns, in its best copy. */
+async function loadPlayerDecks(admin: SupabaseClient, room: RoomRecord, catalogue: Card[]): Promise<Record<string, Card[]>> {
+  const accounts = room.players.filter((player) => player.userId && !player.left).slice(0, MAX_PLAYERS * 2)
+  if (accounts.length === 0) return {}
+  const userIds = [...new Set(accounts.map((player) => player.userId!))]
+  const { data: chosen, error } = await admin.from('deck_cards').select('user_id,card_id').in('user_id', userIds).eq('mode', room.settings.mode)
+  if (error) throw error
+  if (!chosen || chosen.length === 0) return {}
+  const { data: copies, error: copyError } = await admin.from('user_cards')
+    .select('user_id,card_id,collectible_condition,stat_modifiers')
+    .in('user_id', userIds).in('card_id', [...new Set(chosen.map((row) => row.card_id as string))])
+  if (copyError) throw copyError
+
+  const cards = new Map(catalogue.map((card) => [card.id, card]))
+  const deckOf = (userId: string): Card[] => chosen.filter((row) => row.user_id === userId).flatMap((row) => {
+    const card = cards.get(row.card_id as string)
+    const best = (copies ?? [])
+      .filter((copy) => copy.user_id === userId && copy.card_id === row.card_id)
+      .map((copy) => ({ stat_modifiers: readCardStatModifiers(copy.stat_modifiers)!, collectible_condition: copy.collectible_condition as CollectibleCondition | null }))
+      .sort((a, b) => getModifierTotal(b.stat_modifiers) - getModifierTotal(a.stat_modifiers))[0]
+    return card && best ? [{ ...card, ...best }] : []
+  })
+  return Object.fromEntries(accounts.map((player) => [player.id, deckOf(player.userId!)]))
+}
+
+/** The account behind an access token; guests send the public key instead. */
+async function accountOf(admin: SupabaseClient, authorization: string | null): Promise<string | null> {
+  const token = authorization?.replace(/^Bearer\s+/i, '') ?? ''
+  // Access tokens are JWTs with a subject; publishable and anon keys have none.
+  if (!token.includes('.')) return null
+  const { data: { user } } = await admin.auth.getUser(token)
+  return user?.id ?? null
 }
 
 async function broadcast(url: string, serviceKey: string, room: RoomRecord, serverNow: number) {
@@ -131,26 +165,25 @@ async function recordRewards(admin: SupabaseClient, room: RoomRecord) {
  * or be gone: the row written at the end of the game is what counts.
  */
 async function creditReward(admin: SupabaseClient, request: Extract<GameRequest, { action: 'reward' }>, authorization: string | null) {
-  const accessToken = authorization?.replace(/^Bearer\s+/i, '') ?? ''
-  const { data: { user } } = await admin.auth.getUser(accessToken)
-  if (!user) throw new GameError(401, 'Melde dich an, um Münzen auf deinem Konto zu sammeln.')
+  const userId = await accountOf(admin, authorization)
+  if (!userId) throw new GameError(401, 'Melde dich an, um Münzen auf deinem Konto zu sammeln.')
 
   const { data: row, error: roomError } = await admin.from('game_rooms').select('code,host_id,settings,players,game,notice,version').eq('code', request.code).maybeSingle()
   if (roomError) throw roomError
   if (row && (row as RoomRow).game?.id === request.gameId) await recordRewards(admin, toRecord(row as RoomRow))
 
   const { data, error } = await admin.rpc('credit_game_reward', {
-    p_game_id: request.gameId, p_player_id: request.playerId, p_token_hash: await sha256(request.token), p_user_id: user.id,
+    p_game_id: request.gameId, p_player_id: request.playerId, p_token_hash: await sha256(request.token), p_user_id: userId,
   })
   if (error) throw error
   if (!data) throw new GameError(409, 'Für dieses Spiel gibt es keine Belohnung auf diesem Konto.')
   return json(data as RewardResponse)
 }
 
-async function createNewRoom(admin: SupabaseClient, request: Extract<GameRequest, { action: 'create' }>) {
+async function createNewRoom(admin: SupabaseClient, request: Extract<GameRequest, { action: 'create' }>, userId: string | null) {
   const tokenHash = await sha256(request.token)
   for (let attempt = 0; attempt < 6; attempt += 1) {
-    const room = createRoom(newCode(), { id: request.playerId, name: request.name, tokenHash }, Date.now())
+    const room = createRoom(newCode(), { id: request.playerId, name: request.name, tokenHash, userId }, Date.now())
     const { error } = await admin.from('game_rooms').insert({ code: room.code, version: room.version, ...toRow(room) })
     if (!error) {
       const cutoff = new Date(Date.now() - ROOM_TTL_HOURS * 3_600_000).toISOString()
@@ -187,13 +220,14 @@ Deno.serve(async (req: Request) => {
     const request = parseRequest(body)
 
     if (request.action === 'create') {
-      const room = await createNewRoom(admin, request)
+      const room = await createNewRoom(admin, request, await accountOf(admin, req.headers.get('Authorization')))
       return respond(room, request, Date.now())
     }
 
     if (request.action === 'reward') return await creditReward(admin, request, req.headers.get('Authorization'))
 
     const tokenHash = request.action === 'peek' ? undefined : await sha256(request.token)
+    const userId = request.action === 'join' ? await accountOf(admin, req.headers.get('Authorization')) : undefined
     let deck: Card[] | undefined
 
     for (let attempt = 0; attempt < MAX_WRITE_ATTEMPTS; attempt += 1) {
@@ -202,9 +236,11 @@ Deno.serve(async (req: Request) => {
       if (!data) throw new GameError(404, 'Diesen Raum gibt es nicht mehr.')
       const current = toRecord(data as RoomRow)
 
-      if (request.action === 'start' && !deck) deck = await loadDeck(admin, current.settings)
+      if (request.action === 'start' && !deck) deck = await loadCatalogue(admin)
+      // Read again on a retry: the mode or the players may have changed.
+      const playerDecks = request.action === 'start' ? await loadPlayerDecks(admin, current, deck!) : undefined
       const now = Date.now()
-      const result = applyAction(current, request, { now, tokenHash, deck, gameId: crypto.randomUUID() })
+      const result = applyAction(current, request, { now, tokenHash, userId, deck, playerDecks, gameId: crypto.randomUUID() })
       if (!result.changed) return respond(result.room, request, now)
 
       const next = { ...result.room, version: current.version + 1 }

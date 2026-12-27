@@ -5,6 +5,7 @@ import { HomePage } from '@/pages/HomePage'
 import { AuthPage } from '@/pages/AuthPage'
 import { BoosterPage } from '@/pages/BoosterPage'
 import { CollectionPage } from '@/pages/CollectionPage'
+import { DecksPage } from '@/pages/DecksPage'
 import { TradingPage } from '@/pages/TradingPage'
 import { LeaderboardPage } from '@/pages/LeaderboardPage'
 import { ProfilePage } from '@/pages/ProfilePage'
@@ -40,6 +41,7 @@ function AppRoutes() {
         </Route>
         <Route path="/boosters" element={<BoosterPage />} />
         <Route path="/collection" element={<CollectionPage />} />
+        <Route path="/decks" element={<DecksPage />} />
         <Route path="/trading" element={<TradingPage />} />
         <Route path="/leaderboard" element={<LeaderboardPage />} />
         <Route path="/profile" element={<ProfilePage />} />

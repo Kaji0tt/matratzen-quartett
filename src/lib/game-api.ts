@@ -39,8 +39,12 @@ async function post<T>(call: GameCall, bearer: string): Promise<T> {
 }
 
 /** Sends one action to the `game` edge function, signed with this browser's player token. */
-export function callGame(call: Exclude<GameCall, { action: 'reward' }>): Promise<GameResponse> {
-  return post<GameResponse>(call, publicKey)
+export async function callGame(call: Exclude<GameCall, { action: 'reward' }>): Promise<GameResponse> {
+  // Taking a seat also tells the server the account, so the game uses its decks.
+  const account = call.action === 'create' || call.action === 'join'
+    ? (await supabase.auth.getSession()).data.session?.access_token
+    : undefined
+  return post<GameResponse>(call, account ?? publicKey)
 }
 
 /** Has a finished game credited to the signed-in account. The server pays each game only once. */

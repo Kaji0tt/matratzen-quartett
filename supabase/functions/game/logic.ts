@@ -4,7 +4,7 @@
  */
 import {
   advance, announceStat, autoPlay, createGame, handCards, LAY_MS, layCard, MAX_PLAYERS, MIN_PLAYERS, missingLayers,
-  playTrick, QuartettMoveError, renamePlayer, STAT_KEYS, TURN_MS, winners, type QuartettState, type StatKey,
+  playTrick, QuartettMoveError, renamePlayer, shuffle, STAT_KEYS, TURN_MS, winners, type QuartettState, type StatKey,
 } from '../../../src/lib/quartett-engine.ts'
 import { MATCH_REWARDS, matchResult } from '../../../src/lib/rewards.ts'
 import { rollCardCopy } from '../../../src/lib/card-condition.ts'
@@ -29,6 +29,8 @@ export interface PlayerEntry {
   joinedAt: number
   away: boolean
   left: boolean
+  /** The signed-in account behind this seat, verified by the edge function. Never public. */
+  userId?: string | null
 }
 
 export interface RoomRecord {
@@ -227,9 +229,44 @@ export function gameRewards(room: RoomRecord): { game_id: string; player_id: str
   })
 }
 
+// ── Decks ───────────────────────────────────────────────────────
+
+/**
+ * Everyone's cards for one game. Accounts play a random draw from their own deck; what is
+ * missing, and everything for guests, comes from the catalogue. Within one player's cards a
+ * motif never repeats; two players may bring the same one, so ids are made unique per seat.
+ */
+export function dealHands(
+  seats: string[], catalogue: Card[], decks: Record<string, Card[]>, deckSize: number, random: () => number,
+): Record<string, Card[]> {
+  const perPlayer = Math.floor(Math.min(deckSize, catalogue.length) / seats.length)
+  const own = Object.fromEntries(seats.map((id) => {
+    const unique = [...new Map((decks[id] ?? []).map((card) => [card.id, card])).values()]
+    return [id, shuffle(unique, random).slice(0, perPlayer)]
+  }))
+  const used = new Set(Object.values(own).flat().map((card) => card.id))
+  const pool = shuffle(catalogue, random)
+  return Object.fromEntries(seats.map((id, seat) => {
+    const cards = [...own[id]]
+    const add = (candidates: Card[]) => {
+      for (const card of candidates) {
+        if (cards.length >= perPlayer) return
+        if (cards.some((entry) => entry.id === card.id)) continue
+        used.add(card.id)
+        // Guests own no copies, so a catalogue card gets a condition of its own for this game.
+        cards.push(rollCardCopy(card, random))
+      }
+    }
+    add(pool.filter((card) => !used.has(card.id)))
+    // A small catalogue may run out of motifs nobody else holds.
+    add(pool)
+    return [id, shuffle(cards, random).map((card) => ({ ...card, id: `${seat}-${card.id}` }))]
+  }))
+}
+
 // ── Actions ──────────────────────────────────────────────────────────
 
-export function createRoom(code: string, player: { id: string; name: string; tokenHash: string }, now: number): RoomRecord {
+export function createRoom(code: string, player: { id: string; name: string; tokenHash: string; userId?: string | null }, now: number): RoomRecord {
   return {
     code,
     hostId: player.id,
@@ -261,8 +298,12 @@ export interface ApplyContext {
   now: number
   /** sha256 of the caller's token, hex. */
   tokenHash?: string
-  /** Loaded by the caller for `start`. */
+  /** The verified account of the caller, for `join`. */
+  userId?: string | null
+  /** The approved catalogue, loaded by the caller for `start`. */
   deck?: Card[]
+  /** Own decks by player id, loaded for `start`. */
+  playerDecks?: Record<string, Card[]>
   random?: () => number
   /** Fresh id for a game that starts now. */
   gameId?: string
@@ -319,10 +360,10 @@ export function applyAction(room: RoomRecord, request: GameRequest, context: App
   switch (request.action) {
     case 'join': {
       if (member) {
-        players = updatePlayer(players, playerId, { name: request.name, left: false, away: false })
+        players = updatePlayer(players, playerId, { name: request.name, left: false, away: false, userId: context.userId ?? null })
       } else {
         if (activePlayers(players).length >= MAX_MEMBERS) throw new GameError(409, 'Dieser Raum ist voll.')
-        players = [...players, { id: playerId, name: request.name, tokenHash: context.tokenHash ?? '', joinedAt: now, away: false, left: false }]
+        players = [...players, { id: playerId, name: request.name, tokenHash: context.tokenHash ?? '', joinedAt: now, away: false, left: false, userId: context.userId ?? null }]
       }
       set({ players, game: game ? renamePlayer(game, playerId, request.name) : game })
       break
@@ -362,9 +403,8 @@ export function applyAction(room: RoomRecord, request: GameRequest, context: App
       if (!context.deck) throw new GameError(500, 'Das Deck konnte nicht geladen werden.')
       const random = context.random ?? Math.random
       const mode = MODES[roomSettings(next.settings).mode]
-      // Guests own no copies, so every card gets a condition of its own for this game.
-      const deck = context.deck.map((card) => rollCardCopy(card, random))
-      game = createGame(seats.map(({ id, name }) => ({ id, name })), deck, {
+      game = createGame(seats.map(({ id, name }) => ({ id, name })), [], {
+        hands: dealHands(seats.map(({ id }) => id), context.deck, context.playerDecks ?? {}, mode.deckSize, random),
         maxRounds: mode.maxRounds,
         targetTricks: mode.targetTricks,
         handMode: mode.handMode,

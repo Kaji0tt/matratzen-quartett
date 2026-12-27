@@ -2,7 +2,7 @@ import { useCallback, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 import * as Avatar from '@radix-ui/react-avatar'
-import { ArrowLeftRight, Bell, ChevronDown, Shield, Store, Trophy, User, Camera, SquarePen, Crown } from 'lucide-react'
+import { ArrowLeftRight, Bell, ChevronDown, Layers, Shield, Store, Trophy, User, Camera, SquarePen, Crown } from 'lucide-react'
 import { useAuthStore } from '@/store/auth-store'
 import { useAppStore } from '@/store/app-store'
 import { cn } from '@/lib/utils'
@@ -38,6 +38,7 @@ export function AccountMenu() {
   const items = user
     ? [
       { href: '/profile', label: 'Profil & Einstellungen', icon: User },
+      { href: '/decks', label: 'Meine Decks', icon: Layers },
       { href: '/submissions', label: 'Meine Einreichungen', icon: Camera },
       { href: '/notifications', label: 'Benachrichtigungen', icon: Bell },
       { href: '/trading', label: 'Handel', icon: ArrowLeftRight },

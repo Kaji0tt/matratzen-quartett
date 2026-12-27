@@ -5,6 +5,7 @@ import {
   CARD_STAT_KEYS,
   COLLECTIBLE_CONDITIONS,
   conditionForModifierTotal,
+  conditionTier,
   countCollectionCopies,
   getCopyKind,
   getModifierTotal,
@@ -30,6 +31,11 @@ test('condition is derived from total modifier thresholds, including endpoints',
   ]) {
     assert.equal(conditionForModifierTotal(total), condition)
   }
+})
+
+test('only better than usual conditions are highlighted', () => {
+  assert.deepEqual([...COLLECTIBLE_CONDITIONS.map(({ value }) => conditionTier(value)), conditionTier('editor'), conditionTier(null)],
+    ['top', 'top', 'high', null, null, null, null, null, null])
 })
 
 test('five stat modifiers roll independently from -5 through +5', () => {

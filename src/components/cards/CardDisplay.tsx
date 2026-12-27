@@ -5,6 +5,7 @@ import { cn, getRarityLabel } from '@/lib/utils'
 import { applyCardStatModifiers } from '@/lib/card-condition'
 import type { Card, Rarity } from '@/types'
 import { STAT_FIELDS } from '@/types/card-stats'
+import { CardFoil } from './CardFoil'
 
 interface CardDisplayProps {
   card: Card
@@ -110,13 +111,7 @@ function CardFront({ card, size, showStats }: CardFrontProps) {
           </div>
         )}
 
-        {/* Rarity shimmer overlay for legendary */}
-        {card.rarity === 'legendary' && (
-          <div className="absolute inset-0 bg-legendary-gradient opacity-10 animate-shimmer bg-[length:200%_100%]" />
-        )}
-        {card.rarity === 'epic' && (
-          <div className="absolute inset-0 bg-epic-gradient opacity-10" />
-        )}
+        <CardFoil rarity={card.rarity} />
 
         {/* Rarity badge */}
         {!isSmall && (
@@ -124,9 +119,6 @@ function CardFront({ card, size, showStats }: CardFrontProps) {
             <Badge variant={card.rarity as Rarity}>{getRarityLabel(card.rarity)}</Badge>
           </div>
         )}
-
-        {/* Particle effects for legendary */}
-        {card.rarity === 'legendary' && <LegendaryParticles />}
       </div>
 
       {/* Card info */}
@@ -168,34 +160,6 @@ function CardFront({ card, size, showStats }: CardFrontProps) {
           </div>
         )}
       </div>
-    </div>
-  )
-}
-
-function LegendaryParticles() {
-  return (
-    <div className="absolute inset-0 pointer-events-none overflow-hidden">
-      {[...Array(6)].map((_, i) => (
-        <motion.div
-          key={i}
-          className="absolute w-1 h-1 rounded-full bg-amber-400"
-          initial={{
-            x: `${Math.random() * 100}%`,
-            y: '100%',
-            opacity: 0,
-          }}
-          animate={{
-            y: '-10%',
-            opacity: [0, 1, 0],
-          }}
-          transition={{
-            duration: 2 + Math.random() * 2,
-            repeat: Infinity,
-            delay: i * 0.4,
-            ease: 'easeOut',
-          }}
-        />
-      ))}
     </div>
   )
 }

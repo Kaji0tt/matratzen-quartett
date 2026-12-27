@@ -1,8 +1,9 @@
 import { Crown, Flag, MapPin, SignalZero, SignalLow, SignalMedium, SignalHigh, Signal, LockKeyhole, PenTool } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type CSSProperties } from 'react'
 import { getRarityLabel } from '@/lib/utils'
-import { applyCardStatModifiers, COLLECTIBLE_CONDITIONS, EDITOR_CONDITION, getModifierTotal, type CollectibleCondition } from '@/lib/card-condition'
+import { applyCardStatModifiers, conditionTier, COLLECTIBLE_CONDITIONS, EDITOR_CONDITION, getModifierTotal, type CollectibleCondition } from '@/lib/card-condition'
 import type { Card, CardStats } from '@/types'
+import { CardFoil } from './CardFoil'
 import { STAT_FIELDS } from '@/types/card-stats'
 
 export type EditableCardField = 'name' | 'description' | keyof CardStats
@@ -120,12 +121,13 @@ export function CardConditionBadge({ condition, card }: {
   const [open, setOpen] = useState(false)
   const id = useId()
   const grade = condition === 'editor' ? EDITOR_CONDITION : COLLECTIBLE_CONDITIONS.find(({ value }) => value === condition)
+  const tier = conditionTier(condition)
   const Icon = condition ? conditionIcons[condition] : SignalZero
   const text = grade ? `${grade.label} (${grade.code}) - ${grade.description}` : 'Noch nicht bewertet'
   const total = card?.stat_modifiers ? getModifierTotal(card.stat_modifiers) : null
   const tone = total !== null && total > 0 ? 'positive' : total !== null && total < 0 ? 'negative' : 'neutral'
   return (
-    <span className={`street-card__grade street-card__grade--${condition ?? 'ungraded'}`}>
+    <span className={`street-card__grade street-card__grade--${condition ?? 'ungraded'}${tier ? ` street-card__grade--tier-${tier}` : ''}`}>
       <button type="button" className="street-card__grade-trigger" aria-label={`${text}${total !== null ? ` (${signedValue(total)})` : ''}`}
         aria-expanded={open} aria-describedby={open ? id : undefined}
         onClick={(event) => { event.stopPropagation(); setOpen(!open) }}
@@ -205,6 +207,7 @@ export function StreetCard({ card, detailed = false, owned = true, editable }: {
         ))}
       </span>
       <span className="street-card__footer"><span>@{card.photographer_username.replace(/^@/, '')}</span><span>{card.edition_number ? `#${card.edition_number}/${card.total_editions ?? '–'}` : 'VOL. 01'}</span></span>
+      {owned && <CardFoil rarity={card.rarity} />}
     </span>
   )
 }

@@ -886,7 +886,7 @@ main:has(.booster-viewport) { padding-bottom: env(safe-area-inset-bottom, 0px); 
 .street-secondary, .street-filter-toggle { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; border: 1px solid #ac7de65c; border-radius: 13px; padding: 10px 16px; background: #25183c; color: #e9d5ff; font-size: 13px; font-weight: 650; }
 .street-secondary svg { width: 17px; height: 17px; }
 .street-secondary:hover, .street-filter-toggle:hover { background: #382152; border-color: #c69afc; }
-.collection-summary { display: flex; align-items: center; gap: 24px; margin-bottom: 20px; padding-bottom: 18px; border-bottom: 1px solid #ba9ae522; }
+.collection-summary { display: flex; align-items: center; gap: 10px; margin-bottom: 20px; padding-bottom: 18px; border-bottom: 1px solid #ba9ae522; }
 .collection-summary__progress { flex: 1; min-width: 0; }
 .collection-summary__numbers { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-variant-numeric: tabular-nums; }
 .collection-summary__numbers strong { font-size: 24px; font-weight: 800; line-height: 1; }
@@ -1410,4 +1410,53 @@ main:has(.booster-viewport) { padding-bottom: env(safe-area-inset-bottom, 0px); 
   .booster-screen *, .booster-screen *::before, .booster-screen *::after { animation: none !important; transition: none !important; }
   .booster-stage--opening .booster-pack-grid { opacity: .15; }
   .booster-retrowave__opening-impulses { display: none; }
+}
+
+/* ── Deck builder ────────────────────────────────────────────── */
+.deck-screen { max-width: 480px; padding: 12px 16px calc(104px + env(safe-area-inset-bottom, 0px)); }
+.deck-screen .street-header { margin-bottom: 12px; }
+.deck-overlay { position: fixed; inset: 0; z-index: 46; overflow-y: auto; overscroll-behavior: contain; background: #0a0a1f; color: #f5f3ff; }
+.deck-overlay h2 { margin: 4px 0 14px; font-size: 20px; font-weight: 800; }
+.deck-overlay .deck-screen { min-height: 100%; margin: 0 auto; box-sizing: border-box; padding-top: max(16px, env(safe-area-inset-top)); }
+.deck-modes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-bottom: 14px; }
+.deck-modes button { min-height: 54px; padding: 6px 2px; border: 1px solid #ffffff1f; border-radius: 14px; background: #ffffff0a; text-align: center; }
+.deck-modes button[aria-pressed='true'] { border-color: #cf8aff; background: #49306a; }
+.deck-modes strong { display: block; overflow: hidden; font-size: 12px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.deck-modes span { display: inline-flex; align-items: center; gap: 5px; color: #b9c9d9; font-size: 12px; font-variant-numeric: tabular-nums; }
+.deck-modes i { width: 7px; height: 7px; border-radius: 50%; background: #ffcf70; }
+.deck-status { margin-bottom: 14px; }
+.deck-status .collection-progress { margin-top: 0; }
+.deck-hint { margin: 8px 0 0; color: #c3b6d9; font-size: 13px; line-height: 1.45; }
+.deck-hint button { min-height: 32px; color: #e3b8ff; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.deck-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.deck-card { position: relative; min-width: 0; overflow: hidden; border: 2px solid #ffffff1f; border-radius: 14px; background: #171331; transition: opacity 160ms, border-color 160ms; }
+.deck-card.is-chosen { border-color: #8ff4ff; background: #1c2a4d; }
+.deck-card.is-blocked { opacity: .5; }
+.deck-card__pick { display: flex; flex-direction: column; width: 100%; height: 100%; text-align: left; }
+.deck-card__pick:focus-visible, .deck-card__info:focus-visible, .deck-modes button:focus-visible, .deck-button:focus-visible { outline: 2px solid #e0b6ff; outline-offset: -2px; }
+.deck-card__pick img { width: 100%; aspect-ratio: 1; object-fit: cover; border-bottom: 2px solid var(--rarity-color, #adbbce); }
+.deck-card__name { display: -webkit-box; flex: 1; overflow: hidden; min-height: 2.5em; margin: 6px 8px 0; font-size: 12px; font-weight: 700; line-height: 1.25; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.deck-card__facts { display: flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 8px; color: #b9c9d9; font-size: 11px; }
+.deck-card__facts b { color: #fff; font-size: 17px; font-variant-numeric: tabular-nums; }
+.deck-card__check { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: #8ff4ff; color: #0b1030; box-shadow: 0 2px 8px #000a; }
+.deck-card__check svg { width: 17px; height: 17px; stroke-width: 3; }
+.deck-card__info { position: absolute; right: 0; bottom: 0; display: grid; place-items: center; width: 40px; height: 40px; color: #cfc5e6; }
+.deck-card__info svg { width: 19px; height: 19px; }
+.street-card--rare.deck-card { --rarity-color: #6dccff; }
+.street-card--epic.deck-card { --rarity-color: #cf8aff; }
+.street-card--legendary.deck-card { --rarity-color: #ffcf70; box-shadow: none; }
+.deck-bar { position: fixed; z-index: 45; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); left: 50%; display: flex; gap: 10px; width: min(448px, calc(100% - 32px)); transform: translateX(-50%); pointer-events: none; }
+.deck-bar > * { pointer-events: auto; }
+.deck-bar .deck-bar__back { position: static; flex: none; }
+.deck-button { display: inline-flex; flex: 1; align-items: center; justify-content: center; gap: 8px; min-height: 52px; padding: 0 14px; border: 1px solid #ac7de6; border-radius: 26px; background: #211b3a; color: #fff; font-size: 14px; font-weight: 700; white-space: nowrap; box-shadow: 0 8px 24px #0009; }
+.deck-button--main { border-color: #d8b4fe; background: linear-gradient(115deg, #6263ff, #8c41f9 70%); }
+button.deck-button:disabled, .street-screen button.deck-button:disabled { opacity: 1; border-color: #51456b; background: #1c1730; color: #a99fc4; }
+.deck-button svg { width: 19px; height: 19px; flex: none; }
+.deck-links { display: flex; gap: 10px; width: 100%; }
+@media (min-width: 420px) and (max-width: 480px) { .deck-modes strong { font-size: 13px; } }
+@media (max-width: 350px) {
+  .deck-modes strong { font-size: 11px; letter-spacing: -.02em; }
+  .deck-bar { gap: 6px; }
+  .deck-button { gap: 5px; padding: 0 8px; font-size: 13px; }
+  .collection-booster-link > svg { display: none; }
 }

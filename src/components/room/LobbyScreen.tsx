@@ -1,16 +1,16 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Check, ChevronLeft, Copy, Crown, Loader2, Pencil, Play, Plus, QrCode, Share2 } from 'lucide-react'
 import QRCode from 'qrcode'
+import { DeckBuilder } from '@/components/deck/DeckBuilder'
 import { PlayerAvatar } from '@/components/room/play-art'
 import { PlayScreen } from '@/components/room/PlayScreen'
 import { copyText, shareOrCopy } from '@/lib/share'
 import type { Room } from '@/hooks/use-room'
+import { useDecks } from '@/hooks/use-decks'
 import { toast } from '@/hooks/use-toast'
-import { DECK_INFO, MODES, type ModeId } from '@/lib/game-config'
+import { DECK_INFO, MODE_ORDER, MODES, playerDeckSize } from '@/lib/game-config'
 import { MAX_PLAYERS, MIN_PLAYERS } from '@/lib/quartett-engine'
 import { cleanPlayerName, inviteUrl, MAX_NAME_LENGTH } from '@/lib/room'
-
-const MODE_ORDER: ModeId[] = ['classic', 'quick', 'sprint', 'hand']
 
 function next<T>(options: T[], current: T): T {
   return options[(options.indexOf(current) + 1) % options.length]
@@ -27,7 +27,10 @@ export function LobbyScreen({ room, code, onRename, onLeave }: {
   const [qr, setQr] = useState<string | null>(null)
   const [showQr, setShowQr] = useState(false)
   const [renaming, setRenaming] = useState(false)
+  const [showDeck, setShowDeck] = useState(false)
+  const decks = useDecks()
   const settings = room.room?.settings
+  const deckCount = settings ? decks.savedDeck(settings.mode).length : 0
   // The server lets anyone start when the host has left or closed their tab.
   const hostGone = !room.isHost && (!room.host || room.host.away)
   const mayStart = room.isHost || hostGone
@@ -68,6 +71,7 @@ export function LobbyScreen({ room, code, onRename, onLeave }: {
   const emptySeats = Math.max(0, MAX_PLAYERS - room.seated.length)
 
   return (
+    <>
     <PlayScreen className="play-lobby">
       <header className="play-topbar">
         <button type="button" className="play-icon-button" aria-label="Lobby verlassen" onClick={onLeave}><ChevronLeft aria-hidden="true" /></button>
@@ -141,9 +145,17 @@ export function LobbyScreen({ room, code, onRename, onLeave }: {
 
       {settings && (
         <div className="play-options">
-          <div className="play-option play-option--static">
-            <small>Deck</small><strong>{DECK_INFO.label}</strong><span>{DECK_INFO.hint}</span>
-          </div>
+          {decks.signedIn ? (
+            <button type="button" className="play-option" onClick={() => setShowDeck(true)}>
+              <small>Dein Deck</small>
+              <strong>{!decks.ready ? '…' : deckCount > 0 ? `${deckCount} / ${playerDeckSize(settings.mode)} Karten` : DECK_INFO.label}</strong>
+              <span>{deckCount > 0 ? 'Tippen zum Ändern' : 'Tippen und Deck bauen'}</span>
+            </button>
+          ) : (
+            <div className="play-option play-option--static">
+              <small>Dein Deck</small><strong>{DECK_INFO.label}</strong><span>{DECK_INFO.hint}</span>
+            </div>
+          )}
           <button
             type="button"
             className="play-option"
@@ -181,5 +193,14 @@ export function LobbyScreen({ room, code, onRename, onLeave }: {
         </p>
       </div>
     </PlayScreen>
+    {showDeck && settings && (
+      <div className="deck-overlay" role="dialog" aria-modal="true" aria-labelledby="lobby-deck">
+        <div className="deck-screen">
+          <h2 id="lobby-deck">Dein Deck</h2>
+          <DeckBuilder initialMode={settings.mode} backLabel="Zurück zur Lobby" onClose={() => setShowDeck(false)} />
+        </div>
+      </div>
+    )}
+    </>
   )
 }

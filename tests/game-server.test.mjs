@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  applyAction, catchUp, createRoom, GameError, gameRewards, handFor, parseRequest, privateView, publicRoom, turnDeadline,
+  applyAction, catchUp, createRoom, dealHands, GameError, gameRewards, handFor, parseRequest, privateView, publicRoom, turnDeadline,
 } from '../supabase/functions/game/logic.ts'
 import { conditionForModifierTotal } from '../src/lib/card-condition.ts'
 import { DEMO_CARDS } from '../src/lib/demo-cards.ts'
@@ -168,4 +168,44 @@ test('rewards: 100 for the winner, 50 for losing, 75 for a shared win, nothing f
   assert.equal(gameRewards(finished(3, 1))[0].token_hash, HOST.hash)
   assert.deepEqual(gameRewards({ ...finished(3, 1), game: { ...finished(3, 1).game, id: undefined } }), [], 'games from before the update')
   assert.throws(() => parseRequest({ action: 'reward', code: 'MQ7K2', playerId: HOST.id, token: HOST.token, gameId: 'x' }), GameError)
+})
+
+test('own decks: every card once per player, missing ones come from the catalogue', () => {
+  let seed = 11
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  const catalogue = Array.from({ length: 28 }, (_, index) => ({ ...DEMO_CARDS[index % DEMO_CARDS.length], id: `card-${index}` }))
+  const mods = { witterung: 5, flecken: 5, ambiente: 5, komfort: 5, charakter: 5 }
+  const owned = (from, to) => catalogue.slice(from, to).map((card) => ({ ...card, stat_modifiers: mods, collectible_condition: 'mint' }))
+  const motif = (card) => card.id.replace(/^\d-/, '')
+  for (let run = 0; run < 200; run += 1) {
+    const seats = ['a', 'b', 'c', 'd'].slice(0, 2 + run % 3)
+    // a brings a full deck with a repeated card, b half a deck that overlaps with a, the others are guests.
+    const hands = dealHands(seats, catalogue, { a: [...owned(0, 12), ...owned(0, 3)], b: owned(8, 13) }, 24, random)
+    const perPlayer = 24 / seats.length
+    for (const id of seats) {
+      assert.equal(hands[id].length, perPlayer)
+      assert.equal(new Set(hands[id].map(motif)).size, perPlayer, 'a motif repeats within one deck')
+    }
+    assert.equal(new Set(Object.values(hands).flat().map((card) => card.id)).size, 24)
+    assert.ok(hands.a.every((card) => Number(motif(card).slice(5)) < 12 && card.collectible_condition === 'mint'))
+    assert.equal(hands.b.filter((card) => card.stat_modifiers === mods).length, Math.min(5, perPlayer))
+  }
+  const small = dealHands(['a', 'b'], catalogue.slice(0, 8), { a: owned(0, 8), b: owned(0, 8) }, 16, random)
+  assert.equal(small.a.length, 4)
+})
+
+test('a game with own decks starts in every mode and never exposes the account', () => {
+  const userId = '44444444-4444-4444-8444-444444444444'
+  let room = createRoom('MQ7K2', { id: HOST.id, name: 'Ana', tokenHash: HOST.hash, userId }, 0)
+  room = act(room, { action: 'join', code: 'MQ7K2', playerId: GUEST.id, token: GUEST.token, name: 'Ben' }, { tokenHash: GUEST.hash }).room
+  assert.equal(room.players[1].userId, null)
+  for (const mode of ['classic', 'quick', 'sprint', 'hand']) {
+    const { room: started } = act({ ...room, settings: { mode } }, { action: 'start', code: 'MQ7K2', playerId: HOST.id, token: HOST.token }, { tokenHash: HOST.hash, deck, playerDecks: { [HOST.id]: deck.slice(0, 3) } })
+    const motifs = started.game.piles[HOST.id].map((id) => id.replace(/^\d-/, ''))
+    assert.ok(['card-0', 'card-1', 'card-2'].every((id) => motifs.includes(id)))
+    assert.equal(started.game.piles[HOST.id].length, started.game.piles[GUEST.id].length)
+    assert.ok(!JSON.stringify(publicRoom(started)).includes(userId))
+  }
+  const back = act(room, { action: 'join', code: 'MQ7K2', playerId: HOST.id, token: HOST.token, name: 'Ana' }, { tokenHash: HOST.hash, userId: null }).room
+  assert.equal(back.players[0].userId, null, 'signing out drops the own deck')
 })

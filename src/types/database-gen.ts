@@ -636,6 +636,42 @@ export type Database = {
           },
         ]
       }
+      deck_cards: {
+        Row: {
+          card_id: string
+          mode: string
+          position: number
+          user_id: string
+        }
+        Insert: {
+          card_id: string
+          mode: string
+          position: number
+          user_id: string
+        }
+        Update: {
+          card_id?: string
+          mode?: string
+          position?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "deck_cards_card_id_fkey"
+            columns: ["card_id"]
+            isOneToOne: false
+            referencedRelation: "cards"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deck_cards_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       daily_reward_claims: {
         Row: {
           claimed_at: string
@@ -1213,6 +1249,7 @@ export type Database = {
       }
     }
     Functions: {
+      save_deck: { Args: { p_card_ids: string[]; p_mode: string }; Returns: undefined }
       claim_daily_reward: { Args: never; Returns: Json }
       claim_submission_ai: {
         Args: { p_id: string; p_user_id: string }

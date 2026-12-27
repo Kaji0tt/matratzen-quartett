@@ -99,25 +99,32 @@ export function statValue(card: Card, stat: StatKey): number {
 export function createGame(
   players: QuartettPlayer[],
   deck: Card[],
-  { maxRounds = 30, targetTricks = null, handMode = false, now = 0, random = Math.random, startingPlayerId }: {
+  { maxRounds = 30, targetTricks = null, handMode = false, now = 0, random = Math.random, startingPlayerId, hands }: {
     maxRounds?: number
     targetTricks?: number | null
     handMode?: boolean
     now?: number
     random?: Random
     startingPlayerId?: string
+    /** Fixed cards per player instead of dealing from `deck`; ids must differ across all of them. */
+    hands?: Record<string, Card[]>
   } = {},
 ): QuartettState {
   if (players.length < MIN_PLAYERS) throw new Error(`Für ein Spiel braucht es mindestens ${MIN_PLAYERS} Spieler:innen.`)
   if (players.length > MAX_PLAYERS) throw new Error(`An einem Tisch haben höchstens ${MAX_PLAYERS} Spieler:innen Platz.`)
   if (new Set(players.map((player) => player.id)).size !== players.length) throw new Error('Jede:r Spieler:in darf nur einmal am Tisch sitzen.')
 
-  const uniqueDeck = [...new Map(deck.map((card) => [card.id, card])).values()]
-  const perPlayer = Math.floor(uniqueDeck.length / players.length)
+  const seats = players.map((player) => player.id)
+  const source = hands ? seats.flatMap((id) => hands[id] ?? []) : deck
+  const uniqueDeck = [...new Map(source.map((card) => [card.id, card])).values()]
+  if (hands && uniqueDeck.length !== source.length) throw new Error('Jede Karte darf nur einmal im Spiel sein.')
+  const perPlayer = hands ? Math.min(...seats.map((id) => hands[id]?.length ?? 0)) : Math.floor(uniqueDeck.length / players.length)
   if (perPlayer < 2) throw new Error('Das Deck hat zu wenige Karten für diese Runde.')
 
-  const dealt = shuffle(uniqueDeck, random).slice(0, perPlayer * players.length)
-  const seats = players.map((player) => player.id)
+  // Interleaved, so the round-robin below gives everyone their own cards back.
+  const dealt = hands
+    ? Array.from({ length: perPlayer }, (_, index) => seats.map((id) => hands[id][index])).flat()
+    : shuffle(uniqueDeck, random).slice(0, perPlayer * players.length)
   const piles: Record<string, string[]> = Object.fromEntries(seats.map((id) => [id, []]))
   dealt.forEach((card, index) => piles[seats[index % seats.length]].push(card.id))
 

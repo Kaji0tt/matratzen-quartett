@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, Check, Coins, Gift, RotateCcw, Swords } from 'lucide-react'
+import { ArrowRight, RotateCcw, Swords } from 'lucide-react'
 import { StreetCard } from '@/components/cards/StreetCard'
 import { StreetPageHeader } from '@/components/layout/StreetPageHeader'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import { getDemoDayKey, useDemoGameStore, type DemoMatchResult } from '@/store/demo-game-store'
+import { useDemoGameStore, type DemoMatchResult } from '@/store/demo-game-store'
 import { applyCardStatModifiers } from '@/lib/card-condition'
 import type { Card as GameCard, CardStats } from '@/types'
 
@@ -26,11 +26,8 @@ function chooseOpponentCard(cards: GameCard[]): GameCard {
 
 export function TrainingPage() {
   const [match, setMatch] = useState<MatchState | null>(null)
-  const [rewardNotice, setRewardNotice] = useState('')
   const coins = useDemoGameStore((state) => state.coins)
   const cards = useDemoGameStore((state) => state.cards)
-  const lastDailyReward = useDemoGameStore((state) => state.lastDailyReward)
-  const claimDailyReward = useDemoGameStore((state) => state.claimDailyReward)
   const startMatch = useDemoGameStore((state) => state.startMatch)
   const finishMatch = useDemoGameStore((state) => state.finishMatch)
   const cancelMatch = useDemoGameStore((state) => state.cancelMatch)
@@ -108,22 +105,6 @@ export function TrainingPage() {
   return (
     <div className="street-screen training-screen">
       <StreetPageHeader first="Dein Kiez." accent="Dein Spiel." coins={coins} />
-      <section className="home-panel training-daily" aria-label="Tägliche Belohnung">
-          <Gift aria-hidden="true" className="training-daily__icon" />
-          <div><h2>Neuer Tag. Neuer Fund.</h2><p>Hol dir jeden Tag 50 Münzen.</p></div>
-          <button
-            className="street-secondary training-reward"
-            disabled={lastDailyReward === getDemoDayKey()}
-            onClick={() => setRewardNotice(claimDailyReward()
-              ? '50 Münzen wurden gutgeschrieben.'
-              : 'Die tägliche Belohnung hast du heute schon abgeholt.')}
-          >
-            {lastDailyReward === getDemoDayKey() ? <Check aria-hidden="true" /> : <Coins aria-hidden="true" />}
-            {lastDailyReward === getDemoDayKey() ? 'Heute abgeholt' : '+50 abholen'}
-          </button>
-      </section>
-      {rewardNotice && <p role="status" className="mb-4 text-sm text-amber-300">{rewardNotice}</p>}
-
       {!match ? (
         <>
           <section className="home-panel training-intro">

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { AUGMENT_IDS, AUGMENT_MS, blanketReach, offerAugments, rulesFor, seededRandom, spreadPoints, STACKABLE, valueBonus } from '../src/lib/augments.ts'
+import { AUGMENT_IDS, AUGMENT_MS, blanketReach, offerAugments, rulesFor, seededRandom, spreadPoints, valueBonus } from '../src/lib/augments.ts'
 import { readRules } from '../src/lib/game-config.ts'
 import { AWAY_AUGMENT_MS } from '../src/lib/game-protocol.ts'
 import {
@@ -123,15 +123,13 @@ test('Special Actions: easier to unlock, down to a limit, and more Sperrmüll', 
   assert.deepEqual([state.specials.ready.b, state.specials.streaks.b.flip], [['shot'], 2])
 })
 
-test('only stackable augments are offered twice, and only up to 100 percent', () => {
-  const picked = [...AUGMENT_IDS.filter((id) => !STACKABLE.includes(id)).slice(0, 5).map((id) => ({ id }))]
-  assert.ok(Array.from({ length: 50 }, (_, run) => offerAugments([...picked, { id: 'xray' }], seededRandom(`${run}`))).some((offer) => offer.includes('xray')))
-  picked.push(...many({ id: 'xray' }, 5))
-  for (let run = 0; run < 200; run += 1) {
-    const offer = offerAugments(picked, seededRandom(`${run}`))
-    assert.equal(new Set(offer).size, 3)
-    assert.ok(offer.every((id) => !picked.some((augment) => augment.id === id)))
-  }
+test('every augment can come up again, except where it would change nothing', () => {
+  const offers = (picked) => Array.from({ length: 200 }, (_, run) => offerAugments(picked, seededRandom(`${run}`)))
+  assert.ok(offers(AUGMENT_IDS.map((id) => ({ id }))).every((offer) => new Set(offer).size === 3))
+  assert.deepEqual(new Set(offers(AUGMENT_IDS.map((id) => ({ id }))).flat()), new Set(AUGMENT_IDS))
+  const maxed = { lightweight: 4, blackfriday: 3, xray: 5, sidesleeper: 5 }
+  const picked = Object.entries(maxed).flatMap(([id, count]) => many({ id }, count))
+  assert.ok(offers(picked).flat().every((id) => !(id in maxed)))
 })
 
 test('Röntgenblick and Seitenschläfer: twenty percent each, only on the own turn, always the same for one round', () => {

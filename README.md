@@ -42,21 +42,21 @@ Alle Unterseiten haben einen einheitlichen, vollständig runden Zurückknopf im 
 
 **Match.** Die Gastgeber:in wählt in der Lobby Best of 3, 5 oder 7, 8, 12 oder 16 Stiche und höchstens 20, 30 oder 40 Runden je Spiel (`MatchRules` in `src/lib/game-config.ts`, Standard 7, 16 und 30, gespeichert in `game_rooms.settings`). So viele gewonnene Stiche, wie eingestellt sind, gewinnen ein Spiel, die Mehrheit der Spiele das Match. Hat vorher nur noch eine Person Karten, gewinnt sie das Spiel sofort. Ist das Rundenlimit erreicht, gewinnen die meisten Stiche, bei Gleichstand die meisten Karten. Länger als die gewählte Zahl an Spielen dauert ein Match auch zu dritt oder viert nicht; dann zählen erst die Siege, danach alle Stiche des Matches. Ein unentschiedenes Spiel bringt niemandem einen Sieg. Zwischen den Spielen bekommen alle ihre eigenen Karten neu gemischt, freigeschaltete Special Actions und Punkte aus Augments verfallen, und wer am schlechtesten abgeschnitten hat, beginnt. Ist nach einem Spiel nur noch eine Person da, gewinnt sie das Match. Karten gibt es einmal am Ende des Matches.
 
-**Augments** (`src/lib/augments.ts`, Texte in `augment-texts.ts`). Nach jedem Spiel wählen alle eines von drei zufälligen Augments (Phase `augment`, 45 Sekunden, sonst entscheidet der Zufall). Sie gelten für den Rest des Matches, sind für alle sichtbar. Röntgenblick und Seitenschläfer lassen sich mehrfach wählen, ihre Chancen addieren sich (`STACKABLE`: 20, 40, 60 % …). Alle anderen gibt es je Person nur einmal pro Match, danach werden sie ihr nicht mehr angeboten:
+**Augments** (`src/lib/augments.ts`, Texte in `augment-texts.ts`). Nach jedem Spiel wählen alle eines von drei zufälligen Augments (Phase `augment`, 45 Sekunden, sonst entscheidet der Zufall). Sie gelten für den Rest des Matches, sind für alle sichtbar und stapelbar. Was mit einem weiteren Stapel nichts mehr ändern würde, wird nicht mehr angeboten:
 
 | Augment | Wirkung |
 |---|---|
 | Neu bezogen | Gewonnene Karten, auch aus dem Topf, bekommen 10 zufällig verteilte Punkte. |
 | Stammplatz | Ein Wert nach Wahl zählt immer +5. |
 | Letztes Laken | Mit höchstens 3 Karten zählen alle Werte +15. |
-| Röntgenblick | Wer dran ist, sieht mit 20 % Chance (`LUCK_CHANCE`) die Karten der anderen. |
-| Leichtgewicht | Matratze wenden zählt Niederlagen schon ab 20 statt 25 Punkten Abstand. |
+| Röntgenblick | Wer dran ist, sieht mit 20 % Chance je Stapel (`LUCK_CHANCE`) die Karten der anderen. |
+| Leichtgewicht | Matratze wenden zählt Niederlagen ab 5 Punkten weniger Abstand, mindestens 5. |
 | Sperrmüll-Abo | Ein Sperrmüll mehr pro Spiel, mit +30. |
 | Memory-Schaum | Rettet der Schutzschild eine Karte, bekommt ihr gespielter Wert +10. |
-| Black Friday | Schöner Schuss braucht eine Niederlage weniger. |
+| Black Friday | Schöner Schuss braucht eine Niederlage weniger, mindestens 2. |
 | Bettwanzen | Karten, die einem jemand direkt abnimmt, verlieren 10 zufällig verteilte Punkte. |
-| Seitenschläfer | Wer dran ist, darf mit 20 % Chance die eigene Karte nach unten legen, einmal pro Zug. |
-| Decke klauen | Gleichstände und Niederlagen mit 1 Punkt Abstand werden gewonnen. |
+| Seitenschläfer | Wer dran ist, darf mit 20 % Chance je Stapel die eigene Karte nach unten legen, einmal pro Zug. |
+| Decke klauen | Gleichstände und Niederlagen mit 1 Punkt Abstand werden gewonnen, jeder Stapel erhöht den Abstand um 1. |
 
 Die Augments stehen am Rand der Arena neben der Karte ihrer Person. Was eine Karte stärker oder schwächer macht, steht mit dem Symbol der Quelle auf der Karte und an jedem Wert (`src/lib/bonus-sources.ts`); nach der Ansage zeigt die Karte nur, was für diesen Wert zählt. Punkte je Karte liegen getrennt nach Quelle in `game_bonuses`.
 

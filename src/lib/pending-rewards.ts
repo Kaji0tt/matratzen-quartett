@@ -1,9 +1,11 @@
 /**
- * Finished games whose card a guest cannot keep yet: it is handed out once this browser signs in.
+ * Finished games whose cards a guest cannot keep yet: they are handed out once this browser signs in.
  */
 export interface PendingReward {
   code: string
   gameId: string
+  /** Cards shown to the guest; what counts is the number the server recorded. Missing in older entries. */
+  count?: number
   at: number
 }
 
@@ -31,12 +33,12 @@ function write(entries: PendingReward[]) {
   }
 }
 
-/** Remembers a game once and returns everything that is waiting. */
-export function addPendingReward(entry: Omit<PendingReward, 'at'>): PendingReward[] {
+/** Remembers a game once and returns how many cards are waiting. */
+export function addPendingReward(entry: Omit<PendingReward, 'at'>): number {
   const current = readPendingRewards()
   const next = current.some(({ gameId }) => gameId === entry.gameId) ? current : [...current, { ...entry, at: Date.now() }]
   write(next)
-  return next
+  return next.reduce((sum, { count }) => sum + (count ?? 1), 0)
 }
 
 export function removePendingReward(gameId: string): void {

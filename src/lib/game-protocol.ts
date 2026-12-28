@@ -108,6 +108,6 @@ export interface RoomBroadcast {
 
 /** Answer to the `reward` action. */
 export interface RewardResponse {
-  /** The unlocked copy. Missing for games credited before cards were handed out, or with an empty catalogue. */
-  card: Card | null
+  /** The unlocked copies. Empty for games credited before cards were handed out, or with an empty catalogue. */
+  cards: Card[]
 }

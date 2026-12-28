@@ -2,7 +2,7 @@
 
 Das einzig wahre Matratzen Quartett. Werde zum Matres Master.
 
-Ein Community-basiertes Multiplayer-Sammelkarten- und Quartettspiel. Fotografiere auf der Straße gefundene Matratzen, spiel mit Freunden Quartett und erweitere dein Deck mit jeder Partie um eine Karte.
+Ein Community-basiertes Multiplayer-Sammelkarten- und Quartettspiel. Fotografiere auf der Straße gefundene Matratzen, spiel mit Freunden Quartett und erweitere dein Deck mit jeder Partie.
 
 ---
 
@@ -22,7 +22,7 @@ Ein Community-basiertes Multiplayer-Sammelkarten- und Quartettspiel. Fotografier
 ## ✨ Features
 
 - **🃏 Karten-Sammlung** – Vier Seltenheitsstufen (Gewöhnlich, Selten, Episch, Legendär) mit einzigartigen VFX
-- **🎴 Eine Karte pro Partie** – Verdeckt freigeschaltet und zum Aufdecken angetippt
+- **🎴 Neue Karten nach jeder Partie** – Drei für den Sieg, sonst eine; verdeckt freigeschaltet und zum Aufdecken angetippt
 - **🧩 Erweiterbares Deck** – Das Standarddeck wächst um die eigenen Karten, anpassbar direkt in der Lobby
 - **⚡ Special Actions** – Fünf Aktionen, die man durch den Spielverlauf freischaltet
 - **🛡️ Admin-Panel** – Karten-Review, Community-Reports, User-Management
@@ -37,7 +37,7 @@ Alle Unterseiten haben einen einheitlichen, vollständig runden Zurückknopf im 
 
 **Spielen → Karte aufdecken → Deck erweitern.** Die Startseite führt nur zu drei Dingen: Spielen, Karte hinzufügen, Sammlung. Es gibt einen Modus: klassisch.
 
-**Eine Karte pro Partie.** Jede zu Ende gespielte Partie gegen echte Menschen bringt allen, die bis zum Schluss dabei waren, genau eine Karte, egal ob gewonnen oder verloren. Am Spielende schreibt die Edge Function `game` je Person eine Zeile in `game_rewards`; die Aktion `reward` löst sie auf ein Konto ein (`credit_game_reward`), wiederholte Anfragen liefern dieselbe Karte. Gewürfelt wird die Seltenheit mit 78 / 17 / 4 / 1 % (gewöhnlich / selten / episch / legendär). Karten des Standarddecks fallen nie, noch fehlende Motive zuerst; Doppelte gibt es erst bei vollständiger Sammlung (`private.grant_match_card`). Die Karte gehört sofort zum Konto, das Aufdecken (`UnlockOverlay`, `unlock-store`) ist nur die Show und lässt sich später nachholen. Gäste brauchen ein Konto: Ihr Browser merkt sich die Partien 7 Tage (`pending-rewards.ts`) und löst sie nach der Anmeldung ein.
+**Karten pro Partie.** Jede zu Ende gespielte Partie gegen echte Menschen bringt allen, die bis zum Schluss dabei waren, neue Karten: drei für den Sieg, je zwei bei geteiltem ersten Platz, sonst eine (`MATCH_CARDS` in `src/lib/game-config.ts`). Am Spielende schreibt die Edge Function `game` je Person eine Zeile in `game_rewards`; die Aktion `reward` löst sie auf ein Konto ein (`credit_game_reward`), wiederholte Anfragen liefern dieselbe Karte. Gewürfelt wird die Seltenheit mit 78 / 17 / 4 / 1 % (gewöhnlich / selten / episch / legendär). Karten des Standarddecks fallen nie, noch fehlende Motive zuerst; Doppelte gibt es erst bei vollständiger Sammlung (`private.grant_match_card`). Die Karte gehört sofort zum Konto, das Aufdecken (`UnlockOverlay`, `unlock-store`) ist nur die Show und lässt sich später nachholen. Gäste brauchen ein Konto: Ihr Browser merkt sich die Partien 7 Tage (`pending-rewards.ts`) und löst sie nach der Anmeldung ein.
 
 **Das Deck.** Alle spielen mit dem Standarddeck: den 12 ältesten freigegebenen gewöhnlichen Karten. Eigene Karten (0 bis 12) ersetzen darin die jeweils schwächsten Standardkarten. Bearbeitet wird es per Tipp auf das Deck in der Lobby oder über die Sammlung (`/decks`); jede Änderung speichert sofort über `save_deck`. Zu dritt spielen 8 Karten je Person, zu viert 6, die eigenen zuerst. Die gemeinsamen Regeln stehen in `src/lib/deck.ts`, ausgeteilt wird in `dealHands`; `private.standard_deck` in der Datenbank muss dieselbe Auswahl treffen.
 

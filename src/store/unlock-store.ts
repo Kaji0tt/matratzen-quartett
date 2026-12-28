@@ -4,6 +4,8 @@ import type { Card } from '@/types'
 
 /** A card from a finished game. It already belongs to the account; opening it is only the show. */
 export interface Unlock {
+  /** Game and position, as a win brings several cards. */
+  id: string
   gameId: string
   userId: string
   card: Card
@@ -11,15 +13,17 @@ export interface Unlock {
 
 interface UnlockState {
   waiting: Unlock[]
-  /** Games whose card was opened, so asking the server again does not wrap it up a second time. */
+  /** Ids of opened cards, so asking the server again does not wrap it up a second time. */
   opened: string[]
   /** The cards being opened right now. Survives a rematch that somebody else starts meanwhile. */
   showing: Unlock[] | null
-  add: (unlock: Unlock) => void
+  add: (gameId: string, userId: string, cards: Card[]) => void
   show: (userId: string) => void
-  markOpened: (gameId: string) => void
+  markOpened: (id: string) => void
   close: () => void
 }
+
+const unlockId = (gameId: string, index: number) => `${gameId}:${index}`
 
 export const useUnlockStore = create<UnlockState>()(
   persist(
@@ -27,19 +31,33 @@ export const useUnlockStore = create<UnlockState>()(
       waiting: [],
       opened: [],
       showing: null,
-      add: (unlock) => set((state) => state.opened.includes(unlock.gameId) || state.waiting.some(({ gameId }) => gameId === unlock.gameId)
-        ? state
-        : { waiting: [...state.waiting, unlock].slice(-50) }),
+      add: (gameId, userId, cards) => set((state) => {
+        const fresh = cards.map((card, index) => ({ id: unlockId(gameId, index), gameId, userId, card }))
+          .filter(({ id }) => !state.opened.includes(id) && !state.waiting.some((unlock) => unlock.id === id))
+        return fresh.length > 0 ? { waiting: [...state.waiting, ...fresh].slice(-100) } : state
+      }),
       show: (userId) => set((state) => {
         const mine = state.waiting.filter((unlock) => unlock.userId === userId)
         return mine.length > 0 ? { showing: mine } : state
       }),
-      markOpened: (gameId) => set((state) => ({
-        waiting: state.waiting.filter((unlock) => unlock.gameId !== gameId),
-        opened: [...state.opened.filter((id) => id !== gameId), gameId].slice(-100),
+      markOpened: (id) => set((state) => ({
+        waiting: state.waiting.filter((unlock) => unlock.id !== id),
+        opened: [...state.opened.filter((entry) => entry !== id), id].slice(-300),
       })),
       close: () => set({ showing: null }),
     }),
-    { name: 'matratzen-quartett-unlocks', partialize: ({ waiting, opened }) => ({ waiting, opened }) },
+    {
+      name: 'matratzen-quartett-unlocks',
+      version: 1,
+      partialize: ({ waiting, opened }) => ({ waiting, opened }),
+      // Version 0 knew one card per game and used the game as its id.
+      migrate: (stored) => {
+        const { waiting = [], opened = [] } = (stored ?? {}) as { waiting?: Unlock[]; opened?: string[] }
+        return {
+          waiting: waiting.map((unlock) => ({ ...unlock, id: unlockId(unlock.gameId, 0) })),
+          opened: opened.map((gameId) => unlockId(gameId, 0)),
+        }
+      },
+    },
   ),
 )

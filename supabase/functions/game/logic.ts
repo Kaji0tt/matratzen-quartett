@@ -9,7 +9,7 @@ import {
 import { REACT_MS, SPECIAL_IDS, type SpecialId } from '../../../src/lib/specials.ts'
 import { rollCardCopy } from '../../../src/lib/card-condition.ts'
 import { buildDeck, cardsPerPlayer, standardDeck } from '../../../src/lib/deck.ts'
-import { MAX_ROUNDS } from '../../../src/lib/game-config.ts'
+import { cardsForMatch, MAX_ROUNDS } from '../../../src/lib/game-config.ts'
 import {
   AWAY_TURN_MS, MAX_MEMBERS, type GameRequest, type GameResponse, type PublicGame, type PublicRoom,
 } from '../../../src/lib/game-protocol.ts'
@@ -212,13 +212,14 @@ export function handFor(room: RoomRecord, playerId: string): Card | null | undef
 
 // ── Rewards ─────────────────────────────────────────────────────
 
-/** Rows for `game_rewards`: one card for everyone, won or lost. Whoever left the game early gets nothing. */
-export function gameRewards(room: RoomRecord): { game_id: string; player_id: string; token_hash: string }[] {
+/** Rows for `game_rewards`: most cards for the winner, one for everyone else. Whoever left the game early gets nothing. */
+export function gameRewards(room: RoomRecord): { game_id: string; player_id: string; token_hash: string; card_count: number }[] {
   const { game } = room
   if (!game?.id || game.phase !== 'finished') return []
+  const top = winners(game)
   return game.seats.flatMap((id) => {
     const player = room.players.find((entry) => entry.id === id)
-    return player && !player.left ? [{ game_id: game.id!, player_id: id, token_hash: player.tokenHash }] : []
+    return player && !player.left ? [{ game_id: game.id!, player_id: id, token_hash: player.tokenHash, card_count: cardsForMatch(top, id) }] : []
   })
 }
 

@@ -16,7 +16,7 @@ export function UnlockOverlay() {
       <DialogPortal>
         <DialogOverlay className="bg-transparent" />
         <DialogPrimitive.Content className="unlock-overlay">
-          {showing && <UnlockShow key={showing[0].gameId} unlocks={showing} onClose={close} />}
+          {showing && <UnlockShow key={showing[0].id} unlocks={showing} onClose={close} />}
           <DialogClose className="unlock-overlay__close" aria-label="Schließen"><X aria-hidden="true" /></DialogClose>
         </DialogPrimitive.Content>
       </DialogPortal>
@@ -29,7 +29,7 @@ function UnlockShow({ unlocks, onClose }: { unlocks: Unlock[]; onClose: () => vo
   const [revealed, setRevealed] = useState(false)
   const markOpened = useUnlockStore((state) => state.markOpened)
   const deck = useDeck()
-  const { card, gameId } = unlocks[index]
+  const { card, id } = unlocks[index]
   const more = index < unlocks.length - 1
   const inDeck = deck.ids.includes(card.id)
   const mayAdd = deck.ready && !inDeck && deck.ids.length < DECK_SIZE && deck.owned.some((entry) => entry.id === card.id)
@@ -43,13 +43,13 @@ function UnlockShow({ unlocks, onClose }: { unlocks: Unlock[]; onClose: () => vo
   return (
     <>
       <div className="unlock-overlay__head">
-        <DialogTitle className="unlock-overlay__title">{revealed ? 'Freigeschaltet!' : 'Dein Fundstück'}</DialogTitle>
+        <DialogTitle className="unlock-overlay__title">{revealed ? 'Freigeschaltet!' : unlocks.length > 1 ? 'Deine Fundstücke' : 'Dein Fundstück'}</DialogTitle>
         <DialogDescription className="unlock-overlay__lead" role="status">
           {revealed ? `${card.name} gehört jetzt dir.` : 'Tippe die Karte zum Aufdecken an.'}
           {unlocks.length > 1 && ` (${index + 1} von ${unlocks.length})`}
         </DialogDescription>
       </div>
-      <CardOpening key={gameId} card={card} onRevealed={() => { setRevealed(true); markOpened(gameId) }} />
+      <CardOpening key={id} card={card} onRevealed={() => { setRevealed(true); markOpened(id) }} />
       <div className="unlock-overlay__actions">
         {revealed && (
           <>

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { cardsForMatch } from '../src/lib/game-config.ts'
 import { test } from 'node:test'
 import {
   applyAction, catchUp, createRoom, dealHands, GameError, gameRewards, handFor, parseRequest, publicRoom, turnDeadline,
@@ -129,13 +130,16 @@ test('every dealt card gets a condition whose modifiers match it', () => {
   assert.equal(standard[0].stat_modifiers, undefined, 'the catalogue card stays untouched')
 })
 
-test('one card for everyone who stayed, won or lost, and only at the end', () => {
+test('three cards for the winner, two for a shared first place, one for everyone else who stayed', () => {
   const gameId = '33333333-3333-4333-8333-333333333333'
   const running = act(lobby(), { action: 'start', code: 'MQ7K2', playerId: HOST.id, token: HOST.token }, { tokenHash: HOST.hash, deck, gameId }).room
   assert.equal(running.game.id, gameId)
   assert.deepEqual(gameRewards(running), [], 'nothing before the end')
-  const finished = { ...running, game: { ...running.game, phase: 'finished', ranking: [HOST.id, GUEST.id] } }
-  assert.deepEqual(gameRewards(finished), [HOST, GUEST].map((player) => ({ game_id: gameId, player_id: player.id, token_hash: player.hash })))
+  const finished = { ...running, game: { ...running.game, phase: 'finished', ranking: [HOST.id, GUEST.id], tricks: { [HOST.id]: 5, [GUEST.id]: 2 } } }
+  assert.deepEqual(gameRewards(finished), [[HOST, 3], [GUEST, 1]].map(([player, card_count]) => ({ game_id: gameId, player_id: player.id, token_hash: player.hash, card_count })))
+  const tied = { ...finished, game: { ...finished.game, tricks: { [HOST.id]: 3, [GUEST.id]: 3 } } }
+  assert.deepEqual(gameRewards(tied).map((row) => row.card_count), [2, 2])
+  assert.deepEqual([cardsForMatch(['a', 'b'], 'a'), cardsForMatch(['a', 'b'], 'c')], [2, 1])
   const left = finished.players.map((player) => player.id === GUEST.id ? { ...player, left: true } : player)
   assert.deepEqual(gameRewards({ ...finished, players: left }).map((row) => row.player_id), [HOST.id])
   assert.throws(() => parseRequest({ action: 'reward', code: 'MQ7K2', playerId: HOST.id, token: HOST.token, gameId: 'x' }), GameError)

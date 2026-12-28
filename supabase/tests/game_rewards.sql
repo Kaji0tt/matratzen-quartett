@@ -10,9 +10,9 @@ INSERT INTO public.cards (id, name, description, image_url, photographer_id, rar
 SELECT ('9b000000-0000-0000-0000-0000000001' || lpad(n::TEXT, 2, '0'))::UUID, 'Reward test ' || n, 'Reserved regression test card',
   'https://example.invalid/test.jpg', '9b000000-0000-0000-0000-000000000002', 'common', TRUE, now() + n * INTERVAL '1 minute', 60, 50, 40, 40, 30
 FROM generate_series(1, 15) AS n;
-INSERT INTO public.game_rewards (game_id, player_id, token_hash)
-SELECT ('9b000000-0000-0000-0000-0000000002' || lpad(n::TEXT, 2, '0'))::UUID, seat.id::UUID, seat.hash
-FROM generate_series(1, 5) AS n, (VALUES
+INSERT INTO public.game_rewards (game_id, player_id, token_hash, card_count)
+SELECT ('9b000000-0000-0000-0000-0000000002' || lpad(n::TEXT, 2, '0'))::UUID, seat.id::UUID, seat.hash, CASE WHEN n = 6 THEN 3 ELSE 1 END
+FROM generate_series(1, 6) AS n, (VALUES
   ('9b000000-0000-0000-0000-0000000000a1', repeat('a', 64)), ('9b000000-0000-0000-0000-0000000000a2', repeat('b', 64))) AS seat(id, hash);
 
 SET LOCAL ROLE service_role;
@@ -29,33 +29,42 @@ DECLARE
 BEGIN
   IF public.credit_game_reward((g || '01')::UUID, seat_a, repeat('c', 64), user_a) IS NOT NULL THEN RAISE EXCEPTION 'Wrong token was accepted'; END IF;
   first_card := public.credit_game_reward((g || '01')::UUID, seat_a, repeat('a', 64), user_a);
-  IF first_card->'card'->>'name' IS NULL OR first_card->'card'->'stats'->>'komfort' IS NULL
-    OR first_card->'card'->>'collectible_condition' IS NULL OR first_card->'card'->>'photographer_username' <> 'mq_reward_b' THEN
+  IF first_card->'cards'->0->>'name' IS NULL OR first_card->'cards'->0->'stats'->>'komfort' IS NULL
+    OR first_card->'cards'->0->>'collectible_condition' IS NULL OR first_card->'cards'->0->>'photographer_username' <> 'mq_reward_b' THEN
     RAISE EXCEPTION 'No complete card was given: %', first_card;
   END IF;
   IF public.credit_game_reward((g || '01')::UUID, seat_a, repeat('a', 64), user_a) <> first_card THEN RAISE EXCEPTION 'A repeat must return the same card'; END IF;
   IF public.credit_game_reward((g || '01')::UUID, seat_a, repeat('a', 64), user_b) IS NOT NULL THEN RAISE EXCEPTION 'Second account got the same reward'; END IF;
   IF public.credit_game_reward((g || '01')::UUID, seat_b, repeat('b', 64), user_a) IS NOT NULL THEN RAISE EXCEPTION 'One account was rewarded for both seats'; END IF;
 
+  -- A win: three different cards at once, and the same three on a repeat.
+  next_card := public.credit_game_reward((g || '06')::UUID, seat_b, repeat('b', 64), user_b);
+  IF jsonb_array_length(next_card->'cards') <> 3 OR (SELECT count(DISTINCT card->>'id') FROM jsonb_array_elements(next_card->'cards') AS card) <> 3
+    OR next_card->'card' <> next_card->'cards'->0 THEN
+    RAISE EXCEPTION 'A win must bring three different cards: %', next_card;
+  END IF;
+  IF public.credit_game_reward((g || '06')::UUID, seat_b, repeat('b', 64), user_b) <> next_card THEN RAISE EXCEPTION 'A repeat must return the same three cards'; END IF;
+
   -- Three cards can be unlocked: they come once each, and only then again. Standard cards never do.
-  seen := ARRAY[first_card->'card'->>'id'];
+  seen := ARRAY[first_card->'cards'->0->>'id'];
   FOR n IN 2..3 LOOP
     next_card := public.credit_game_reward((g || '0' || n)::UUID, seat_a, repeat('a', 64), user_a);
-    seen := seen || (next_card->'card'->>'id');
+    seen := seen || (next_card->'cards'->0->>'id');
   END LOOP;
   IF (SELECT array_agg(id ORDER BY id) FROM unnest(seen) AS id) <> ARRAY['9b000000-0000-0000-0000-000000000113', '9b000000-0000-0000-0000-000000000114', '9b000000-0000-0000-0000-000000000115'] THEN
     RAISE EXCEPTION 'Missing motifs must come first, standard cards never: %', seen;
   END IF;
   next_card := public.credit_game_reward((g || '04')::UUID, seat_a, repeat('a', 64), user_a);
-  IF NOT next_card->'card'->>'id' = ANY (seen) THEN RAISE EXCEPTION 'A complete collection must still get a card'; END IF;
+  IF NOT next_card->'cards'->0->>'id' = ANY (seen) THEN RAISE EXCEPTION 'A complete collection must still get a card'; END IF;
 END $$;
 RESET ROLE;
 DO $$ BEGIN
   IF (SELECT count(*) FROM public.user_cards WHERE user_id = '9b000000-0000-0000-0000-000000000001') <> 4 THEN RAISE EXCEPTION 'Four games must bring four copies'; END IF;
   IF (SELECT cards_collected FROM public.profiles WHERE id = '9b000000-0000-0000-0000-000000000001') <> 4 THEN RAISE EXCEPTION 'The counter is wrong'; END IF;
+  IF (SELECT count(*) FROM public.user_cards WHERE user_id = '9b000000-0000-0000-0000-000000000002') <> 3 THEN RAISE EXCEPTION 'A win must bring three copies'; END IF;
   -- Nothing to unlock: the game is credited without a card.
   UPDATE public.cards SET is_approved = FALSE WHERE id::TEXT > '9b000000-0000-0000-0000-000000000112' AND id::TEXT LIKE '9b%';
-  IF public.credit_game_reward('9b000000-0000-0000-0000-000000000205', '9b000000-0000-0000-0000-0000000000a1', repeat('a', 64), '9b000000-0000-0000-0000-000000000001') <> '{"card":null}' THEN
+  IF public.credit_game_reward('9b000000-0000-0000-0000-000000000205', '9b000000-0000-0000-0000-0000000000a1', repeat('a', 64), '9b000000-0000-0000-0000-000000000001') <> '{"cards":[],"card":null}' THEN
     RAISE EXCEPTION 'Without cards nothing can be given';
   END IF;
   IF has_function_privilege('authenticated', 'public.credit_game_reward(UUID, UUID, TEXT, UUID)', 'EXECUTE')

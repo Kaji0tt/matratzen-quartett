@@ -20,11 +20,10 @@ export function usePendingRewards() {
       for (const { code, gameId } of readPendingRewards()) {
         if (!active) return
         try {
-          const { card } = await claimReward(code, gameId)
+          const { cards } = await claimReward(code, gameId)
           removePendingReward(gameId)
-          if (!card) continue
-          useUnlockStore.getState().add({ gameId, userId, card })
-          received += 1
+          useUnlockStore.getState().add(gameId, userId, cards)
+          received += cards.length
         } catch (error) {
           // 409: expired or already taken by another account. Anything else is tried again next time.
           if (error instanceof GameApiError && error.status === 409) removePendingReward(gameId)

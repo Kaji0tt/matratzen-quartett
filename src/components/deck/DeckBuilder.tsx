@@ -91,7 +91,7 @@ export function DeckBuilder({ onClose, backLabel, inLobby = false }: {
           <div className="deck-locked">
             {Array.from({ length: Math.min(SHOWN_LOCKED, deck.locked) }, (_, index) => <span key={index} className="deck-locked__card" aria-hidden="true"><LockKeyhole /></span>)}
             <ul>
-              <li><Swords aria-hidden="true" />Jede Partie bringt eine Karte.</li>
+              <li><Swords aria-hidden="true" />Ein Sieg bringt 3 Karten, jede andere Partie eine.</li>
               <li><Camera aria-hidden="true" />{inLobby || !deck.signedIn ? 'Deine Straßenfunde werden Karten.' : <Link to="/submit">Eigene Matratze einreichen</Link>}</li>
             </ul>
           </div>

@@ -2,11 +2,15 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { Card } from '@/types'
 
-/** A card from a finished game. It already belongs to the account; opening it is only the show. */
+/** Owner of the cards that are opened without an account. */
+export const GUEST = 'guest'
+
+/** A card from a finished game. It already belongs to the player; opening it is only the show. */
 export interface Unlock {
   /** Game and position, as a win brings several cards. */
   id: string
   gameId: string
+  /** Account id or GUEST. */
   userId: string
   card: Card
 }
@@ -34,7 +38,9 @@ export const useUnlockStore = create<UnlockState>()(
       add: (gameId, userId, cards) => set((state) => {
         const fresh = cards.map((card, index) => ({ id: unlockId(gameId, index), gameId, userId, card }))
           .filter(({ id }) => !state.opened.includes(id) && !state.waiting.some((unlock) => unlock.id === id))
-        return fresh.length > 0 ? { waiting: [...state.waiting, ...fresh].slice(-100) } : state
+        // Cards that were still face down for a guest move to the account with their game.
+        const waiting = state.waiting.map((unlock) => unlock.gameId === gameId ? { ...unlock, userId } : unlock)
+        return { waiting: [...waiting, ...fresh].slice(-100) }
       }),
       show: (userId) => set((state) => {
         const mine = state.waiting.filter((unlock) => unlock.userId === userId)

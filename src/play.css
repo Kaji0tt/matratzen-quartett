@@ -675,6 +675,7 @@
 .unlock-overlay__actions > * { animation: unlock-actions-in 260ms ease-out; }
 .unlock-overlay__done { display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--play-cyan); font-weight: 700; }
 .unlock-overlay__done svg { width: 19px; height: 19px; }
+.unlock-overlay .play-keep { margin-block: auto; }
 .unlock-overlay :is(button):focus-visible { outline: 2px solid #e6b0ff; outline-offset: 4px; }
 @keyframes unlock-actions-in { from { opacity: 0; transform: translateY(8px); } }
 

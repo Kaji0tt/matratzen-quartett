@@ -101,7 +101,7 @@ export function HomePage() {
 
           {!user && (
             <p className="play-note">
-              Als Gast unterwegs · <Link to="/auth/register">Konto erstellen</Link>, um Karten freizuschalten
+              Als Gast unterwegs · <Link to="/auth/register">Konto erstellen</Link>, um deine Karten dauerhaft zu behalten
             </p>
           )}
         </div>

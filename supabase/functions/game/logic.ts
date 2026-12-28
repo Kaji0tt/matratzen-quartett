@@ -117,6 +117,7 @@ export function parseRequest(body: unknown): GameRequest {
     case 'pass':
       return { action, code, playerId, token, round: requireRound(input) }
     case 'reward':
+    case 'guest-reward':
       return { action, code, playerId, token, gameId: requireString(input, 'gameId', UUID_RE, 'Ungültiges Spiel.') }
     case 'pick':
       return { action, code, playerId, token, stat: requireStat(field(input, 'stat')), round: requireRound(input) }
@@ -436,6 +437,7 @@ export function applyAction(room: RoomRecord, request: GameRequest, context: App
     }
     case 'sync':
     case 'reward':
+    case 'guest-reward':
       break
   }
 

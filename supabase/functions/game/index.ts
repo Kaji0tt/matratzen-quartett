@@ -20,7 +20,7 @@ const cors = {
 }
 
 const ROOM_TTL_HOURS = 12
-/** Guests can still claim their cards after creating an account; matches MAX_AGE_MS in pending-rewards.ts. */
+/** Rewards nobody has opened expire; matches MAX_AGE_MS in pending-rewards.ts. Cards a guest has opened stay claimable. */
 const REWARD_TTL_HOURS = 7 * 24
 const MAX_WRITE_ATTEMPTS = 4
 
@@ -167,22 +167,24 @@ async function recordRewards(admin: SupabaseClient, room: RoomRecord) {
 }
 
 /**
- * Credits a reward to the signed-in account. The room may already have moved on to a rematch
+ * Credits a reward to the signed-in account, or lets a guest open the cards without one. The room may already have moved on to a rematch
  * or be gone: the row written at the end of the game is what counts.
  */
-async function creditReward(admin: SupabaseClient, request: Extract<GameRequest, { action: 'reward' }>, authorization: string | null) {
-  const userId = await accountOf(admin, authorization)
-  if (!userId) throw new GameError(401, 'Melde dich an, um deine Karte zu bekommen.')
+async function giveReward(admin: SupabaseClient, request: Extract<GameRequest, { action: 'reward' | 'guest-reward' }>, authorization: string | null) {
+  const guest = request.action === 'guest-reward'
+  const userId = guest ? null : await accountOf(admin, authorization)
+  if (!guest && !userId) throw new GameError(401, 'Melde dich an, um deine Karte zu bekommen.')
 
   const { data: row, error: roomError } = await admin.from('game_rooms').select(ROOM_COLUMNS).eq('code', request.code).maybeSingle()
   if (roomError) throw roomError
   if (row && (row as RoomRow).game?.id === request.gameId) await recordRewards(admin, toRecord(row as RoomRow))
 
-  const { data, error } = await admin.rpc('credit_game_reward', {
-    p_game_id: request.gameId, p_player_id: request.playerId, p_token_hash: await sha256(request.token), p_user_id: userId,
-  })
+  const seat = { p_game_id: request.gameId, p_player_id: request.playerId, p_token_hash: await sha256(request.token) }
+  const { data, error } = guest
+    ? await admin.rpc('open_guest_reward', seat)
+    : await admin.rpc('credit_game_reward', { ...seat, p_user_id: userId })
   if (error) throw error
-  if (!data) throw new GameError(409, 'Für dieses Spiel gibt es keine Belohnung auf diesem Konto.')
+  if (!data) throw new GameError(409, guest ? 'Für dieses Spiel gibt es keine Karten mehr zum Aufdecken.' : 'Für dieses Spiel gibt es keine Belohnung auf diesem Konto.')
   return json(data as RewardResponse)
 }
 
@@ -197,7 +199,7 @@ async function createNewRoom(admin: SupabaseClient, request: Extract<GameRequest
         if (cleanupError) console.error('room cleanup', cleanupError.message)
       }))
       const rewardCutoff = new Date(Date.now() - REWARD_TTL_HOURS * 3_600_000).toISOString()
-      background(admin.from('game_rewards').delete().is('credited_at', null).lt('created_at', rewardCutoff).then(({ error: cleanupError }) => {
+      background(admin.from('game_rewards').delete().is('credited_at', null).is('cards', null).lt('created_at', rewardCutoff).then(({ error: cleanupError }) => {
         if (cleanupError) console.error('reward cleanup', cleanupError.message)
       }))
       return room
@@ -230,7 +232,7 @@ Deno.serve(async (req: Request) => {
       return respond(room, request, Date.now())
     }
 
-    if (request.action === 'reward') return await creditReward(admin, request, req.headers.get('Authorization'))
+    if (request.action === 'reward' || request.action === 'guest-reward') return await giveReward(admin, request, req.headers.get('Authorization'))
 
     const tokenHash = request.action === 'peek' ? undefined : await sha256(request.token)
     const userId = request.action === 'join' ? await accountOf(admin, req.headers.get('Authorization')) : undefined

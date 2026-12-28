@@ -1,15 +1,23 @@
 import { getCopyKind, getModifierTotal, readCardStatModifiers, selectCollectionCopy, type CollectionCopy } from '@/lib/card-condition'
 import { byStrength } from '@/lib/deck'
+import { readGuestCards } from '@/lib/pending-rewards'
 import { supabase } from '@/lib/supabase'
+import { GUEST } from '@/store/unlock-store'
 import type { Card } from '@/types'
 
-/** All approved cards plus the copies one account owns; guests own none. Query key: `catalogueKey(userId)`. */
+/** All approved cards plus the copies one account owns, or a guest keeps in this browser. Query key: `catalogueKey(userId)`. */
 export async function fetchCatalogue(userId: string | undefined) {
   const [cardResult, ownershipResult] = await Promise.all([
     supabase.from('cards').select('*, profiles!cards_photographer_id_fkey(username)').eq('is_approved', true).order('created_at', { ascending: false }),
     userId
       ? supabase.from('user_cards').select('id,card_id,user_id,acquisition_type,manual_entry_id,collectible_condition,stat_modifiers').eq('user_id', userId).order('acquired_at', { ascending: false }).order('id')
-      : { data: [], error: null },
+      : {
+          data: readGuestCards().map((card) => ({
+            id: card.copyId, card_id: card.id, user_id: GUEST, acquisition_type: 'achievement', manual_entry_id: null,
+            collectible_condition: card.collectible_condition ?? null, stat_modifiers: card.stat_modifiers ?? null,
+          })),
+          error: null,
+        },
   ])
   if (cardResult.error) throw cardResult.error
   if (ownershipResult.error) throw ownershipResult.error

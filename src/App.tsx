@@ -1,8 +1,11 @@
-import { BrowserRouter, Navigate, Routes, Route } from 'react-router-dom'
+import { useEffect, useRef } from 'react'
+import { BrowserRouter, Navigate, Routes, Route, useNavigate } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Layout } from '@/components/layout/Layout'
 import { HomePage } from '@/pages/HomePage'
 import { AuthPage } from '@/pages/AuthPage'
+import { NewPasswordPage, PasswordResetPage } from '@/pages/PasswordPages'
+import { openedFromRecoveryLink } from '@/lib/supabase'
 import { CollectionPage } from '@/pages/CollectionPage'
 import { DecksPage } from '@/pages/DecksPage'
 import { ProfilePage } from '@/pages/ProfilePage'
@@ -27,7 +30,16 @@ const queryClient = new QueryClient({
 })
 
 function AppRoutes() {
-  useAuth() // Initialize auth listener
+  const { user } = useAuth() // Initialize auth listener
+  const navigate = useNavigate()
+  const signedIn = !!user
+  const recovering = useRef(openedFromRecoveryLink)
+  // The reset link signs in; what the player came for is choosing a new password.
+  useEffect(() => {
+    if (!recovering.current || !signedIn) return
+    recovering.current = false
+    navigate('/auth/password', { replace: true })
+  }, [signedIn, navigate])
   usePendingRewards()
   useNotificationCount()
   return (
@@ -36,6 +48,8 @@ function AppRoutes() {
         <Route path="/" element={<HomePage />}>
           <Route path="auth" element={<AuthPage key="login" />} />
           <Route path="auth/register" element={<AuthPage key="register" mode="register" />} />
+          <Route path="auth/reset" element={<PasswordResetPage />} />
+          <Route path="auth/password" element={<NewPasswordPage />} />
         </Route>
         <Route path="/collection" element={<CollectionPage />} />
         <Route path="/decks" element={<DecksPage />} />

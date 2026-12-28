@@ -1,40 +1,51 @@
 import { useEffect } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { toast } from '@/hooks/use-toast'
 import { catalogueKey } from '@/lib/catalogue'
-import { claimReward, GameApiError } from '@/lib/game-api'
-import { readPendingRewards, removePendingReward } from '@/lib/pending-rewards'
+import { claimReward, GameApiError, openGuestReward } from '@/lib/game-api'
+import { readPendingRewards, removePendingReward, storeGuestCards } from '@/lib/pending-rewards'
 import { useAuthStore } from '@/store/auth-store'
-import { useUnlockStore } from '@/store/unlock-store'
+import { GUEST, useUnlockStore } from '@/store/unlock-store'
 
-/** After signing in, hands out the cards for games this browser finished as a guest and opens them. */
+/**
+ * After signing in, moves the cards this browser collected as a guest to the account. While nobody is
+ * signed in, fetches the cards of games that are still missing theirs.
+ */
 export function usePendingRewards() {
   const userId = useAuthStore((state) => state.profile?.id)
-  const signedIn = useAuthStore((state) => !!state.user && !state.isLoading)
+  const user = useAuthStore((state) => state.user)
+  const isLoading = useAuthStore((state) => state.isLoading)
+  const signedIn = !!user
   const queryClient = useQueryClient()
 
   useEffect(() => {
-    if (!signedIn || !userId) return
+    if (isLoading || (signedIn && !userId)) return
+    const owner = signedIn ? userId! : GUEST
     let active = true
-    const claimAll = async () => {
+    const fetchAll = async () => {
       let received = 0
-      for (const { code, gameId } of readPendingRewards()) {
+      for (const { code, gameId, cards: opened } of readPendingRewards()) {
         if (!active) return
+        if (!signedIn && opened) continue
         try {
-          const { cards } = await claimReward(code, gameId)
-          removePendingReward(gameId)
-          useUnlockStore.getState().add(gameId, userId, cards)
+          const { cards } = signedIn ? await claimReward(code, gameId) : await openGuestReward(code, gameId)
+          if (signedIn) removePendingReward(gameId)
+          else storeGuestCards(gameId, cards)
+          useUnlockStore.getState().add(gameId, owner, cards)
           received += cards.length
         } catch (error) {
           // 409: expired or already taken by another account. Anything else is tried again next time.
           if (error instanceof GameApiError && error.status === 409) removePendingReward(gameId)
-          else console.error('Karte', error)
+          else console.error('Karten', error)
         }
       }
       if (received === 0) return
-      void queryClient.invalidateQueries({ queryKey: catalogueKey(userId) })
-      if (active) useUnlockStore.getState().show(userId)
+      void queryClient.invalidateQueries({ queryKey: catalogueKey(signedIn ? userId : undefined) })
+      if (!active || !signedIn) return
+      toast({ title: received === 1 ? 'Deine Karte gehört jetzt zu deinem Profil' : `Deine ${received} Karten gehören jetzt zu deinem Profil` })
+      useUnlockStore.getState().show(owner)
     }
-    void claimAll()
+    void fetchAll()
     return () => { active = false }
-  }, [signedIn, userId, queryClient])
+  }, [signedIn, isLoading, userId, queryClient])
 }

@@ -39,7 +39,7 @@ async function post<T>(call: GameCall, bearer: string): Promise<T> {
 }
 
 /** Sends one action to the `game` edge function, signed with this browser's player token. */
-export async function callGame(call: Exclude<GameCall, { action: 'reward' }>): Promise<GameResponse> {
+export async function callGame(call: Exclude<GameCall, { action: 'reward' | 'guest-reward' }>): Promise<GameResponse> {
   // Taking a seat also tells the server the account, so the game uses its decks.
   const account = call.action === 'create' || call.action === 'join'
     ? (await supabase.auth.getSession()).data.session?.access_token
@@ -52,6 +52,11 @@ export async function claimReward(code: string, gameId: string): Promise<RewardR
   const { data: { session } } = await supabase.auth.getSession()
   if (!session) throw new GameApiError(401, 'Deine Anmeldung ist abgelaufen.')
   return post<RewardResponse>({ action: 'reward', code, gameId }, session.access_token)
+}
+
+/** Opens the cards of a finished game without an account; asking again brings the same ones. */
+export async function openGuestReward(code: string, gameId: string): Promise<RewardResponse> {
+  return post<RewardResponse>({ action: 'guest-reward', code, gameId }, publicKey)
 }
 
 /** Fire-and-forget when the tab goes away, so the others don't wait for a closed tab. */

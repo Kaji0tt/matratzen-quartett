@@ -143,6 +143,8 @@ test('three cards for the winner, two for a shared first place, one for everyone
   const left = finished.players.map((player) => player.id === GUEST.id ? { ...player, left: true } : player)
   assert.deepEqual(gameRewards({ ...finished, players: left }).map((row) => row.player_id), [HOST.id])
   assert.throws(() => parseRequest({ action: 'reward', code: 'MQ7K2', playerId: HOST.id, token: HOST.token, gameId: 'x' }), GameError)
+  const guest = { action: 'guest-reward', code: 'MQ7K2', playerId: HOST.id, token: HOST.token, gameId: HOST.id }
+  assert.deepEqual(parseRequest(guest), guest)
 })
 
 test('the standard deck is the twelve oldest common cards, whatever is found later', () => {

@@ -1,5 +1,5 @@
 import type { StatKey } from '@/lib/quartett-engine'
-import { HIGH_VALUE, JUNK_BONUS, junkBonus, specialGoal, WIDE_GAP, type PlayedSpecial, type SpecialId } from '@/lib/specials'
+import { JUNK_BONUS, junkBonus, specialGoal, WIDE_GAP, type PlayedSpecial, type SpecialId } from '@/lib/specials'
 import { STAT_LABELS } from '@/types/card-stats'
 
 /** Wording of the Special Actions. The rules are in `quartett-engine.ts`. */
@@ -42,7 +42,7 @@ export function specialEffect(special: SpecialId, { sprint, handMode, junkUsed }
 export function specialCondition(special: SpecialId, { handMode }: SpecialRules): string {
   const goal = specialGoal(special, handMode)
   switch (special) {
-    case 'shield': return `Ein Gegner sagt ${goal}-mal in Folge einen Wert über ${HIGH_VALUE} an.`
+    case 'shield': return `Sag ${goal}-mal hintereinander denselben Wert an.`
     case 'flip': return `Verlier ${goal} Stiche mit mindestens ${WIDE_GAP} Punkten Abstand zum Gewinner. Sie müssen nicht hintereinander kommen.`
     case 'junk': return `Verlier ${goal} Stiche hintereinander. Du hast ${JUNK_BONUS.length} pro Partie: ${JUNK_BONUS.map((bonus) => `+${bonus}`).join(', ')}.`
     case 'allin': return `Gewinn ${goal} Stiche hintereinander.`

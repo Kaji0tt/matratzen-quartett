@@ -36,21 +36,25 @@ test('without Special Actions nothing changes', () => {
   assert.equal(state.specials, null)
 })
 
-test('shield: three announced values above 70 in a row unlock it for the opponents', () => {
-  let state = game({ a: cards(71, 80, 90, 95), b: cards(40, 40, 40, 40), c: cards(45, 45, 45, 45) })
-  state = round(round(state))
-  assert.deepEqual([specialProgress(state, 'b').shield, specialProgress(state, 'a').shield], [2, 0])
-  const reveal = playTrick(state, 'a', 'komfort')
-  const holders = reveal.lastTrick.unlocked.filter((item) => item.special === 'shield').map((item) => item.playerId)
-  assert.deepEqual(holders, ['b', 'c'])
+test('shield: announcing the same stat three times in a row unlocks it for that player only', () => {
+  let state = game({ a: cards(60, 60, 60, 60, 60, 60), b: cards(40, 40, 40, 40, 40, 40) })
+  state = round(round(state, 'komfort'), 'komfort')
+  assert.deepEqual([specialProgress(state, 'a').shield, specialProgress(state, 'b').shield], [2, 0])
+  state = round(state, 'flecken')
+  assert.equal(specialProgress(state, 'a').shield, 1, 'another stat starts over')
+  state = round(state, 'flecken')
+  const announced = playTrick(state, 'a', 'flecken')
+  const reveal = announced.phase === 'reacting' ? autoPlay(announced) : announced
+  assert.deepEqual(reveal.lastTrick.unlocked.filter((item) => item.special === 'shield').map((item) => item.playerId), ['a'])
   assert.equal(reveal.lastTrick.revealMs, REVEAL_MS + UNLOCK_SHOW_MS)
 })
 
-test('shield: a value of exactly 70 ends the series, announcing the same stat no longer matters', () => {
-  let state = round(round(game({ a: cards(80, 80, 70, 60), b: cards(40, 40, 40, 40) })))
-  state = round(state)
-  assert.equal(specialProgress(state, 'b').shield, 0)
-  assert.ok(!Object.values(state.specials.ready).flat().includes('shield'))
+test('shield: announcements by others in between do not matter', () => {
+  let state = game({ a: cards(60, 60, 60, 60, 60, 60), b: cards(40, 40, 40, 40, 40, 40) })
+  state = { ...round(round(state)), activeId: 'b' }
+  state = { ...round(state, 'flecken'), activeId: 'a' }
+  assert.equal(specialProgress(state, 'a').shield, 2)
+  assert.ok(round(state).specials.ready.a.includes('shield'))
 })
 
 test('shield: the card goes back under the own pile when the trick is lost', () => {
@@ -73,12 +77,12 @@ test('shield on the last card prevents being knocked out', () => {
   assert.equal(state.piles.a.length, 1)
 })
 
-test('flip: three tricks lost by 45 or more unlock it, also with closer ones in between', () => {
-  let state = game({ a: cards(70, 70, 70, 70, 70, 70), b: cards(25, 26, 25, 10, 10, 10), c: cards(60, 60, 60, 60, 60, 60) })
+test('flip: three tricks lost by 25 or more unlock it, also with closer ones in between', () => {
+  let state = game({ a: cards(70, 70, 70, 70, 70, 70), b: cards(45, 46, 45, 40, 40, 40), c: cards(60, 60, 60, 60, 60, 60) })
   state = round(state)
   assert.deepEqual(['a', 'b', 'c'].map((id) => specialProgress(state, id).flip), [0, 1, 0])
   state = round(state)
-  assert.equal(specialProgress(state, 'b').flip, 1, 'a gap of 44 neither counts nor resets')
+  assert.equal(specialProgress(state, 'b').flip, 1, 'a gap of 24 neither counts nor resets')
   state = round(round(state))
   assert.ok(state.specials.ready.b.includes('flip'))
   assert.ok(!state.specials.ready.a.includes('flip') && !state.specials.ready.c.includes('flip'))
@@ -126,11 +130,12 @@ test('junk: whoever has played three cannot unlock another', () => {
 
 test('a game started under the previous rules goes on', () => {
   let state = game({ a: cards(90, 90, 90, 90, 90), b: cards(10, 10, 10, 10, 10) })
-  const streak = { stat: 'komfort', shield: 2, high: 0, junk: 0, allin: 0, shot: 0 }
+  const streak = { high: 2, junk: 0, allin: 0, shot: 0 }
   const { junkPlayed: _, ...rest } = state.specials
   state = { ...state, specials: { ...rest, junkUsed: 2, streaks: { a: streak, b: streak } } }
   state = round(round(round(state)))
-  assert.deepEqual([...state.specials.ready.b].sort(), ['flip', 'junk', 'shield'])
+  assert.deepEqual([...state.specials.ready.b].sort(), ['flip', 'junk'])
+  assert.ok(state.specials.ready.a.includes('shield'))
   state = playSpecial(playTrick(state, 'a', 'komfort'), 'b', 'junk')
   assert.equal(state.specials.active[0].amount, 30)
 })

@@ -1,4 +1,6 @@
+import { AugmentEmblem } from '@/components/room/AugmentEmblem'
 import { SpecialEmblem } from '@/components/room/SpecialEmblem'
+import { AUGMENT_NAMES } from '@/lib/augment-texts'
 import { SPECIAL_NAMES, playedEffect, specialEffect, type SpecialRules } from '@/lib/special-texts'
 import type { PlayedSpecial, UnlockedSpecial } from '@/lib/specials'
 
@@ -16,6 +18,19 @@ export function PlayedShow({ played, all, owner }: {
       <span className="special-show__emblem"><SpecialEmblem special={played.special} /></span>
       <strong className="special-show__name">{SPECIAL_NAMES[played.special]}</strong>
       <span className="special-show__effect">{playedEffect(played, all, owner)}</span>
+    </div>
+  )
+}
+
+/** The own Röntgenblick, just before the others' cards turn over. */
+export function XrayShow() {
+  return (
+    <div className="special-show special-show--played special--xray" role="status">
+      <span className="special-show__rays" aria-hidden="true" />
+      <span className="special-show__who">Glück gehabt!</span>
+      <span className="special-show__emblem"><AugmentEmblem augment="xray" /></span>
+      <strong className="special-show__name">{AUGMENT_NAMES.xray}</strong>
+      <span className="special-show__effect">Du siehst die Karten der anderen.</span>
     </div>
   )
 }

@@ -4,7 +4,7 @@
  */
 import {
   advance, allSpecialProgress, autoAugments, autoPlay, chooseAugment, createGame, finishMatch, MAX_PLAYERS, maySkip, MIN_PLAYERS,
-  passReaction, pendingReactors, playSpecial, playTrick, QuartettMoveError, renamePlayer, seenCards, shuffle, skipCard, STAT_KEYS, TURN_MS, winners, type MatchState, type QuartettState, type StatKey,
+  passReaction, pendingReactors, playSpecial, playTrick, QuartettMoveError, renamePlayer, reactionOf, seenCards, shuffle, skipCard, STAT_KEYS, TURN_MS, winners, type MatchState, type QuartettState, type StatKey,
 } from '../../../src/lib/quartett-engine.ts'
 import { AUGMENT_IDS, AUGMENT_MS, type AugmentId } from '../../../src/lib/augments.ts'
 import { REACT_MS, SPECIAL_IDS, type SpecialId } from '../../../src/lib/specials.ts'
@@ -223,6 +223,7 @@ export function publicGame(game: QuartettState, players: PlayerEntry[]): PublicG
     } : null,
     match: game.match ? publicMatch(game.match) : null,
     skippedBy: game.skipped?.round === game.round ? game.skipped.playerId : null,
+    seenBy: seenCards(game, game.activeId) ? game.activeId : null,
   }
 }
 
@@ -243,12 +244,15 @@ export function publicRoom(room: RoomRecord): PublicRoom {
   }
 }
 
-/** What only the caller may see: their top card and what their augments reveal. */
-export function privateView(room: RoomRecord, playerId: string): Pick<GameResponse, 'hand' | 'seen' | 'canSkip'> {
+/** What only the caller may see: their top card, what their augments reveal and their secret reaction. */
+export function privateView(room: RoomRecord, playerId: string): Pick<GameResponse, 'hand' | 'seen' | 'canSkip' | 'reaction'> {
   const hand = handFor(room, playerId)
   if (hand === undefined) return {}
   const seen = seenCards(room.game!, playerId)
-  return { hand, ...(seen ? { seen } : {}), ...(maySkip(room.game!, playerId) ? { canSkip: true } : {}) }
+  const reaction = reactionOf(room.game!, playerId)
+  return {
+    hand, ...(seen ? { seen } : {}), ...(maySkip(room.game!, playerId) ? { canSkip: true } : {}), ...(reaction ? { reaction } : {}),
+  }
 }
 
 /** The caller's top card while a value is chosen or answered; undefined when there is nothing to show. */

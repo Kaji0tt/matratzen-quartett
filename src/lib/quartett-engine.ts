@@ -151,6 +151,8 @@ export interface SpecialsState {
   /** Reaction window: the announced stat and who does not want to react. */
   announced: { stat: StatKey; autoPicked: boolean } | null
   passed: string[]
+  /** Reaction window: what the others have chosen. Secret until everyone has decided; then it moves to `active`. */
+  chosen?: PlayedSpecial[]
 }
 
 /** How far every player is towards each Special Action. */
@@ -195,7 +197,7 @@ function newSpecials(seats: string[]): SpecialsState {
   return {
     ready: Object.fromEntries(seats.map((id) => [id, []])),
     streaks: Object.fromEntries(seats.map((id) => [id, { stat: null, shield: 0, flip: 0, junk: 0, allin: 0, shot: 0 }])),
-    junkPlayed: {}, active: [], announced: null, passed: [],
+    junkPlayed: {}, active: [], announced: null, passed: [], chosen: [],
   }
 }
 
@@ -533,12 +535,17 @@ export function allSpecialProgress(state: QuartettState): SpecialProgress {
   return Object.fromEntries(state.seats.map((id) => [id, specialProgress(state, id)]))
 }
 
+/** Reaction window: what this player has chosen. Nobody else may know yet. */
+export function reactionOf(state: QuartettState, playerId: string): PlayedSpecial | null {
+  return state.specials?.chosen?.find((entry) => entry.playerId === playerId) ?? null
+}
+
 /** Reaction window: players who hold a Special Action and have neither played one nor passed. */
 export function pendingReactors(state: QuartettState): string[] {
   const { specials } = state
   if (state.phase !== 'reacting' || !specials) return []
   return alivePlayers(state).filter((id) => id !== state.activeId && specials.ready[id].length > 0
-    && !specials.passed.includes(id) && !specials.active.some((entry) => entry.playerId === id))
+    && !specials.passed.includes(id) && !reactionOf(state, id))
 }
 
 /** Whoever is on turn plays before announcing, the others after it. */
@@ -548,6 +555,7 @@ export function mayPlaySpecial(state: QuartettState, playerId: string): boolean 
   return pendingReactors(state).includes(playerId)
 }
 
+/** On turn the action counts and shows at once; a reaction stays secret until the window closes. */
 export function playSpecial(
   state: QuartettState, playerId: string, special: SpecialId, { stat, now = 0 }: { stat?: StatKey; now?: number } = {},
 ): QuartettState {
@@ -556,17 +564,24 @@ export function playSpecial(
   if (!SPECIAL_IDS.includes(special) || !specials.ready[playerId].includes(special)) throw new QuartettMoveError('Diese Special Action hast du noch nicht freigeschaltet.')
 
   const entry: PlayedSpecial = { playerId, special, showAt: now + showTimeLeft(state, now) }
-  const used = junkPlayed(specials, playerId)
-  const ready = { ...specials.ready, [playerId]: specials.ready[playerId].filter((id) => id !== special) }
   if (special === 'junk') {
     // Once a stat is announced, only that one can still be raised.
     const target = specials.announced?.stat ?? stat
     if (!target || !STAT_KEYS.includes(target)) throw new QuartettMoveError('Wähle den Wert, den der Sperrmüll erhöhen soll.')
     entry.stat = target
-    entry.amount = junkBonus(used, rulesFor(augmentsOf(state, playerId)).junk)
+    entry.amount = junkBonus(junkPlayed(specials, playerId), rulesFor(augmentsOf(state, playerId)).junk)
   }
-  const played = special === 'junk' ? { ...specials.junkPlayed, [playerId]: used + 1 } : specials.junkPlayed
-  return endReactions({ ...state, specials: { ...specials, ready, junkPlayed: played, active: [...specials.active, entry] } }, now)
+  if (state.phase === 'reacting') return endReactions({ ...state, specials: { ...specials, chosen: [...(specials.chosen ?? []), entry] } }, now)
+  return spendSpecial(state, entry)
+}
+
+/** Takes the action from its player's supply and puts it into the trick. */
+function spendSpecial(state: QuartettState, entry: PlayedSpecial): QuartettState {
+  const specials = state.specials!
+  const { playerId, special } = entry
+  const ready = { ...specials.ready, [playerId]: specials.ready[playerId].filter((id) => id !== special) }
+  const played = special === 'junk' ? { ...specials.junkPlayed, [playerId]: junkPlayed(specials, playerId) + 1 } : specials.junkPlayed
+  return { ...state, specials: { ...specials, ready, junkPlayed: played, active: [...specials.active, entry] } }
 }
 
 /** Reaction window: this player lets the trick go on without a Special Action. */
@@ -575,11 +590,15 @@ export function passReaction(state: QuartettState, playerId: string, { now = 0 }
   return endReactions({ ...state, specials: { ...state.specials!, passed: [...state.specials!.passed, playerId] } }, now)
 }
 
-/** Turns the cards over as soon as nobody can react any more. */
+/** Once nobody can react any more, all reactions show one after the other and the cards turn over. */
 function endReactions(state: QuartettState, now: number, force = false): QuartettState {
   const announced = state.specials?.announced
   if (state.phase !== 'reacting' || !announced || (!force && pendingReactors(state).length > 0)) return state
-  return settleTrick(state, announced.stat, announced.autoPicked, now)
+  const revealed = (state.specials!.chosen ?? []).reduce<QuartettState>(
+    (current, entry) => spendSpecial(current, { ...entry, showAt: now + showTimeLeft(current, now) }),
+    { ...state, specials: { ...state.specials!, chosen: [] } },
+  )
+  return settleTrick(revealed, announced.stat, announced.autoPicked, now)
 }
 
 /** Announces a stat. The cards turn over at once, unless somebody can still answer with a Special Action. */
@@ -593,7 +612,7 @@ export function playTrick(
   if (state.specials) {
     const reacting: QuartettState = {
       ...state, phase: 'reacting', turnEndsAt: now + showTimeLeft(state, now) + REACT_MS,
-      specials: { ...state.specials, announced: { stat, autoPicked }, passed: [] },
+      specials: { ...state.specials, announced: { stat, autoPicked }, passed: [], chosen: [] },
     }
     return endReactions(reacting, now)
   }

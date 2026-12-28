@@ -12,7 +12,7 @@ import type { Card } from '@/types'
 export type DuelOutcome = 'win' | 'lose' | 'tie' | null
 
 /** One card in the arena. Without `card` it lies face down. */
-export function DuelCard({ card, side, value, outcome = null, clash = false, mood = null, special = null, sources = [], onOpen }: {
+export function DuelCard({ card, side, value, outcome = null, clash = false, mood = null, special = null, seen = false, sources = [], onOpen }: {
   card: Card | null
   side: 'left' | 'right' | 'center'
   /** The compared value, shown once the cards collide. */
@@ -23,6 +23,8 @@ export function DuelCard({ card, side, value, outcome = null, clash = false, moo
   mood?: 'ready' | 'thinking' | null
   /** The Special Action played with this card. */
   special?: SpecialId | null
+  /** Only the viewer sees this card, thanks to Röntgenblick. */
+  seen?: boolean
   /** What augments and Special Actions add to the card. */
   sources?: readonly BonusSource[]
   onOpen?: (card: Card) => void
@@ -30,7 +32,7 @@ export function DuelCard({ card, side, value, outcome = null, clash = false, moo
   const condition = card && describeCondition(card)
   const classes = [
     'duel-card', `duel-card--${side}`, card ? `duel-card--${card.rarity}` : 'duel-card--hidden',
-    clash && 'duel-card--clash', outcome && `duel-card--${outcome}`, mood && `duel-card--${mood}`,
+    clash && 'duel-card--clash', outcome && `duel-card--${outcome}`, mood && `duel-card--${mood}`, seen && 'duel-card--seen',
   ].filter(Boolean).join(' ')
   return (
     <div className={classes}>

@@ -69,6 +69,7 @@ export interface PublicSpecials {
   progress: SpecialProgress
   /** Sperrmüll each player has played. Missing on a server that does not count per player yet. */
   junkPlayed?: Record<string, number>
+  /** Reactions only appear here once everyone has decided. */
   active: PlayedSpecial[]
   /** Reaction window: the announced stat and who can still answer. */
   announced: StatKey | null
@@ -103,6 +104,8 @@ export interface PublicGame {
   match?: PublicMatch | null
   /** Seitenschläfer: who put a card back in this round. */
   skippedBy?: string | null
+  /** Röntgenblick: who sees the others' cards in this turn. */
+  seenBy?: string | null
 }
 
 /** Score, augments and offers of a match are public. */
@@ -127,6 +130,8 @@ export interface GameResponse {
   seen?: Record<string, Card>
   /** Seitenschläfer: the caller may put their card back. */
   canSkip?: boolean
+  /** Reaction window: what the caller has chosen, still secret for the others. */
+  reaction?: PlayedSpecial
   serverNow: number
 }
 

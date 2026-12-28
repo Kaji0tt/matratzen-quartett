@@ -10,10 +10,11 @@ import { PlayerAvatar } from '@/components/room/play-art'
 import { PlayScreen } from '@/components/room/PlayScreen'
 import { SpecialBar } from '@/components/room/SpecialBar'
 import { SpecialEmblem } from '@/components/room/SpecialEmblem'
-import { PlayedShow, UnlockShow } from '@/components/room/SpecialShow'
+import { PlayedShow, UnlockShow, XrayShow } from '@/components/room/SpecialShow'
 import { StatModifier } from '@/components/room/StatModifier'
 import { usePlayedSpecial } from '@/hooks/use-played-special'
 import { useRevealStage } from '@/hooks/use-reveal-stage'
+import { useSeenCards } from '@/hooks/use-seen-cards'
 import type { Room } from '@/hooks/use-room'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { AUGMENT_NAMES, augmentNews, groupNews } from '@/lib/augment-texts'
@@ -67,6 +68,12 @@ function cardFacts(card: Card, holder: string | null) {
   ]
 }
 
+/** The values of a card as they would count now, where augments change more than its face shows. */
+function countingFacts(card: Card, valueOf: (stat: StatKey) => number) {
+  const changed = STAT_KEYS.some((stat) => valueOf(stat) !== Math.max(0, card.stats[stat] + (card.stat_modifiers?.[stat] ?? 0)))
+  return changed ? [{ label: 'Zählt mit Augments', value: STAT_KEYS.map((stat) => `${STAT_LABELS[stat]} ${valueOf(stat)}`).join(', ') }] : []
+}
+
 function meter(value: number | null): string {
   return `${Math.min(Math.max(value ?? 0, 0), MAX_VALUE) / MAX_VALUE * 100}%`
 }
@@ -105,6 +112,7 @@ export function GameScreen({ room, onLeave }: { room: Room; onLeave: () => void 
   const now = useNow(waiting)
   const [showMatch, setShowMatch] = useState(false)
   const [detail, setDetail] = useState<{ slides: CollectionCarouselSlide[]; startId: string } | null>(null)
+  const { announcing: xrayShow, seen } = useSeenCards(room.seen, game.round, playing && game.activeId === me)
   // The finished trick. `trick` follows once the cards turn over, after played Special Actions were shown.
   const settled = game.phase === 'reveal' ? game.lastTrick : null
   const stage = useRevealStage(settled ? game.revealEndsAt : null, room.clockOffset, {
@@ -128,26 +136,32 @@ export function GameScreen({ room, onLeave }: { room: Room; onLeave: () => void 
   // Special Actions
   // The server already knows what the trick unlocks. Nothing may give it away before the cards decide it.
   const secret = (settled && stage !== 'unlock' && settled.unlocked) || []
+  // The own reaction is still secret, so only this screen counts it already.
+  const reaction = room.reaction
   const specials = game.specials ? {
     ...game.specials,
+    active: reaction ? [...game.specials.active, reaction] : game.specials.active,
     ready: Object.fromEntries(game.seats.map((id) => [id, (game.specials!.ready[id] ?? [])
-      .filter((special) => !secret.some((entry) => entry.playerId === id && entry.special === special))])),
+      .filter((special) => !secret.some((entry) => entry.playerId === id && entry.special === special)
+        && !(reaction?.playerId === id && reaction.special === special))])),
     progress: (settled && (!decided || secret.length > 0) && settled.before?.progress) || game.specials.progress,
   } : null
   const played = settled?.specials ?? specials?.active ?? []
-  const show = usePlayedSpecial(played, room.clockOffset)
+  /** What everybody may see: the own secret reaction must not look decided, someone may still flip the mattress back. */
+  const shown = settled?.specials ?? game.specials?.active ?? []
+  const show = usePlayedSpecial(shown, room.clockOffset)
   const playedBy = (id: string) => played.find((entry) => entry.playerId === id) ?? null
   const rules: SpecialRules = { ...rulesFor(match?.augments[me]), junkUsed: specials?.junkPlayed?.[me] ?? 0 }
   const mustReact = reacting && !!specials?.reactors.includes(me)
   const mayPlaySpecial = !!specials && !playedBy(me) && (myTurn || mustReact)
-  const flipped = isFlipped(played)
-  const allIn = isAllIn(played)
+  const flipped = isFlipped(shown)
+  const allIn = isAllIn(shown)
 
   const playOf = (id: string) => trick?.plays.find((play) => play.playerId === id) ?? null
   const cardOf = (id: string): Card | null => {
     if (trick) return playOf(id)?.card ?? null
     // Röntgenblick shows the others' cards during the own turn.
-    return id === me ? room.hand : room.seen?.[id] ?? null
+    return id === me ? room.hand : seen?.[id] ?? null
   }
   const myCard = seated ? cardOf(me) : null
   /** What the augments of a player add to the card on the table; a settled trick counts the pile as it was. */
@@ -159,7 +173,7 @@ export function GameScreen({ room, onLeave }: { room: Room; onLeave: () => void 
   const myValue = (card: Card, stat: StatKey) => valueOf(me, card, stat)
   const opponents = game.seats.filter((id) => id !== me)
   const rival = duel ? opponents[0] : null
-  const seenRival = rival && !trick ? room.seen?.[rival] ?? null : null
+  const seenRival = rival && !trick ? seen?.[rival] ?? null : null
   // With the rival's card in sight the best value is the one with the widest lead.
   const lead = (card: Card, stat: StatKey) => (flipped ? -1 : 1) * (myValue(card, stat) - (seenRival ? valueOf(rival!, seenRival, stat) : 0))
   const best = myCard && myTurn ? STAT_KEYS.reduce((top, stat) => lead(myCard, stat) > lead(myCard, top) ? stat : top) : null
@@ -183,10 +197,17 @@ export function GameScreen({ room, onLeave }: { room: Room; onLeave: () => void 
     startId,
     slides: cards.map(({ card, holder }) => ({ id: card.id, card, owned: true, facts: cardFacts(card, holder) })),
   })
-  const openTableCard = (opened: Card) => openCards(
-    trick ? trick.plays.map((play) => ({ card: play.card, holder: play.playerId === me ? 'dir' : name(game, play.playerId) })) : [{ card: opened, holder: null }],
-    opened.id,
-  )
+  const openTableCard = (opened: Card) => {
+    if (trick) return openCards(trick.plays.map((play) => ({ card: play.card, holder: play.playerId === me ? 'dir' : name(game, play.playerId) })), opened.id)
+    if (!seen || opened.id === room.hand?.id) return openCards([{ card: opened, holder: null }], opened.id)
+    // Röntgenblick: swipe through the others' cards, with the values as they would count now.
+    setDetail({
+      startId: opened.id,
+      slides: Object.entries(seen).map(([id, card]) => ({
+        id: card.id, card, owned: true, facts: [...countingFacts(card, (stat) => valueOf(id, card, stat)), ...cardFacts(card, name(game, id))],
+      })),
+    })
+  }
 
   const hasAugments = !!match && Object.values(match.augments).some((list) => list.length > 0)
   const roundsLeft = game.roundLimit ? game.roundLimit - gameRound(game) : null
@@ -207,6 +228,7 @@ export function GameScreen({ room, onLeave }: { room: Room; onLeave: () => void 
       value={compared ? playOf(id)?.value ?? null : null}
       special={show?.playerId === id ? null : playedBy(id)?.special ?? null}
       sources={sourcesOf(id, cardOf(id), announced)}
+      seen={!trick && id !== me && !!seen?.[id]}
       outcome={outcomeOf(id)}
       clash={clash}
       onOpen={openTableCard}
@@ -252,8 +274,9 @@ export function GameScreen({ room, onLeave }: { room: Room; onLeave: () => void 
     if (settled && !trick) return 'Gleich werden die Karten aufgedeckt …'
     if (reacting && announced) {
       const attack = `${game.activeId === me ? 'Du greifst' : `${name(game, game.activeId)} greift`} mit ${STAT_LABELS[announced]} an`
-      if (mustReact) return `${attack}. Tippe eine Special Action an oder passe.`
+      if (mustReact) return `${attack}. Wähle verdeckt eine Special Action oder passe.`
       const others = (specials?.reactors ?? []).map((id) => name(game, id))
+      if (reaction) return `Deine Aktion bleibt verdeckt, bis alle gewählt haben${others.length > 0 ? `. Es fehlt noch: ${others.join(', ')}` : ''} …`
       return others.length > 0 ? `${attack}. ${others.length > 2 ? 'Die anderen können' : `${others.join(' und ')} ${others.length > 1 ? 'können' : 'kann'}`} noch reagieren …` : `${attack} …`
     }
     if (trick && !decided) {
@@ -273,8 +296,9 @@ export function GameScreen({ room, onLeave }: { room: Room; onLeave: () => void 
         : game.activeId === me ? 'Du wählst als Nächstes.' : `${name(game, game.activeId)} wählt als Nächstes.`
       return `${saved || result}${doubled} ${next}`
     }
-    if (myTurn && room.seen) return 'Röntgenblick! Du siehst, was die anderen haben.'
+    if (myTurn && room.seen) return duel ? 'Röntgenblick! Du siehst, was die anderen haben.' : 'Röntgenblick! Tippe die Karten an und sieh dir ihre Werte an.'
     if (game.skippedBy && game.skippedBy !== me) return `${name(game, game.skippedBy)} hat eine Karte nach unten gelegt und wählt\u00a0…`
+    if (game.seenBy && game.seenBy !== me) return `${name(game, game.seenBy)} hat Röntgenblick und sieht ${seated ? 'deine Karte' : 'die Karten'}\u00a0…`
     if (myTurn) return room.picking ? 'Wert gewählt …' : 'Du bist dran! Mit welchem Wert greifst du an?'
     if (chooserAway) return `${name(game, game.activeId)} ist nicht da – wird gleich automatisch gespielt …`
     return `${name(game, game.activeId)} wählt gerade einen Wert\u00a0…`
@@ -373,6 +397,7 @@ export function GameScreen({ room, onLeave }: { room: Room; onLeave: () => void 
           )}
           {show
             ? <PlayedShow key={show.showAt} played={show} all={played} owner={show.playerId === me ? null : name(game, show.playerId)} />
+            : xrayShow ? <XrayShow key={game.round} />
             : stage === 'unlock' && settled?.unlocked && <UnlockShow unlocked={settled.unlocked} me={me} nameOf={(id) => name(game, id)} rules={rules} />}
         </section>
 

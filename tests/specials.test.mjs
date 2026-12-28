@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  advance, autoPlay, createGame, mayPlaySpecial, passReaction, pendingReactors,
+  advance, autoPlay, createGame, mayPlaySpecial, passReaction, pendingReactors, reactionOf,
   playSpecial, playTrick, QuartettMoveError, REVEAL_MS, specialProgress, STAT_KEYS,
 } from '../src/lib/quartett-engine.ts'
 import { junkLeft, REACT_MS, SPECIAL_SHOW_MS, UNLOCK_SHOW_MS } from '../src/lib/specials.ts'
-import { applyAction, catchUp, createRoom, GameError, handFor, parseRequest, publicGame, turnDeadline } from '../supabase/functions/game/logic.ts'
+import { applyAction, catchUp, createRoom, GameError, handFor, parseRequest, privateView, publicGame, turnDeadline } from '../supabase/functions/game/logic.ts'
 import { catalogueCard } from './helpers/cards.mjs'
 
 let serial = 0
@@ -210,6 +210,19 @@ test('the clock waits until played actions have been shown', () => {
   assert.equal(state.revealEndsAt, 2_000 + state.lastTrick.revealMs)
 })
 
+test('reactions stay secret until everyone has decided, then show one after the other', () => {
+  const start = give(game({ a: cards(50, 50), b: cards(35, 35), c: cards(30, 30) }), { a: ['shield'], b: ['junk'], c: ['shot'] })
+  const announced = playTrick(playSpecial(start, 'a', 'shield', { now: 0 }), 'a', 'komfort', { now: 5_000 })
+  const chosen = playSpecial(announced, 'b', 'junk', { now: 6_000 })
+  assert.deepEqual([chosen.specials.active.length, chosen.specials.ready.b, chosen.specials.junkPlayed], [1, ['junk'], {}], 'nothing public has changed')
+  assert.deepEqual([pendingReactors(chosen), reactionOf(chosen, 'b').special, reactionOf(chosen, 'c')], [['c'], 'junk', null])
+  assert.throws(() => playSpecial(chosen, 'b', 'junk'), QuartettMoveError)
+  const settled = playSpecial(chosen, 'c', 'shot', { now: 8_000 })
+  assert.deepEqual(settled.lastTrick.specials.map(({ playerId, showAt }) => [playerId, showAt]), [['a', 0], ['b', 8_000], ['c', 8_000 + SPECIAL_SHOW_MS]])
+  assert.deepEqual([settled.specials.ready.b, settled.specials.junkPlayed, settled.lastTrick.introMs], [[], { b: 1 }, 2 * SPECIAL_SHOW_MS])
+  assert.deepEqual(autoPlay(chosen, { now: 10_000 }).lastTrick.specials.map((entry) => entry.playerId), ['a', 'b'], 'what was chosen counts when time runs out')
+})
+
 test('random games always end, never lose a card and hold at most one of each action', () => {
   let seed = 7
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
@@ -241,9 +254,10 @@ const deck = Array.from({ length: 8 }, (_, index) => catalogueCard(`card-${index
 const act = (room, player, request, now = 1_000) => applyAction(room,
   { code: 'MQ7K2', playerId: player.id, token: player.token, ...request }, { now, tokenHash: player.hash, deck, random: () => 0 })
 
-function room(start = { specials: true }) {
+function room(start = { specials: true }, others = []) {
   let next = createRoom('MQ7K2', { id: HOST.id, name: 'Ana', tokenHash: HOST.hash }, 0)
   next = act(next, GUEST, { action: 'join', name: 'Ben' }).room
+  for (const player of others) next = act(next, player, { action: 'join', name: 'Cem' }).room
   return act(next, HOST, { action: 'start', ...start }).room
 }
 
@@ -255,6 +269,18 @@ test('server: only browsers that know Special Actions start a game with them', (
   assert.throws(() => parseRequest({ ...base, action: 'special', special: 'bombe', round: 1 }), GameError)
   assert.throws(() => parseRequest({ ...base, action: 'special', special: 'junk', stat: 'gewicht', round: 1 }), GameError)
   assert.deepEqual(parseRequest({ ...base, action: 'special', special: 'flip', round: 2 }), { ...base, action: 'special', special: 'flip', round: 2 })
+})
+
+test('server: only the player knows their own reaction', () => {
+  const third = { id: '3'.repeat(8) + GUEST.id.slice(8), token: 'c'.repeat(64), hash: 'hash-c' }
+  let current = room({ specials: true }, [third])
+  current = { ...current, game: give(current.game, { [GUEST.id]: ['flip'], [third.id]: ['shot'] }) }
+  current = act(current, HOST, { action: 'pick', stat: 'komfort', round: 1 }).room
+  const before = publicGame(current.game, current.players).specials
+  const chosen = act(current, GUEST, { action: 'special', special: 'flip', round: 1 }, 1_500).room
+  assert.deepEqual(publicGame(chosen.game, chosen.players).specials, { ...before, reactors: [third.id] })
+  assert.equal(privateView(chosen, GUEST.id).reaction.special, 'flip')
+  assert.equal(privateView(chosen, HOST.id).reaction, undefined)
 })
 
 test('server: reaction window, public view and time limit', () => {

@@ -8,8 +8,8 @@ import {
 import { MAX_PLAYERS, type StatKey } from '@/lib/quartett-engine'
 import type { AugmentId } from '@/lib/augments'
 import type { MatchRules } from '@/lib/game-config'
+import type { PlayedSpecial, SpecialId } from '@/lib/specials'
 import { getPlayerId } from '@/lib/room'
-import type { SpecialId } from '@/lib/specials'
 import { toast } from '@/hooks/use-toast'
 import type { Card } from '@/types'
 
@@ -34,6 +34,7 @@ interface PrivateHand {
   card: Card | null
   seen: Record<string, Card> | null
   canSkip: boolean
+  reaction: PlayedSpecial | null
 }
 
 export type RoomStatus = 'connecting' | 'connected' | 'error'
@@ -76,7 +77,7 @@ export function useRoom(code: string, { joined, name }: { joined: boolean; name:
     // An older answer may arrive late: never go back a round, or to a card that was put back.
     setHand((current) => current && current.round === roomRef.current?.game?.round && (current.round > round || (current.round === round && current.version > version))
       ? current
-      : { round, version, card: response.hand ?? null, seen: response.seen ?? null, canSkip: !!response.canSkip })
+      : { round, version, card: response.hand ?? null, seen: response.seen ?? null, canSkip: !!response.canSkip, reaction: response.reaction ?? null })
   }, [])
 
   const send = useCallback(async (call: GameCall, { quiet = false } = {}): Promise<GameResponse | null> => {
@@ -271,6 +272,8 @@ export function useRoom(code: string, { joined, name }: { joined: boolean; name:
     seen: game && hand?.round === game.round ? hand.seen : null,
     /** Seitenschläfer: the own card may be put back. */
     canSkip: !!game && game.phase === 'playing' && game.activeId === me && hand?.round === game.round && hand.canSkip,
+    /** The own answer to an announced value; the others see it once everyone has decided. */
+    reaction: game?.phase === 'reacting' && hand?.round === game.round ? hand.reaction : null,
     members,
     seated: members.slice(0, MAX_PLAYERS),
     waiting: members.slice(MAX_PLAYERS),

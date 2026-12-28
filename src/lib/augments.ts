@@ -14,7 +14,10 @@ export const AUGMENT_IDS: readonly AugmentId[] = [
   'fresh', 'favorite', 'lastsheet', 'xray', 'lightweight', 'junkplus', 'memory', 'blackfriday', 'bugs', 'sidesleeper', 'blanket',
 ]
 
-/** A picked augment. The same one can be picked again: every effect adds up. */
+/** These can be picked again, and their chances add up. Everything else exists once per player and match. */
+export const STACKABLE: readonly AugmentId[] = ['xray', 'sidesleeper']
+
+/** A picked augment. */
 export interface PickedAugment {
   id: AugmentId
   /** Stammplatz only. */
@@ -32,7 +35,7 @@ export const FAVORITE_BONUS = 5
 export const LAST_SHEET_CARDS = 3
 export const LAST_SHEET_BONUS = 15
 /** Röntgenblick and Seitenschläfer. */
-export const LUCK_CHANCE = 0.1
+export const LUCK_CHANCE = 0.2
 export const GAP_STEP = 5
 export const MIN_WIDE_GAP = 5
 export const MEMORY_BONUS = 10
@@ -44,13 +47,10 @@ export function stacksOf(augments: readonly PickedAugment[] | undefined, id: Aug
   return (augments ?? []).filter((augment) => augment.id === id).length
 }
 
-/** Picking it once more would change nothing. */
-function isMaxed(augments: readonly PickedAugment[], id: AugmentId): boolean {
+/** Already there, or as strong as it gets. */
+function isTaken(augments: readonly PickedAugment[], id: AugmentId): boolean {
   const stacks = stacksOf(augments, id)
-  if (id === 'lightweight') return WIDE_GAP - stacks * GAP_STEP <= MIN_WIDE_GAP
-  if (id === 'blackfriday') return SPECIAL_GOALS.shot - stacks <= MIN_SHOT_GOAL
-  if (id === 'xray' || id === 'sidesleeper') return stacks * LUCK_CHANCE >= 1
-  return false
+  return STACKABLE.includes(id) ? stacks * LUCK_CHANCE >= 1 : stacks > 0
 }
 
 /** Rules of the Special Actions as they apply to one player. */
@@ -99,9 +99,9 @@ export function seededRandom(seed: string): () => number {
   }
 }
 
-/** Different augments to choose from, without those that would do nothing any more. */
+/** Different augments to choose from, without those the player cannot take any more. */
 export function offerAugments(augments: readonly PickedAugment[], random: () => number): AugmentId[] {
-  const pool = AUGMENT_IDS.filter((id) => !isMaxed(augments, id))
+  const pool = AUGMENT_IDS.filter((id) => !isTaken(augments, id))
   return Array.from({ length: AUGMENT_CHOICES }, () => pool.splice(Math.floor(random() * pool.length), 1)[0])
 }
 

@@ -69,6 +69,14 @@ test('shield: the card goes back under the own pile when the trick is lost', () 
   assert.deepEqual(state.specials.ready.a, [])
 })
 
+test('shield: whoever chose the value stays on turn after losing; as a reaction it changes nothing about the turn', () => {
+  const start = give(game({ a: cards(50, 50), b: cards(90, 90), c: cards(10, 10) }), { a: ['shield'], c: ['shield'] })
+  const next = (state) => advance(autoPlay(state)).activeId
+  assert.equal(next(playTrick(playSpecial(start, 'a', 'shield'), 'a', 'komfort')), 'a')
+  assert.equal(next(playTrick(start, 'a', 'komfort')), 'b')
+  assert.equal(next(playSpecial(playTrick(start, 'a', 'komfort'), 'c', 'shield')), 'b')
+})
+
 test('shield on the last card prevents being knocked out', () => {
   let state = give(game({ a: cards(10, 10), b: cards(90, 90) }), { a: ['shield'] })
   state = { ...state, piles: { a: state.piles.a.slice(0, 1), b: [...state.piles.b, state.piles.a[1]] } }

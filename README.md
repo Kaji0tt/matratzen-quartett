@@ -93,7 +93,7 @@ Special Actions (`src/lib/specials.ts`, Texte in `special-texts.ts`) schaltet ma
 
 | Aktion | Freischalten | Wirkung im laufenden Stich |
 |---|---|---|
-| Schutzschild | Selbst 3-mal hintereinander denselben Wert ansagen; Ansagen der anderen dazwischen stören nicht | Bei einer Niederlage bleibt die gespielte Karte. |
+| Schutzschild | Selbst 3-mal hintereinander denselben Wert ansagen; Ansagen der anderen dazwischen stören nicht | Bei einer Niederlage bleibt die gespielte Karte. Wer den Wert ansagt und dabei den Schutzschild einsetzt, bleibt auch nach einer Niederlage am Zug. |
 | Matratze wenden | 3 Stiche mit mindestens 25 Punkten Abstand zum Gewinnerwert verlieren, nicht zwingend hintereinander (`WIDE_GAP`) | Der niedrigste Wert gewinnt; zweimal Wenden hebt sich auf. |
 | Sperrmüll | 3 Stiche hintereinander verlieren | Ein Wert +30. Der zweite eigene Sperrmüll des Spiels bringt +20, der dritte +10; danach ist er für diese Person verbraucht (`JUNK_BONUS`). Die Zahl am Symbol zeigt, wie viele noch übrig sind. |
 | All In | 3 Stiche hintereinander gewinnen | Der Stich zählt als zwei Stiche, und auch die nächste Karte aller Beteiligten steht auf dem Spiel. |

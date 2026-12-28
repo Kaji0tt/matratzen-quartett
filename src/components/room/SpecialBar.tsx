@@ -3,8 +3,8 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { SpecialEmblem } from '@/components/room/SpecialEmblem'
 import type { PublicSpecials } from '@/lib/game-protocol'
 import { STAT_KEYS, type StatKey } from '@/lib/quartett-engine'
-import { SPECIAL_NAMES, specialCondition, specialEffect, specialTag, type SpecialRules } from '@/lib/special-texts'
-import { JUNK_BONUS, junkBonus, junkLeft, SPECIAL_GOALS, SPECIAL_IDS, type SpecialId } from '@/lib/specials'
+import { SPECIAL_NAMES, specialCondition, specialEffect, specialGoal, specialTag, type SpecialRules } from '@/lib/special-texts'
+import { junkBonus, junkLeft, SPECIAL_IDS, type SpecialId } from '@/lib/specials'
 import { STAT_LABELS } from '@/types/card-stats'
 
 /**
@@ -27,8 +27,8 @@ export function SpecialBar({ specials, me, rules, mayPlay, reacting, busy, annou
 }) {
   const [open, setOpen] = useState<SpecialId | null>(null)
   const ready = specials.ready[me] ?? []
-  const bonus = junkBonus(rules.junkUsed)
-  const left = junkLeft(rules.junkUsed)
+  const bonus = junkBonus(rules.junkUsed, rules.junk)
+  const left = junkLeft(rules.junkUsed, rules.junk)
   const playable = (special: SpecialId) => mayPlay && !busy && ready.includes(special)
   const play = (special: SpecialId, stat?: StatKey) => {
     onPlay(special, stat)
@@ -40,7 +40,7 @@ export function SpecialBar({ specials, me, rules, mayPlay, reacting, busy, annou
       {SPECIAL_IDS.map((special) => {
         const unlocked = ready.includes(special)
         const played = specials.active.find((entry) => entry.playerId === me && entry.special === special)
-        const goal = SPECIAL_GOALS[special]
+        const goal = specialGoal(special, rules)
         const steps = Math.min(goal, specials.progress[me]?.[special] ?? 0)
         const empty = special === 'junk' && bonus === 0
         const state = played ? 'eingesetzt' : unlocked ? 'bereit' : empty ? 'verbraucht' : `${steps} von ${goal}`
@@ -49,7 +49,7 @@ export function SpecialBar({ specials, me, rules, mayPlay, reacting, busy, annou
             key={special}
             type="button"
             className={`special-slot special--${special}${unlocked ? ' is-ready' : ''}${playable(special) ? ' is-playable' : ''}${played ? ' is-played' : ''}`}
-            aria-label={`${SPECIAL_NAMES[special]}: ${state}${special === 'junk' && left > 0 ? `, noch ${left} in dieser Partie` : ''}${reacting && playable(special) ? ', jetzt einsetzen' : ''}`}
+            aria-label={`${SPECIAL_NAMES[special]}: ${state}${special === 'junk' && left > 0 ? `, noch ${left} in diesem Spiel` : ''}${reacting && playable(special) ? ', jetzt einsetzen' : ''}`}
             onClick={() => reacting && playable(special) ? play(special) : setOpen(special)}
           >
             <SpecialEmblem special={special} />
@@ -70,14 +70,14 @@ export function SpecialBar({ specials, me, rules, mayPlay, reacting, busy, annou
               <DialogTitle className="play-name-dialog__title">{SPECIAL_NAMES[open]}</DialogTitle>
             </div>
             <DialogDescription className="special-sheet__effect">{specialEffect(open, rules)}</DialogDescription>
-            <p className="special-sheet__condition"><strong>Freischalten:</strong> {specialCondition(open)}</p>
-            {open === 'junk' && left > 0 && <p className="special-sheet__condition"><strong>Übrig:</strong> noch {left} von {JUNK_BONUS.length} in dieser Partie</p>}
+            <p className="special-sheet__condition"><strong>Freischalten:</strong> {specialCondition(open, rules)}</p>
+            {open === 'junk' && left > 0 && <p className="special-sheet__condition"><strong>Übrig:</strong> noch {left} von {rules.junk.length} in diesem Spiel</p>}
             {!playable(open) ? (
               <p className="special-sheet__hint">
                 {ready.includes(open)
                   ? `Bereit! Einsetzen kannst du es, bevor du einen Wert wählst oder als Antwort auf einen Gegner. Nur eine Aktion pro Stich.`
-                  : open === 'junk' && bonus === 0 ? 'In dieser Partie bekommst du keinen mehr.'
-                    : `Dein Stand: ${Math.min(SPECIAL_GOALS[open], specials.progress[me]?.[open] ?? 0)} von ${SPECIAL_GOALS[open]}.`}
+                  : open === 'junk' && bonus === 0 ? 'In diesem Spiel bekommst du keinen mehr.'
+                    : `Dein Stand: ${Math.min(specialGoal(open, rules), specials.progress[me]?.[open] ?? 0)} von ${specialGoal(open, rules)}.`}
               </p>
             ) : open === 'junk' && !announced ? (
               <div className="special-sheet__stats" role="group" aria-label="Welcher Wert soll steigen?">

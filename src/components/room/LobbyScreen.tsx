@@ -6,11 +6,11 @@ import { DeckPanel } from '@/components/deck/DeckPanel'
 import { PlayerAvatar } from '@/components/room/play-art'
 import { PlayScreen } from '@/components/room/PlayScreen'
 import { UnlockButton } from '@/components/unlock/UnlockButton'
-import { TargetPicker } from '@/components/room/TargetPicker'
 import { copyText, shareOrCopy } from '@/lib/share'
 import type { Room } from '@/hooks/use-room'
 import { useDeck } from '@/hooks/use-deck'
 import { toast } from '@/hooks/use-toast'
+import { MATCH_GAMES, MATCH_WINS, TARGET_TRICKS } from '@/lib/game-config'
 import { MAX_PLAYERS, MIN_PLAYERS } from '@/lib/quartett-engine'
 import { cleanPlayerName, inviteUrl, MAX_NAME_LENGTH } from '@/lib/room'
 
@@ -30,7 +30,7 @@ export function LobbyScreen({ room, code, onRename, onLeave }: {
   // The server lets anyone start when the host has left or closed their tab.
   const hostGone = !room.isHost && (!room.host || room.host.away)
   const mayStart = room.isHost || hostGone
-  const canStart = mayStart && room.seated.length >= MIN_PLAYERS && !room.starting && !room.settingTarget
+  const canStart = mayStart && room.seated.length >= MIN_PLAYERS && !room.starting
 
   useEffect(() => {
     if (!copied) return
@@ -139,9 +139,13 @@ export function LobbyScreen({ room, code, onRename, onLeave }: {
         )}
       </section>
 
-      {room.room?.targetTricks && (
-        <TargetPicker value={room.room.targetTricks} editable={mayStart} busy={room.settingTarget || room.starting} onChange={(target) => void room.setTarget(target)} />
-      )}
+      <section className="play-section" aria-labelledby="lobby-format">
+        <div className="play-section__head">
+          <h2 id="lobby-format">Best of {MATCH_GAMES}</h2>
+          <span>{MATCH_WINS} Siege, je {TARGET_TRICKS} Stiche</span>
+        </div>
+        <p className="play-format">Nach jedem Spiel wählst du eines von drei Augments. Es bleibt dir für das ganze Match.</p>
+      </section>
 
       <div className="play-section">
         <UnlockButton />

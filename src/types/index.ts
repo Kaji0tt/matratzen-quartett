@@ -13,6 +13,8 @@ export interface Card {
   country: string
   collectible_condition?: CollectibleCondition | null
   stat_modifiers?: CardStatModifiers
+  /** Gained or lost through augments in the running game of a match. */
+  game_bonus?: CardStats
   copy_kind?: 'creator' | 'editor'
   stats: CardStats
   notes?: string

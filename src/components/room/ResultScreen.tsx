@@ -27,17 +27,26 @@ export function ResultScreen({ room, onLeave }: { room: Room; onLeave: () => voi
   const cards = (id: string) => game.counts[id] ?? 0
   const tricks = (id: string) => game.tricks[id] ?? 0
 
+  const { match } = game
   const target = game.targetTricks
   /** Won because everyone else ran out of cards before anybody reached the target. */
-  const lastStanding = !!target && !shared && tricks(top[0]) < target
+  const lastStanding = !match && !!target && !shared && tricks(top[0]) < target
+  /** Everybody else has left. */
+  const walkover = !!match && match.gone.length > 0
   const score = (id: string) => {
+    if (match) return `${match.wins[id]} ${match.wins[id] === 1 ? 'Sieg' : 'Siege'} · ${match.tricks[id]} Stiche`
     const won = `${tricks(id)}${target ? ` / ${target}` : ''} ${!target && tricks(id) === 1 ? 'Stich' : 'Stiche'}`
     return target ? `${won} · ${cards(id)} ${cards(id) === 1 ? 'Karte' : 'Karten'}` : `${cards(id)} Karten · ${won}`
   }
 
+  const matchScore = match && game.ranking.map((id) => match.wins[id]).join(':')
   const title = shared ? 'Unentschieden!' : iWon ? 'Du gewinnst!' : `${name(top[0])} gewinnt!`
   const lead = shared
     ? `${top.map(name).join(' und ')} liegen gleichauf.`
+    : walkover
+      ? `${iWon ? 'Du bist' : `${name(top[0])} ist`} als Einzige:r noch da.`
+    : matchScore
+      ? `Das Match endet ${matchScore}.${iWon ? '' : ' Revanche?'}`
     : lastStanding
       ? `${iWon ? 'Du hast' : `${name(top[0])} hat`} als Einzige:r noch Karten.`
     : iWon
@@ -46,7 +55,7 @@ export function ResultScreen({ room, onLeave }: { room: Room; onLeave: () => voi
 
   const share = async () => {
     const text = iWon
-      ? `Ich hab gerade Matratzen Quartett gewonnen – mit ${game.tricks[me]} Stichen. Trau dich:`
+      ? `Ich hab gerade Matratzen Quartett gewonnen – ${match ? `mit ${match.wins[me]} Siegen` : `mit ${game.tricks[me]} Stichen`}. Trau dich:`
       : 'Ich spiele gerade Matratzen Quartett – Straßenmatratzen als Karten. Spiel mit:'
     const result = await shareOrCopy({ title: 'Matratzen Quartett', text, url: window.location.origin })
     if (result === 'copied') toast({ title: 'Text und Link kopiert' })
@@ -57,7 +66,7 @@ export function ResultScreen({ room, onLeave }: { room: Room; onLeave: () => voi
     <PlayScreen className="play-screen--gold play-result">
       <header className="play-topbar">
         <button type="button" className="play-icon-button" aria-label="Zum Start" onClick={onLeave}><Home aria-hidden="true" /></button>
-        <span className="play-eyebrow" style={{ color: '#e9d8b0' }}>Runde vorbei</span>
+        <span className="play-eyebrow" style={{ color: '#e9d8b0' }}>{match ? 'Match vorbei' : 'Runde vorbei'}</span>
         <span className="play-topbar__spacer" />
       </header>
 

@@ -1,9 +1,10 @@
 import type { StatKey } from '@/lib/quartett-engine'
-import { JUNK_BONUS, junkBonus, SPECIAL_GOALS, WIDE_GAP, type PlayedSpecial, type SpecialId } from '@/lib/specials'
+import type { PlayerRules } from '@/lib/augments'
+import { junkBonus, SPECIAL_GOALS, type PlayedSpecial, type SpecialId } from '@/lib/specials'
 import { STAT_LABELS } from '@/types/card-stats'
 
 /** Wording of the Special Actions. The rules are in `quartett-engine.ts`. */
-export interface SpecialRules {
+export interface SpecialRules extends PlayerRules {
   /** Sperrmüll the viewer has played. */
   junkUsed: number
 }
@@ -13,34 +14,39 @@ export const SPECIAL_NAMES: Record<SpecialId, string> = {
 }
 
 /** Fits under an emblem. */
-export function specialTag(special: SpecialId, { junkUsed }: SpecialRules): string {
+export function specialTag(special: SpecialId, { junk, junkUsed }: SpecialRules): string {
   switch (special) {
     case 'shield': return 'Schild'
     case 'flip': return 'Wenden'
-    case 'junk': return junkBonus(junkUsed) > 0 ? `Müll +${junkBonus(junkUsed)}` : 'Müll leer'
+    case 'junk': return junkBonus(junkUsed, junk) > 0 ? `Müll +${junkBonus(junkUsed, junk)}` : 'Müll leer'
     case 'allin': return 'All In'
     case 'shot': return 'Schuss'
   }
 }
 
-export function specialEffect(special: SpecialId, { junkUsed }: SpecialRules): string {
+export function specialEffect(special: SpecialId, { junk, junkUsed }: SpecialRules): string {
   switch (special) {
     case 'shield': return 'Verlierst du den Stich, behältst du deine Karte.'
     case 'flip': return 'In diesem Stich gewinnt der niedrigste Wert.'
-    case 'junk': return junkBonus(junkUsed) > 0
-      ? `Ein Wert deiner Karte bekommt +${junkBonus(junkUsed)}.`
-      : `Deine ${JUNK_BONUS.length} Sperrmüll sind verbraucht.`
+    case 'junk': return junkBonus(junkUsed, junk) > 0
+      ? `Ein Wert deiner Karte bekommt +${junkBonus(junkUsed, junk)}.`
+      : `Deine ${junk.length} Sperrmüll sind verbraucht.`
     case 'allin': return 'Der Stich geht um zwei Karten: die aktuelle und die nächste.'
     case 'shot': return 'Alle Werte deiner Karte zählen doppelt.'
   }
 }
 
-export function specialCondition(special: SpecialId): string {
-  const goal = SPECIAL_GOALS[special]
+/** How often this player has to meet the condition. */
+export function specialGoal(special: SpecialId, { shotGoal }: PlayerRules): number {
+  return special === 'shot' ? shotGoal : SPECIAL_GOALS[special]
+}
+
+export function specialCondition(special: SpecialId, rules: PlayerRules): string {
+  const goal = specialGoal(special, rules)
   switch (special) {
     case 'shield': return `Sag ${goal}-mal hintereinander denselben Wert an.`
-    case 'flip': return `Verlier ${goal} Stiche mit mindestens ${WIDE_GAP} Punkten Abstand zum Gewinner. Sie müssen nicht hintereinander kommen.`
-    case 'junk': return `Verlier ${goal} Stiche hintereinander. Du hast ${JUNK_BONUS.length} pro Partie: ${JUNK_BONUS.map((bonus) => `+${bonus}`).join(', ')}.`
+    case 'flip': return `Verlier ${goal} Stiche mit mindestens ${rules.wideGap} Punkten Abstand zum Gewinner. Sie müssen nicht hintereinander kommen.`
+    case 'junk': return `Verlier ${goal} Stiche hintereinander. Du hast ${rules.junk.length} pro Spiel: ${rules.junk.map((bonus) => `+${bonus}`).join(', ')}.`
     case 'allin': return `Gewinn ${goal} Stiche hintereinander.`
     case 'shot': return `Verlier ${goal} Stiche hintereinander.`
   }

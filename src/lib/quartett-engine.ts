@@ -1,6 +1,11 @@
 import type { Card, CardStats } from '../types/index.ts'
 import {
-  boostedValue, isAllIn, isFlipped, JUNK_BONUS, junkBonus, REACT_MS, SPECIAL_IDS, SPECIAL_GOALS, SPECIAL_SHOW_MS, UNLOCK_SHOW_MS, WIDE_GAP,
+  AUGMENT_MS, blanketReach, BUGS_POINTS, FRESH_POINTS, luckChance, MEMORY_BONUS, offerAugments, rulesFor, seededRandom, spreadPoints, stacksOf, valueBonus,
+  type AugmentId, type PickedAugment,
+} from './augments.ts'
+import { MATCH_GAMES, MATCH_WINS } from './game-config.ts'
+import {
+  boostedValue, isAllIn, isFlipped, junkBonus, REACT_MS, SPECIAL_IDS, SPECIAL_GOALS, SPECIAL_SHOW_MS, UNLOCK_SHOW_MS,
   type PlayedSpecial, type SpecialId, type UnlockedSpecial,
 } from './specials.ts'
 
@@ -52,13 +57,36 @@ export interface TrickResult {
   introMs?: number
   /** Length of the whole reveal, intro included. */
   revealMs?: number
+  /** Augments that changed this trick or its cards. */
+  augments?: { playerId: string; augment: AugmentId }[]
   /** Score before the trick, so the screen can hold the new one back until the cards are decided. */
   before?: { counts: Record<string, number>; tricks: Record<string, number>; pot: number; progress: SpecialProgress | null }
 }
 
+/** Several games in a row; between them everyone picks an augment. */
+export interface MatchState {
+  /** The running game, from 1. */
+  number: number
+  /** Games won. */
+  wins: Record<string, number>
+  /** Tricks won in all finished games. */
+  tricks: Record<string, number>
+  augments: Record<string, PickedAugment[]>
+  /** Between two games: what everyone who has not chosen yet can choose from. */
+  offers: Record<string, AugmentId[]>
+  /** Winner of the last finished game; null after a draw. */
+  lastWinner: string | null
+  /** Who had left for good when the match ended early. */
+  gone: string[]
+  /** Everyone's own cards, dealt anew for every game. */
+  decks: Record<string, string[]>
+  /** Source of all randomness during the match. Never public. */
+  seed: string
+}
+
 export interface QuartettState {
-  /** reacting: the stat is announced and others may answer with a Special Action. */
-  phase: 'playing' | 'reacting' | 'reveal' | 'finished'
+  /** reacting: the stat is announced and others may answer with a Special Action. augment: a game of the match is over, everyone picks an augment. */
+  phase: 'playing' | 'reacting' | 'reveal' | 'augment' | 'finished'
   seats: string[]
   players: Record<string, QuartettPlayer>
   cards: Record<string, Card>
@@ -66,6 +94,7 @@ export interface QuartettState {
   piles: Record<string, string[]>
   pot: string[]
   activeId: string
+  /** Goes on counting through all games of a match. */
   round: number
   /** Only limits games without `targetTricks`, i.e. those started before targets existed. */
   maxRounds: number
@@ -83,6 +112,10 @@ export interface QuartettState {
   id?: string
   /** Missing in games without Special Actions. */
   specials?: SpecialsState | null
+  /** Missing in single games. */
+  match?: MatchState | null
+  /** Seitenschläfer: who put a card back in which round. */
+  skipped?: { playerId: string; round: number } | null
 }
 
 /** Current streaks of one player. */
@@ -90,7 +123,7 @@ export interface SpecialStreaks {
   /** Stat this player announced last, and how often in a row. Missing in games started before this rule. */
   stat?: StatKey | null
   shield?: number
-  /** Tricks lost by at least WIDE_GAP. Missing in games started before this rule. */
+  /** Tricks lost by at least WIDE_GAP, or less with Leichtgewicht. Missing in games started before this rule. */
   flip?: number
   junk: number
   allin: number
@@ -125,16 +158,36 @@ export function shuffle<T>(items: readonly T[], random: Random = Math.random): T
 }
 
 export function statValue(card: Card, stat: StatKey): number {
-  return Math.max(0, card.stats[stat] + (card.stat_modifiers?.[stat] ?? 0))
+  return Math.max(0, card.stats[stat] + (card.stat_modifiers?.[stat] ?? 0) + (card.game_bonus?.[stat] ?? 0))
+}
+
+function augmentsOf(state: QuartettState, playerId: string): PickedAugment[] | undefined {
+  return state.match?.augments[playerId]
+}
+
+/** A value of the player's top card with everything their augments add. */
+export function ownValue(state: QuartettState, playerId: string, stat: StatKey): number {
+  const pile = state.piles[playerId]
+  return statValue(state.cards[pile[0]], stat) + valueBonus(augmentsOf(state, playerId), stat, pile.length)
+}
+
+function newSpecials(seats: string[]): SpecialsState {
+  return {
+    ready: Object.fromEntries(seats.map((id) => [id, []])),
+    streaks: Object.fromEntries(seats.map((id) => [id, { stat: null, shield: 0, flip: 0, junk: 0, allin: 0, shot: 0 }])),
+    junkPlayed: {}, active: [], announced: null, passed: [],
+  }
 }
 
 export function createGame(
   players: QuartettPlayer[],
   deck: Card[],
-  { maxRounds = 30, targetTricks, specials = false, now = 0, random = Math.random, startingPlayerId, hands }: {
+  { maxRounds = 30, targetTricks, specials = false, match = false, now = 0, random = Math.random, startingPlayerId, hands }: {
     maxRounds?: number
     targetTricks?: number
     specials?: boolean
+    /** Best of MATCH_GAMES instead of a single game. */
+    match?: boolean
     now?: number
     random?: Random
     startingPlayerId?: string
@@ -176,13 +229,17 @@ export function createGame(
     turnEndsAt: now + TURN_MS,
     revealEndsAt: null,
     ranking: [],
-    specials: specials
-      ? {
-        ready: Object.fromEntries(seats.map((id) => [id, []])),
-        streaks: Object.fromEntries(seats.map((id) => [id, { stat: null, shield: 0, flip: 0, junk: 0, allin: 0, shot: 0 }])),
-        junkPlayed: {}, active: [], announced: null, passed: [],
-      }
-      : null,
+    specials: specials ? newSpecials(seats) : null,
+    ...(match ? {
+      match: {
+        number: 1,
+        wins: Object.fromEntries(seats.map((id) => [id, 0])),
+        tricks: Object.fromEntries(seats.map((id) => [id, 0])),
+        augments: Object.fromEntries(seats.map((id) => [id, []])),
+        offers: {}, lastWinner: null, gone: [], decks: piles,
+        seed: Array.from({ length: 4 }, () => Math.floor(random() * 4294967296).toString(36)).join('-'),
+      },
+    } : {}),
   }
 }
 
@@ -193,11 +250,6 @@ export function alivePlayers(state: QuartettState): string[] {
 export function topCard(state: QuartettState, playerId: string): Card | null {
   const cardId = state.piles[playerId]?.[0]
   return cardId ? state.cards[cardId] : null
-}
-
-/** The stat an automatic turn uses: the strongest value of the active card. */
-export function bestStat(card: Card): StatKey {
-  return STAT_KEYS.reduce((best, stat) => statValue(card, stat) > statValue(card, best) ? stat : best, STAT_KEYS[0])
 }
 
 /** Somebody has won as many tricks as the game was set to. */
@@ -222,16 +274,27 @@ function compareKeys(a: number[], b: number[]): number {
   return 0
 }
 
+/** A finished match: whoever stayed, then games won, then all tricks. */
+function matchKey(match: MatchState, id: string): number[] {
+  return [match.gone.includes(id) ? 0 : 1, match.wins[id], match.tricks[id]]
+}
+
+function rankBy(state: QuartettState, key: (id: string) => number[]): string[] {
+  return [...state.seats].sort((a, b) => compareKeys(key(a), key(b)) || state.seats.indexOf(a) - state.seats.indexOf(b))
+}
+
+/** Ranking of the game on the table. */
 export function rankPlayers(state: QuartettState): string[] {
-  return [...state.seats].sort((a, b) =>
-    compareKeys(rankKey(state, a), rankKey(state, b)) || state.seats.indexOf(a) - state.seats.indexOf(b))
+  return rankBy(state, (id) => rankKey(state, id))
 }
 
 /** Players who share first place (more than one only after a draw). */
 export function winners(state: QuartettState): string[] {
   if (state.phase !== 'finished' || state.ranking.length === 0) return []
-  const first = rankKey(state, state.ranking[0])
-  return state.ranking.filter((id) => compareKeys(rankKey(state, id), first) === 0)
+  const { match } = state
+  const key = (id: string) => match ? matchKey(match, id) : rankKey(state, id)
+  const first = key(state.ranking[0])
+  return state.ranking.filter((id) => compareKeys(key(id), first) === 0)
 }
 
 function nextAlive(state: QuartettState, fromId: string, piles: Record<string, string[]>): string {
@@ -255,17 +318,32 @@ function activeSpecials(state: QuartettState): PlayedSpecial[] {
   return state.specials?.active ?? []
 }
 
-function trickPlay(state: QuartettState, playerId: string, cardId: string, stat: StatKey): TrickPlay {
+function trickPlay(state: QuartettState, playerId: string, stat: StatKey): TrickPlay {
   const played = activeSpecials(state).find((entry) => entry.playerId === playerId)
-  return { playerId, cardId, value: boostedValue(statValue(state.cards[cardId], stat), stat, played) }
+  return { playerId, cardId: state.piles[playerId][0], value: boostedValue(ownValue(state, playerId, stat), stat, played) }
 }
 
-/** null when the deciding value is shared. */
-function trickWinner(plays: TrickPlay[], lowestWins: boolean): string | null {
+/** Null when the deciding value is shared. `reach`: up to this far behind the best value a player still wins (Decke klauen). */
+export function trickWinner(plays: TrickPlay[], lowestWins: boolean, reach: (id: string) => number = () => 0): string | null {
   const values = plays.map((play) => play.value)
   const deciding = lowestWins ? Math.min(...values) : Math.max(...values)
-  const leaders = plays.filter((play) => play.value === deciding)
+  const behind = (play: TrickPlay) => Math.abs(play.value - deciding)
+  // Of several thieves the best value wins; a leader who is one keeps the trick.
+  const thieves = plays.filter((play) => reach(play.playerId) > 0 && behind(play) <= reach(play.playerId))
+  const closest = Math.min(...thieves.map(behind))
+  const leaders = thieves.length > 0 ? thieves.filter((play) => behind(play) === closest) : plays.filter((play) => behind(play) === 0)
   return leaders.length === 1 ? leaders[0].playerId : null
+}
+
+/** Everything random in a match comes from its seed, so replaying a late request gives the same result. */
+function matchRandom(state: QuartettState, label: string): () => number {
+  return seededRandom(`${state.match!.seed}:${state.match!.number}:${state.round}:${label}`)
+}
+
+function withBonus(card: Card, change: (values: CardStats) => CardStats): Card {
+  const values = Object.fromEntries(STAT_KEYS.map((key) => [key, statValue(card, key)])) as unknown as CardStats
+  const changed = change(values)
+  return { ...card, game_bonus: Object.fromEntries(STAT_KEYS.map((key) => [key, (card.game_bonus?.[key] ?? 0) + changed[key] - values[key]])) as unknown as CardStats }
 }
 
 /** Milliseconds until every played Special Action has been shown. */
@@ -277,8 +355,12 @@ function showTimeLeft(state: QuartettState, now: number): number {
 function settleTrick(state: QuartettState, stat: StatKey, autoPicked: boolean, now: number): QuartettState {
   const active = activeSpecials(state)
   const contenders = alivePlayers(state)
-  const plays = contenders.map((id) => trickPlay(state, id, state.piles[id][0], stat))
-  const winnerId = trickWinner(plays, isFlipped(active))
+  const plays = contenders.map((id) => trickPlay(state, id, stat))
+  const flipped = isFlipped(active)
+  const winnerId = trickWinner(plays, flipped, (id) => blanketReach(augmentsOf(state, id)))
+  const cards = { ...state.cards }
+  const effects: NonNullable<TrickResult['augments']> = []
+  if (winnerId && winnerId !== trickWinner(plays, flipped)) effects.push({ playerId: winnerId, augment: 'blanket' })
   const allIn = isAllIn(active)
 
   const piles: Record<string, string[]> = Object.fromEntries(state.seats.map((id) => [id, [...state.piles[id]]]))
@@ -289,7 +371,14 @@ function settleTrick(state: QuartettState, stat: StatKey, autoPicked: boolean, n
     const extra = allIn ? piles[id].splice(1, 1) : []
     const played = piles[id].shift()!
     const protectedCard = id !== winnerId && active.some((entry) => entry.playerId === id && entry.special === 'shield')
-    if (protectedCard) piles[id].push(played)
+    if (protectedCard) {
+      piles[id].push(played)
+      const memory = stacksOf(augmentsOf(state, id), 'memory')
+      if (memory > 0 && winnerId) {
+        cards[played] = withBonus(cards[played], (values) => ({ ...values, [stat]: values[stat] + memory * MEMORY_BONUS }))
+        effects.push({ playerId: id, augment: 'memory' })
+      }
+    }
     stakes[id] = protectedCard ? extra : [played, ...extra]
   }
 
@@ -302,6 +391,20 @@ function settleTrick(state: QuartettState, stat: StatKey, autoPicked: boolean, n
     const loot = [...stakes[winnerId], ...contenders.filter((id) => id !== winnerId).flatMap((id) => stakes[id]), ...pot]
     wonCards = loot.length
     gained = loot.length - stakes[winnerId].length
+    if (state.match) {
+      for (const id of contenders) {
+        const bugs = stacksOf(augmentsOf(state, id), 'bugs')
+        if (id === winnerId || bugs === 0 || stakes[id].length === 0) continue
+        for (const cardId of stakes[id]) cards[cardId] = withBonus(cards[cardId], (values) => spreadPoints(values, -bugs * BUGS_POINTS, matchRandom(state, `bugs:${cardId}`)))
+        effects.push({ playerId: id, augment: 'bugs' })
+      }
+      const fresh = stacksOf(augmentsOf(state, winnerId), 'fresh')
+      const taken = loot.filter((cardId) => !stakes[winnerId].includes(cardId))
+      if (fresh > 0 && taken.length > 0) {
+        for (const cardId of taken) cards[cardId] = withBonus(cards[cardId], (values) => spreadPoints(values, fresh * FRESH_POINTS, matchRandom(state, `fresh:${cardId}`)))
+        effects.push({ playerId: winnerId, augment: 'fresh' })
+      }
+    }
     piles[winnerId].push(...loot)
     tricks[winnerId] += 1
     pot = []
@@ -313,6 +416,7 @@ function settleTrick(state: QuartettState, stat: StatKey, autoPicked: boolean, n
   const settled: QuartettState = {
     ...state,
     phase: 'reveal',
+    cards,
     piles,
     pot,
     tricks,
@@ -327,7 +431,7 @@ function settleTrick(state: QuartettState, stat: StatKey, autoPicked: boolean, n
     specials,
     lastTrick: {
       round: state.round, stat, chooserId: state.activeId, plays, winnerId, wonCards, autoPicked,
-      gained, specials: active, unlocked, introMs, revealMs,
+      gained, specials: active, unlocked, introMs, revealMs, ...(effects.length > 0 ? { augments: effects } : {}),
       before: {
         counts: Object.fromEntries(state.seats.map((id) => [id, state.piles[id].length])),
         tricks: state.tricks, pot: state.pot.length,
@@ -357,9 +461,10 @@ function countStreaks(
   /** Streaks only grow while that action is not waiting to be played already. */
   const count = (playerId: string, special: Exclude<SpecialId, 'flip'>, met: boolean) => {
     const streak = streaks[playerId]
-    if (special === 'junk' && junkPlayed(specials, playerId) >= JUNK_BONUS.length) return
+    const rules = rulesFor(augmentsOf(state, playerId))
+    if (special === 'junk' && junkPlayed(specials, playerId) >= rules.junk.length) return
     streak[special] = met && !ready[playerId].includes(special) ? (streak[special] ?? 0) + 1 : 0
-    if (streak[special] < SPECIAL_GOALS[special]) return
+    if (streak[special] < (special === 'shot' ? rules.shotGoal : SPECIAL_GOALS[special])) return
     streak[special] = 0
     unlock(playerId, special)
   }
@@ -376,7 +481,7 @@ function countStreaks(
     count(playerId, 'junk', lost)
     count(playerId, 'shot', lost)
     // The values as compared, Special Actions included. Closer tricks in between do not reset it.
-    if (winningValue === undefined || Math.abs(winningValue - value) < WIDE_GAP || ready[playerId].includes('flip')) continue
+    if (winningValue === undefined || Math.abs(winningValue - value) < rulesFor(augmentsOf(state, playerId)).wideGap || ready[playerId].includes('flip')) continue
     const streak = streaks[playerId]
     streak.flip = (streak.flip ?? 0) + 1
     if (streak.flip < SPECIAL_GOALS.flip) continue
@@ -432,7 +537,7 @@ export function playSpecial(
     const target = specials.announced?.stat ?? stat
     if (!target || !STAT_KEYS.includes(target)) throw new QuartettMoveError('Wähle den Wert, den der Sperrmüll erhöhen soll.')
     entry.stat = target
-    entry.amount = junkBonus(used)
+    entry.amount = junkBonus(used, rulesFor(augmentsOf(state, playerId)).junk)
   }
   const played = special === 'junk' ? { ...specials.junkPlayed, [playerId]: used + 1 } : specials.junkPlayed
   return endReactions({ ...state, specials: { ...specials, ready, junkPlayed: played, active: [...specials.active, entry] } }, now)
@@ -475,8 +580,8 @@ function isDecided(state: QuartettState): boolean {
   return state.targetTricks ? targetReached(state) : state.round >= state.maxRounds
 }
 
-/** Ends the reveal: either the next round starts or the game is over. */
-export function advance(state: QuartettState, { now = 0 }: { now?: number } = {}): QuartettState {
+/** Ends the reveal: either the next round starts or the game is over. `gone`: players who have left for good. */
+export function advance(state: QuartettState, { now = 0, gone = [] }: { now?: number; gone?: readonly string[] } = {}): QuartettState {
   if (state.phase !== 'reveal') return state
   const alive = alivePlayers(state)
   if (isDecided(state)) {
@@ -486,7 +591,7 @@ export function advance(state: QuartettState, { now = 0 }: { now?: number } = {}
       done.piles = { ...done.piles, [alive[0]]: [...done.piles[alive[0]], ...done.pot] }
       done.pot = []
     }
-    return { ...done, ranking: rankPlayers(done) }
+    return done.match ? endMatchGame(done, now, gone) : { ...done, ranking: rankPlayers(done) }
   }
   return {
     ...state,
@@ -498,14 +603,109 @@ export function advance(state: QuartettState, { now = 0 }: { now?: number } = {}
   }
 }
 
+/** Counts a finished game of a match. Then everyone picks an augment, or the match is decided. */
+function endMatchGame(state: QuartettState, now: number, gone: readonly string[]): QuartettState {
+  const { match, seats } = state
+  if (!match) return state
+  const ranking = rankPlayers(state)
+  const draw = compareKeys(rankKey(state, ranking[0]), rankKey(state, ranking[1])) === 0
+  const lastWinner = draw ? null : ranking[0]
+  const next: QuartettState = {
+    ...state,
+    match: {
+      ...match, lastWinner,
+      wins: Object.fromEntries(seats.map((id) => [id, match.wins[id] + (id === lastWinner ? 1 : 0)])),
+      tricks: Object.fromEntries(seats.map((id) => [id, match.tricks[id] + state.tricks[id]])),
+    },
+  }
+  if (Object.values(next.match!.wins).some((wins) => wins >= MATCH_WINS) || match.number >= MATCH_GAMES) return finishMatch(next, [])
+  if (seats.filter((id) => !gone.includes(id)).length <= 1) return finishMatch(next, gone)
+  return {
+    ...next, phase: 'augment', ranking, turnEndsAt: now + AUGMENT_MS,
+    match: { ...next.match!, offers: Object.fromEntries(seats.map((id) => [id, offerAugments(match.augments[id], matchRandom(state, `offer:${id}`))])) },
+  }
+}
+
+/** `gone`: whoever has left comes last, so the only one still there wins. */
+export function finishMatch(state: QuartettState, gone: readonly string[]): QuartettState {
+  const match: MatchState = { ...state.match!, offers: {}, gone: [...gone] }
+  return { ...state, phase: 'finished', match, turnEndsAt: null, revealEndsAt: null, ranking: rankBy(state, (id) => matchKey(match, id)) }
+}
+
+/** Picks one of the offered augments; the next game starts once everybody has one. */
+export function chooseAugment(
+  state: QuartettState, playerId: string, augment: AugmentId, { stat, now = 0 }: { stat?: StatKey; now?: number } = {},
+): QuartettState {
+  const { match } = state
+  const offer = match?.offers[playerId]
+  if (state.phase !== 'augment' || !match || !offer) throw new QuartettMoveError('Gerade kannst du kein Augment wählen.')
+  if (!offer.includes(augment)) throw new QuartettMoveError('Dieses Augment steht nicht zur Auswahl.')
+  if (augment === 'favorite' && (!stat || !STAT_KEYS.includes(stat))) throw new QuartettMoveError('Wähle den Wert für deinen Stammplatz.')
+  const { [playerId]: _, ...offers } = match.offers
+  const picked: PickedAugment = augment === 'favorite' ? { id: augment, stat } : { id: augment }
+  const next = { ...state, match: { ...match, offers, augments: { ...match.augments, [playerId]: [...match.augments[playerId], picked] } } }
+  return Object.keys(offers).length === 0 ? startNextGame(next, now) : next
+}
+
+/** Time is up: whoever has not chosen gets a random one of their three. */
+export function autoAugments(state: QuartettState, { now = 0 }: { now?: number } = {}): QuartettState {
+  return Object.entries(state.match?.offers ?? {}).reduce((current, [id, offer]) => {
+    const random = matchRandom(state, `auto:${id}`)
+    return chooseAugment(current, id, offer[Math.floor(random() * offer.length)], { stat: STAT_KEYS[Math.floor(random() * STAT_KEYS.length)], now })
+  }, state)
+}
+
+/** Deals everyone their own cards again, without the points they gained or lost. Augments stay. */
+function startNextGame(state: QuartettState, now: number): QuartettState {
+  const match = { ...state.match!, number: state.match!.number + 1 }
+  return {
+    ...state,
+    phase: 'playing',
+    match,
+    cards: Object.fromEntries(Object.entries(state.cards).map(([id, { game_bonus: _, ...card }]) => [id, card])),
+    piles: Object.fromEntries(state.seats.map((id) => [id, shuffle(match.decks[id], matchRandom(state, `deal:${id}`))])),
+    pot: [],
+    // Whoever did worst begins.
+    activeId: state.ranking[state.ranking.length - 1],
+    round: state.round + 1,
+    tricks: Object.fromEntries(state.seats.map((id) => [id, 0])),
+    lastTrick: null,
+    turnEndsAt: now + TURN_MS,
+    revealEndsAt: null,
+    ranking: [],
+    specials: state.specials ? newSpecials(state.seats) : state.specials,
+    skipped: null,
+  }
+}
+
+/** Röntgenblick: the others' top cards, if the player on turn is lucky in this round. */
+export function seenCards(state: QuartettState, playerId: string): Record<string, Card> | null {
+  if (!state.match || playerId !== state.activeId || (state.phase !== 'playing' && state.phase !== 'reacting')) return null
+  if (matchRandom(state, `xray:${playerId}`)() >= luckChance(augmentsOf(state, playerId), 'xray')) return null
+  return Object.fromEntries(alivePlayers(state).filter((id) => id !== playerId).map((id) => [id, topCard(state, id)!]))
+}
+
+/** Seitenschläfer: the player on turn may put their card back, if they are lucky in this round. */
+export function maySkip(state: QuartettState, playerId: string): boolean {
+  return !!state.match && state.phase === 'playing' && playerId === state.activeId && state.piles[playerId].length > 1
+    && state.skipped?.round !== state.round
+    && matchRandom(state, `skip:${playerId}`)() < luckChance(augmentsOf(state, playerId), 'sidesleeper')
+}
+
+/** Puts the top card under the pile. The turn goes on with the next one. */
+export function skipCard(state: QuartettState, playerId: string): QuartettState {
+  if (!maySkip(state, playerId)) throw new QuartettMoveError('Gerade kannst du keine Karte überspringen.')
+  const [top, ...rest] = state.piles[playerId]
+  return { ...state, piles: { ...state.piles, [playerId]: [...rest, top] }, skipped: { playerId, round: state.round } }
+}
+
 /** Plays the strongest stat for whoever ran out of time or left. Never plays a Special Action. */
 export function autoPlay(state: QuartettState, { now = 0 }: { now?: number } = {}): QuartettState {
   if (state.phase === 'reacting') return endReactions(state, now, true)
-  const card = topCard(state, state.activeId)
-  if (state.phase !== 'playing' || !card) return state
+  if (state.phase !== 'playing' || !topCard(state, state.activeId)) return state
   // With a flipped mattress the lowest value is the strongest.
   const sign = isFlipped(activeSpecials(state)) ? -1 : 1
-  const stat = STAT_KEYS.reduce((best, key) => sign * statValue(card, key) > sign * statValue(card, best) ? key : best)
+  const stat = STAT_KEYS.reduce((best, key) => sign * ownValue(state, state.activeId, key) > sign * ownValue(state, state.activeId, best) ? key : best)
   return playTrick(state, state.activeId, stat, { now, autoPicked: true })
 }
 

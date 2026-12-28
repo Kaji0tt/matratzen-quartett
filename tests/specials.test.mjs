@@ -118,7 +118,7 @@ test('junk: three lost tricks in a row unlock it; everyone has their own three w
   }
   assert.deepEqual(amounts, [30, 30, 20, 10])
   assert.deepEqual(state.specials.junkPlayed, { a: 3, b: 1 })
-  assert.deepEqual([0, 1, 2, 3, 4].map(junkLeft), [3, 2, 1, 0, 0])
+  assert.deepEqual([0, 1, 2, 3, 4].map((used) => junkLeft(used)), [3, 2, 1, 0, 0])
   assert.ok(state.specials.ready.b.includes('junk'), 'the others keep theirs')
 })
 

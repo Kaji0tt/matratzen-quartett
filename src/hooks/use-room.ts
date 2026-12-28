@@ -6,7 +6,7 @@ import {
   ROOM_BROADCAST_EVENT, ROOM_CHANNEL_PREFIX, type GameResponse, type PublicPlayer, type PublicRoom, type RoomBroadcast,
 } from '@/lib/game-protocol'
 import { MAX_PLAYERS, type StatKey } from '@/lib/quartett-engine'
-import type { TargetTricks } from '@/lib/game-config'
+import type { AugmentId } from '@/lib/augments'
 import { getPlayerId } from '@/lib/room'
 import type { SpecialId } from '@/lib/specials'
 import { toast } from '@/hooks/use-toast'
@@ -26,10 +26,13 @@ export interface RoomMember extends PublicPlayer {
   host: boolean
 }
 
-/** The own top card, which only this player may see. */
+/** What only this player may see: the own top card and what their augments bring. */
 interface PrivateHand {
   round: number
+  version: number
   card: Card | null
+  seen: Record<string, Card> | null
+  canSkip: boolean
 }
 
 export type RoomStatus = 'connecting' | 'connected' | 'error'
@@ -66,10 +69,13 @@ export function useRoom(code: string, { joined, name }: { joined: boolean; name:
   }, [])
 
   const takeHand = useCallback((response: GameResponse) => {
-    const round = response.room.game?.round
+    const { version, game } = response.room
+    const round = game?.round
     if (round === undefined || response.hand === undefined) return
-    // An older answer may arrive late: never go back a round.
-    setHand((current) => current && current.round > round && current.round === roomRef.current?.game?.round ? current : { round, card: response.hand ?? null })
+    // An older answer may arrive late: never go back a round, or to a card that was put back.
+    setHand((current) => current && current.round === roomRef.current?.game?.round && (current.round > round || (current.round === round && current.version > version))
+      ? current
+      : { round, version, card: response.hand ?? null, seen: response.seen ?? null, canSkip: !!response.canSkip })
   }, [])
 
   const send = useCallback(async (call: GameCall, { quiet = false } = {}): Promise<GameResponse | null> => {
@@ -189,7 +195,7 @@ export function useRoom(code: string, { joined, name }: { joined: boolean; name:
   }, [joined, game, seatedInGame, hand?.round, code, send])
 
   // The server has no clock of its own: when a timer runs out, one client asks it to move on.
-  const deadline = game?.phase === 'reveal' ? game.revealEndsAt : game?.phase === 'playing' || game?.phase === 'reacting' ? game.turnEndsAt : null
+  const deadline = game?.phase === 'reveal' ? game.revealEndsAt : game && game.phase !== 'finished' ? game.turnEndsAt : null
   const tickSlot = useMemo(() => {
     if (!game || !room) return 0
     const watchers = [...game.seats, ...room.players.map((player) => player.id).filter((id) => !game.seats.includes(id))]
@@ -227,8 +233,15 @@ export function useRoom(code: string, { joined, name }: { joined: boolean; name:
     void run('pass', { action: 'pass', code, round: game.round })
   }, [game, busy, run, code])
 
-  const startGame = useCallback(() => run('start', { action: 'start', code, specials: true }), [run, code])
-  const setTarget = useCallback((targetTricks: TargetTricks) => run('target', { action: 'target', code, targetTricks }), [run, code])
+  const startGame = useCallback(() => run('start', { action: 'start', code, specials: true, match: true }), [run, code])
+  const chooseAugment = useCallback((augment: AugmentId, stat?: StatKey) => {
+    if (!game?.match || game.phase !== 'augment' || busy === 'augment') return
+    void run('augment', { action: 'augment', code, augment, stat, game: game.match.number })
+  }, [game, busy, run, code])
+  const skip = useCallback(() => {
+    if (!game || game.phase !== 'playing' || busy === 'skip') return
+    void run('skip', { action: 'skip', code, round: game.round })
+  }, [game, busy, run, code])
   const rematch = useCallback(() => run('rematch', { action: 'rematch', code }), [run, code])
   const leave = useCallback(async () => {
     await callGame({ action: 'leave', code }).catch(() => undefined)
@@ -252,6 +265,10 @@ export function useRoom(code: string, { joined, name }: { joined: boolean; name:
     room,
     game,
     hand: game && hand?.round === game.round ? hand.card : null,
+    /** Röntgenblick: the others' cards by player id, if this turn shows them. */
+    seen: game && hand?.round === game.round ? hand.seen : null,
+    /** Seitenschläfer: the own card may be put back. */
+    canSkip: !!game && game.phase === 'playing' && game.activeId === me && hand?.round === game.round && hand.canSkip,
     members,
     seated: members.slice(0, MAX_PLAYERS),
     waiting: members.slice(MAX_PLAYERS),
@@ -265,9 +282,11 @@ export function useRoom(code: string, { joined, name }: { joined: boolean; name:
     /** A Special Action or a pass is on its way. */
     reacting: busy === 'special' || busy === 'pass',
     rematching: busy === 'rematch',
-    settingTarget: busy === 'target',
+    choosing: busy === 'augment',
+    skipping: busy === 'skip',
     startGame,
-    setTarget,
+    chooseAugment,
+    skip,
     pick,
     playSpecial,
     pass,

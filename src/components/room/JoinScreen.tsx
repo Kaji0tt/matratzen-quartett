@@ -3,6 +3,7 @@ import { ArrowRight, Crown } from 'lucide-react'
 import { MattressArt, MiniCard, NameField, PlayerAvatar } from '@/components/room/play-art'
 import { PlayScreen } from '@/components/room/PlayScreen'
 import type { Room } from '@/hooks/use-room'
+import { MATCH_WINS, TARGET_TRICKS } from '@/lib/game-config'
 import { MAX_PLAYERS } from '@/lib/quartett-engine'
 
 export function JoinScreen({ room, code, name, onNameChange, onJoin }: {
@@ -15,7 +16,6 @@ export function JoinScreen({ room, code, name, onNameChange, onJoin }: {
   const hostName = room.host?.name
   const free = Math.max(0, MAX_PLAYERS - room.members.length)
   const running = !!room.game && room.game.phase !== 'finished'
-  const target = room.room?.targetTricks
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
@@ -67,7 +67,7 @@ export function JoinScreen({ room, code, name, onNameChange, onJoin }: {
         <ol>
           <li><b>1</b>Jede Karte ist eine echte, auf der Straße gefundene Matratze.</li>
           <li><b>2</b>Wer dran ist, wählt einen Wert. Der höchste holt den Stich.</li>
-          <li><b>3</b>Wer zuerst {target ? `${target} Stiche` : 'genug Stiche'} hat, gewinnt.</li>
+          <li><b>3</b>{TARGET_TRICKS} Stiche gewinnen ein Spiel, {MATCH_WINS} Spiele das Match.</li>
         </ol>
       </section>
     </PlayScreen>

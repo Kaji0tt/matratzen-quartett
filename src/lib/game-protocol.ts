@@ -31,6 +31,8 @@ export type GameRequest =
   | { action: 'pick'; code: string; playerId: string; token: string; stat: StatKey; round: number }
   /** Credits a finished game to the signed-in account; needs the user's access token. */
   | { action: 'reward'; code: string; playerId: string; token: string; gameId: string }
+  /** Opens the cards of a finished game without an account. A later `reward` moves the same copies to one. */
+  | { action: 'guest-reward'; code: string; playerId: string; token: string; gameId: string }
 
 export type GameAction = GameRequest['action']
 
@@ -113,7 +115,7 @@ export interface RoomBroadcast {
   serverNow: number
 }
 
-/** Answer to the `reward` action. */
+/** Answer to the `reward` and `guest-reward` actions. */
 export interface RewardResponse {
   /** The unlocked copies. Empty for games credited before cards were handed out, or with an empty catalogue. */
   cards: Card[]

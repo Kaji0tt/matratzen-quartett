@@ -98,6 +98,11 @@ export function CollectionPage() {
         </Link>
       </section>
       <UnlockButton />
+      {!user && ownedCounts.size > 0 && (
+        <p className="deck-hint collection-guest-hint">
+          Deine Karten sind nur in diesem Browser gespeichert. <Link to="/auth/register">Konto erstellen</Link>, um sie dauerhaft zu behalten.
+        </p>
+      )}
       {catalogue.isPending && <p role="status">Deine Sammlung wird geladen …</p>}
       {catalogue.isError && <div role="alert"><p>{errorMessage(catalogue.error)}</p><Button variant="outline" onClick={() => catalogue.refetch()}>Erneut laden</Button></div>}
       <section className="collection-toolbar" aria-label="Sammlung durchsuchen">

@@ -1,12 +1,11 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
-import { Check, Gift, Home, RotateCcw, Share2, Trophy } from 'lucide-react'
+import { Check, Home, RotateCcw, Share2, Trophy } from 'lucide-react'
 import { PlayerAvatar } from '@/components/room/play-art'
 import { PlayScreen } from '@/components/room/PlayScreen'
 import { shareOrCopy } from '@/lib/share'
+import { KeepCards } from '@/components/unlock/KeepCards'
 import { UnlockButton } from '@/components/unlock/UnlockButton'
 import { useMatchCards } from '@/hooks/use-match-cards'
-import { MATCH_CARDS } from '@/lib/game-config'
 import type { Room } from '@/hooks/use-room'
 import { toast } from '@/hooks/use-toast'
 import { useAuthStore } from '@/store/auth-store'
@@ -20,7 +19,6 @@ export function ResultScreen({ room, onLeave }: { room: Room; onLeave: () => voi
   const matchCards = useMatchCards(room.room!.code, game, me)
   const unopened = useUnlockStore((state) => state.waiting.some((unlock) => unlock.gameId === game.id))
   const several = !!matchCards && matchCards.count > 1
-  const waiting = matchCards?.state === 'guest' ? matchCards.waiting : 0
   const top = game.winners
   const iWon = top.includes(me)
   const shared = top.length > 1
@@ -68,7 +66,7 @@ export function ResultScreen({ room, onLeave }: { room: Room; onLeave: () => voi
       <p className="play-result__lead">{lead}</p>
 
       <UnlockButton large />
-      {matchCards && !unopened && matchCards.state !== 'guest' && (
+      {matchCards && !unopened && (
         <p className="play-reward" role="status">
           {matchCards.state === 'failed'
             ? <>{several ? 'Deine Karten fehlen' : 'Deine Karte fehlt'} noch <button type="button" onClick={matchCards.retry}>Nochmal versuchen</button></>
@@ -100,20 +98,13 @@ export function ResultScreen({ room, onLeave }: { room: Room; onLeave: () => voi
         <p className="play-note">Revanche bringt alle zurück in die Lobby – Neue können dann noch dazukommen.</p>
       </div>
 
-      {!user && !hideAccountOffer && (
-        <section className="play-keep" aria-labelledby="keep-cards">
-          <div className="play-keep__row">
-            <span className="play-keep__icon" aria-hidden="true"><Gift /></span>
-            <div>
-              <h2 id="keep-cards">{waiting > 1 ? `${waiting} Karten warten auf dich` : waiting === 1 ? 'Deine Karte wartet auf dich' : 'Hol dir deine eigenen Karten'}</h2>
-              <p>Ein Sieg bringt {MATCH_CARDS.win} Karten, jede andere Partie eine. {waiting > 0 ? 'Leg ein Konto an, um sie aufzudecken und zu behalten.' : 'Behalten kannst du sie mit einem Konto.'}</p>
-            </div>
-          </div>
-          <div className="play-keep__actions">
-            <Link to="/auth/register" className="play-keep__primary">Konto erstellen</Link>
-            <button type="button" className="play-keep__later" onClick={() => setHideAccountOffer(true)}>Später</button>
-          </div>
-        </section>
+      {!user && !hideAccountOffer && matchCards?.state === 'credited' && !unopened && (
+        <KeepCards
+          title="Nur in diesem Browser gespeichert"
+          text="Mit einem Konto gehören deine Karten dauerhaft zu deinem Profil."
+          later="Später"
+          onLater={() => setHideAccountOffer(true)}
+        />
       )}
     </PlayScreen>
   )

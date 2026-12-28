@@ -1,10 +1,10 @@
 import { ChevronRight, Crown } from 'lucide-react'
 import { useAuthStore } from '@/store/auth-store'
-import { useUnlockStore } from '@/store/unlock-store'
+import { GUEST, useUnlockStore } from '@/store/unlock-store'
 
 /** Offers the cards that are still face down; nothing when there are none. */
 export function UnlockButton({ large = false }: { large?: boolean }) {
-  const userId = useAuthStore((state) => state.user?.id)
+  const userId = useAuthStore((state) => state.user?.id ?? (state.isLoading ? undefined : GUEST))
   const count = useUnlockStore((state) => state.waiting.filter((unlock) => unlock.userId === userId).length)
   const show = useUnlockStore((state) => state.show)
   if (!userId || count === 0) return null

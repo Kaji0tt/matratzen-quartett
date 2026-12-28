@@ -1,25 +1,23 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { catalogueKey } from '@/lib/catalogue'
-import { claimReward } from '@/lib/game-api'
+import { claimReward, GameApiError, openGuestReward } from '@/lib/game-api'
 import { cardsForMatch } from '@/lib/game-config'
 import type { PublicGame } from '@/lib/game-protocol'
-import { addPendingReward } from '@/lib/pending-rewards'
+import { addPendingReward, removePendingReward, storeGuestCards } from '@/lib/pending-rewards'
 import { useAuthStore } from '@/store/auth-store'
-import { useUnlockStore } from '@/store/unlock-store'
+import { GUEST, useUnlockStore } from '@/store/unlock-store'
 
-/** guest: earned, but only handed out once the player has an account. */
-export type MatchCardsState = 'pending' | 'credited' | 'guest' | 'failed'
+/** gone: the cards of this game are on an account that is no longer signed in here. */
+export type MatchCardsState = 'pending' | 'credited' | 'gone' | 'failed'
 
-/** Fetches the cards for a finished multiplayer game; the server hands them out only once. */
+/** Fetches the cards for a finished multiplayer game; the server hands them out only once. Guests keep theirs in this browser. */
 export function useMatchCards(code: string, game: PublicGame, me: string) {
   const userId = useAuthStore((state) => state.user?.id)
   const isLoading = useAuthStore((state) => state.isLoading)
   const addUnlock = useUnlockStore((state) => state.add)
   const queryClient = useQueryClient()
   const [state, setState] = useState<MatchCardsState>('pending')
-  /** Cards waiting for an account, this game included. */
-  const [waiting, setWaiting] = useState(0)
   const [attempt, setAttempt] = useState(0)
 
   const gameId = game.id ?? null
@@ -28,24 +26,25 @@ export function useMatchCards(code: string, game: PublicGame, me: string) {
 
   useEffect(() => {
     if (!eligible || !gameId || isLoading) return
-    if (!userId) {
-      setWaiting(addPendingReward({ code, gameId, count }))
-      setState('guest')
-      return
-    }
+    // Remembered first, so a failed request is made up for on the next visit.
+    if (!userId) addPendingReward({ code, gameId })
     let active = true
     setState('pending')
-    claimReward(code, gameId).then(({ cards }) => {
-      addUnlock(gameId, userId, cards)
+    const request = userId ? claimReward(code, gameId) : openGuestReward(code, gameId)
+    request.then(({ cards }) => {
+      if (!userId) storeGuestCards(gameId, cards)
+      addUnlock(gameId, userId ?? GUEST, cards)
       void queryClient.invalidateQueries({ queryKey: catalogueKey(userId) })
       if (active) setState('credited')
     }).catch((error: unknown) => {
-      console.error('Karten', error)
-      if (active) setState('failed')
+      const gone = !userId && error instanceof GameApiError && error.status === 409
+      if (gone) removePendingReward(gameId)
+      else console.error('Karten', error)
+      if (active) setState(gone ? 'gone' : 'failed')
     })
     return () => { active = false }
-  }, [eligible, gameId, isLoading, userId, code, count, addUnlock, queryClient, attempt])
+  }, [eligible, gameId, isLoading, userId, code, addUnlock, queryClient, attempt])
 
   const retry = useCallback(() => setAttempt((count) => count + 1), [])
-  return eligible ? { state, count, waiting, retry } : null
+  return eligible && state !== 'gone' ? { state, count, retry } : null
 }

@@ -12,7 +12,7 @@ import type { SpecialId } from '@/lib/specials'
 import { toast } from '@/hooks/use-toast'
 import type { Card } from '@/types'
 
-type GameCall = Exclude<AnyGameCall, { action: 'reward' }>
+type GameCall = Exclude<AnyGameCall, { action: 'reward' | 'guest-reward' }>
 
 /**
  * One multiplayer room. The `game` edge function owns the rules and the hidden piles;

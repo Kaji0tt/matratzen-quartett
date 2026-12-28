@@ -907,6 +907,8 @@ main:has(+ .page-back) { padding-bottom: calc(84px + env(safe-area-inset-bottom,
 .deck-overlay h2 { margin: 4px 0 14px; font-size: 20px; font-weight: 800; }
 .deck-overlay .deck-screen { min-height: 100%; margin: 0 auto; box-sizing: border-box; padding-top: max(16px, env(safe-area-inset-top)); }
 .deck-hint { margin: 8px 0 0; color: #c3b6d9; font-size: 13px; line-height: 1.45; }
+.collection-guest-hint { margin: 0 0 16px; }
+.collection-guest-hint a { color: #e3b8ff; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .deck-hint button { min-height: 32px; color: #e3b8ff; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .deck-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
 .deck-card { position: relative; min-width: 0; overflow: hidden; border: 2px solid #ffffff1f; border-radius: 14px; background: #171331; transition: opacity 160ms, border-color 160ms; }

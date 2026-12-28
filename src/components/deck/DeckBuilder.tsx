@@ -97,7 +97,11 @@ export function DeckBuilder({ onClose, backLabel, inLobby = false }: {
           </div>
           {!deck.signedIn && (
             <>
-              <p className="deck-hint">Eigene Karten behältst du nur mit Konto.</p>
+              <p className="deck-hint">
+                {deck.guestCards > 0
+                  ? `${deck.guestCards === 1 ? 'Deine Karte ist' : `Deine ${deck.guestCards} Karten sind`} nur in diesem Browser gespeichert. Mit Konto behältst du sie dauerhaft und kannst sie ins Deck nehmen.`
+                  : 'Mit Konto behältst du deine Karten dauerhaft und kannst sie ins Deck nehmen.'}
+              </p>
               <div className="deck-links"><Link to="/auth/register" className="deck-button deck-button--main">Konto erstellen</Link><Link to="/auth" className="deck-button">Anmelden</Link></div>
             </>
           )}

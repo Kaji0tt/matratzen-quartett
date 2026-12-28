@@ -1,17 +1,22 @@
+import type { Card } from '../types/index.ts'
+
 /**
- * Finished games whose cards a guest cannot keep yet: they are handed out once this browser signs in.
+ * Finished games of a guest, with the cards opened from them. They live in this browser only and move
+ * to an account once somebody signs in here.
  */
 export interface PendingReward {
   code: string
   gameId: string
-  /** Cards shown to the guest; what counts is the number the server recorded. Missing in older entries. */
-  count?: number
   at: number
+  /** The guest's copies. Missing until the server has handed them out. */
+  cards?: Card[]
 }
 
 const KEY = 'matratzen-quartett-pending-rewards'
-/** The server keeps unclaimed rewards this long, see REWARD_TTL_HOURS in the game function. */
+/** The server keeps unopened rewards this long, see REWARD_TTL_HOURS in the game function. Opened cards do not expire. */
 const MAX_AGE_MS = 7 * 24 * 3_600_000
+/** Far below the browser's storage limit of about 5 MB. */
+const MAX_ENTRIES = 1_000
 
 export function readPendingRewards(): PendingReward[] {
   try {
@@ -19,7 +24,7 @@ export function readPendingRewards(): PendingReward[] {
     if (!Array.isArray(stored)) return []
     return (stored as PendingReward[]).filter((entry) =>
       typeof entry?.gameId === 'string' && typeof entry.code === 'string'
-      && Date.now() - entry.at < MAX_AGE_MS)
+      && (Array.isArray(entry.cards) || Date.now() - entry.at < MAX_AGE_MS))
   } catch {
     return []
   }
@@ -27,20 +32,28 @@ export function readPendingRewards(): PendingReward[] {
 
 function write(entries: PendingReward[]) {
   try {
-    window.localStorage.setItem(KEY, JSON.stringify(entries.slice(-100)))
+    window.localStorage.setItem(KEY, JSON.stringify(entries.slice(-MAX_ENTRIES)))
   } catch {
-    // Storage blocked: the hint still shows, only the later claim is not possible.
+    // Storage blocked: the cards can still be opened, only keeping them is not possible.
   }
 }
 
-/** Remembers a game once and returns how many cards are waiting. */
-export function addPendingReward(entry: Omit<PendingReward, 'at'>): number {
+/** Remembers a game once. */
+export function addPendingReward(entry: Pick<PendingReward, 'code' | 'gameId'>): void {
   const current = readPendingRewards()
-  const next = current.some(({ gameId }) => gameId === entry.gameId) ? current : [...current, { ...entry, at: Date.now() }]
-  write(next)
-  return next.reduce((sum, { count }) => sum + (count ?? 1), 0)
+  if (!current.some(({ gameId }) => gameId === entry.gameId)) write([...current, { ...entry, at: Date.now() }])
+}
+
+/** Keeps the cards the server handed out for a remembered game. */
+export function storeGuestCards(gameId: string, cards: Card[]): void {
+  write(readPendingRewards().map((entry) => entry.gameId === gameId ? { ...entry, cards } : entry))
 }
 
 export function removePendingReward(gameId: string): void {
   write(readPendingRewards().filter((entry) => entry.gameId !== gameId))
+}
+
+/** Every copy this guest has, newest first. */
+export function readGuestCards(): (Card & { copyId: string })[] {
+  return readPendingRewards().reverse().flatMap(({ gameId, cards = [] }) => cards.map((card, index) => ({ ...card, copyId: `${gameId}:${index}` })))
 }

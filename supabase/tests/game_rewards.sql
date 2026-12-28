@@ -69,7 +69,7 @@ DO $$ BEGIN
   END IF;
   IF has_function_privilege('authenticated', 'public.credit_game_reward(UUID, UUID, TEXT, UUID)', 'EXECUTE')
     OR has_function_privilege('anon', 'public.credit_game_reward(UUID, UUID, TEXT, UUID)', 'EXECUTE')
-    OR has_function_privilege('authenticated', 'private.grant_match_card(UUID)', 'EXECUTE')
+    OR has_function_privilege('authenticated', 'private.grant_match_card(UUID, JSONB)', 'EXECUTE')
     OR has_table_privilege('authenticated', 'public.game_rewards', 'SELECT') THEN
     RAISE EXCEPTION 'Browsers must not reach rewards';
   END IF;
@@ -79,6 +79,48 @@ DO $$ BEGIN
       AND (has_function_privilege('authenticated', oid, 'EXECUTE') OR has_function_privilege('anon', oid, 'EXECUTE'))
   ) THEN
     RAISE EXCEPTION 'Boosters, coins, recycling and trading must be switched off';
+  END IF;
+END $$;
+
+-- Guests: the cards are rolled once and move to the account exactly as they were seen.
+UPDATE public.cards SET is_approved = TRUE WHERE id::TEXT LIKE '9b%';
+INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES ('9b000000-0000-0000-0000-000000000003', 'reward_c@example.invalid', '{"username":"mq_reward_c"}');
+INSERT INTO public.game_rewards (game_id, player_id, token_hash, card_count)
+SELECT ('9b000000-0000-0000-0000-0000000003' || lpad(n::TEXT, 2, '0'))::UUID, '9b000000-0000-0000-0000-0000000000a3', repeat('d', 64), n
+FROM generate_series(1, 2) AS n;
+SET LOCAL ROLE service_role;
+DO $$
+DECLARE
+  game_1 UUID := '9b000000-0000-0000-0000-000000000301';
+  game_2 UUID := '9b000000-0000-0000-0000-000000000302';
+  seat UUID := '9b000000-0000-0000-0000-0000000000a3';
+  user_c UUID := '9b000000-0000-0000-0000-000000000003';
+  one JSONB;
+  two JSONB;
+BEGIN
+  IF public.open_guest_reward(game_1, seat, repeat('c', 64)) IS NOT NULL THEN RAISE EXCEPTION 'Wrong token opened guest cards'; END IF;
+  one := public.open_guest_reward(game_1, seat, repeat('d', 64));
+  IF public.open_guest_reward(game_1, seat, repeat('d', 64)) <> one THEN RAISE EXCEPTION 'A guest must get the same card again'; END IF;
+  two := public.open_guest_reward(game_2, seat, repeat('d', 64));
+  IF (SELECT count(DISTINCT card->>'id') FROM jsonb_array_elements((one->'cards') || (two->'cards')) AS card) <> 3 THEN
+    RAISE EXCEPTION 'A guest must get missing motifs first: % %', one, two;
+  END IF;
+  IF public.credit_game_reward(game_2, seat, repeat('d', 64), user_c)->'cards' <> two->'cards' THEN
+    RAISE EXCEPTION 'The account must get the copies the guest has seen';
+  END IF;
+  IF (SELECT count(*) FROM public.user_cards AS copy JOIN jsonb_array_elements(two->'cards') AS card
+      ON copy.card_id = (card->>'id')::UUID AND copy.stat_modifiers = card->'stat_modifiers' AND copy.collectible_condition = card->>'collectible_condition'
+      WHERE copy.user_id = user_c) <> 2 THEN
+    RAISE EXCEPTION 'The stored copies differ from what the guest has seen';
+  END IF;
+  IF public.open_guest_reward(game_2, seat, repeat('d', 64)) IS NOT NULL THEN RAISE EXCEPTION 'Credited cards must not open for guests'; END IF;
+END $$;
+RESET ROLE;
+DO $$ BEGIN
+  IF has_function_privilege('authenticated', 'public.open_guest_reward(UUID, UUID, TEXT)', 'EXECUTE')
+    OR has_function_privilege('anon', 'public.open_guest_reward(UUID, UUID, TEXT)', 'EXECUTE')
+    OR has_function_privilege('authenticated', 'private.draw_guest_cards(INTEGER, UUID[])', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Browsers must not open guest cards directly';
   END IF;
 END $$;
 ROLLBACK;

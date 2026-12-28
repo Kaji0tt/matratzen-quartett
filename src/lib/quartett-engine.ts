@@ -1,6 +1,6 @@
 import type { Card, CardStats } from '../types/index.ts'
 import {
-  boostedValue, HIGH_VALUE, isAllIn, isFlipped, JUNK_BONUS, junkBonus, REACT_MS, SPECIAL_IDS, SPECIAL_SHOW_MS, specialGoal, UNLOCK_SHOW_MS, WIDE_GAP,
+  boostedValue, isAllIn, isFlipped, JUNK_BONUS, junkBonus, REACT_MS, SPECIAL_IDS, SPECIAL_SHOW_MS, specialGoal, UNLOCK_SHOW_MS, WIDE_GAP,
   type PlayedSpecial, type SpecialId, type UnlockedSpecial,
 } from './specials.ts'
 
@@ -95,8 +95,9 @@ export interface QuartettState {
 
 /** Current streaks of one player. */
 export interface SpecialStreaks {
-  /** Own announced values above HIGH_VALUE in a row; unlocks `shield` for the opponents. */
-  high: number
+  /** Stat this player announced last, and how often in a row. Missing in games started before this rule. */
+  stat?: StatKey | null
+  shield?: number
   /** Tricks lost by at least WIDE_GAP. Missing in games started before this rule. */
   flip?: number
   junk: number
@@ -201,7 +202,7 @@ export function createGame(
     specials: specials
       ? {
         ready: Object.fromEntries(seats.map((id) => [id, []])),
-        streaks: Object.fromEntries(seats.map((id) => [id, { high: 0, flip: 0, junk: 0, allin: 0, shot: 0 }])),
+        streaks: Object.fromEntries(seats.map((id) => [id, { stat: null, shield: 0, flip: 0, junk: 0, allin: 0, shot: 0 }])),
         junkPlayed: {}, active: [], announced: null, passed: [],
       }
       : null,
@@ -375,7 +376,7 @@ function settleTrick(state: QuartettState, stat: StatKey, laid: Record<string, s
     handMode: handMode && { ...handMode, won: won! },
     turnEndsAt: null,
   }
-  const { specials, unlocked } = countStreaks(settled, state.activeId, stat, laid, plays, winnerId)
+  const { specials, unlocked } = countStreaks(settled, state.activeId, stat, plays, winnerId)
   const introMs = showTimeLeft(state, now)
   const revealMs = introMs + REVEAL_MS + (unlocked.length > 0 ? UNLOCK_SHOW_MS : 0)
   return {
@@ -396,7 +397,7 @@ function settleTrick(state: QuartettState, stat: StatKey, laid: Record<string, s
 
 /** Updates everyone's streaks after a trick and unlocks what they earned. */
 function countStreaks(
-  state: QuartettState, chooserId: string, stat: StatKey, laid: Record<string, string>, plays: TrickPlay[], winnerId: string | null,
+  state: QuartettState, chooserId: string, stat: StatKey, plays: TrickPlay[], winnerId: string | null,
 ): { specials: SpecialsState | null | undefined; unlocked: UnlockedSpecial[] } {
   const { specials } = state
   if (!specials) return { specials, unlocked: [] }
@@ -411,22 +412,20 @@ function countStreaks(
     unlocked.push({ playerId, special })
   }
   /** Streaks only grow while that action is not waiting to be played already. */
-  const count = (playerId: string, special: Exclude<SpecialId, 'shield' | 'flip'>, met: boolean) => {
+  const count = (playerId: string, special: Exclude<SpecialId, 'flip'>, met: boolean) => {
     const streak = streaks[playerId]
     if (special === 'junk' && junkPlayed(specials, playerId) >= JUNK_BONUS.length) return
-    streak[special] = met && !ready[playerId].includes(special) ? streak[special] + 1 : 0
+    streak[special] = met && !ready[playerId].includes(special) ? (streak[special] ?? 0) + 1 : 0
     if (streak[special] < specialGoal(special, !!state.handMode)) return
     streak[special] = 0
     unlock(playerId, special)
   }
 
   const chooser = streaks[chooserId]
-  // The printed value counts, not one raised by a Special Action.
-  chooser.high = statValue(state.cards[laid[chooserId]], stat) > HIGH_VALUE ? chooser.high + 1 : 0
-  if (chooser.high >= specialGoal('shield', !!state.handMode)) {
-    chooser.high = 0
-    for (const id of state.seats) if (id !== chooserId) unlock(id, 'shield')
-  }
+  // Tricks announced by others in between do not matter, only the own announcements count.
+  if (chooser.stat !== stat) chooser.shield = 0
+  chooser.stat = stat
+  count(chooserId, 'shield', true)
   const winningValue = plays.find((play) => play.playerId === winnerId)?.value
   for (const { playerId, value } of plays) {
     const lost = winnerId !== null && winnerId !== playerId
@@ -452,8 +451,7 @@ function junkPlayed(specials: SpecialsState, playerId: string): number {
 /** How far a player is towards each Special Action. */
 export function specialProgress(state: QuartettState, playerId: string): Record<SpecialId, number> {
   const streaks = state.specials?.streaks ?? {}
-  const { flip = 0, junk = 0, allin = 0, shot = 0 } = streaks[playerId] ?? {}
-  const shield = Math.max(0, ...state.seats.filter((id) => id !== playerId).map((id) => streaks[id]?.high ?? 0))
+  const { shield = 0, flip = 0, junk = 0, allin = 0, shot = 0 } = streaks[playerId] ?? {}
   return { shield, flip, junk, allin, shot }
 }
 

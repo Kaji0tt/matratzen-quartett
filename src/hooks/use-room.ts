@@ -30,6 +30,8 @@ export interface RoomMember extends PublicPlayer {
 /** What only this player may see: the own top card and what their augments bring. */
 interface PrivateHand {
   round: number
+  /** How many had put a card back by then: it changes what Röntgenblick shows. */
+  skips: number
   version: number
   card: Card | null
   seen: Record<string, Card> | null
@@ -56,7 +58,7 @@ export function useRoom(code: string, { joined, name }: { joined: boolean; name:
   const [busy, setBusy] = useState<GameCall['action'] | null>(null)
 
   const roomRef = useRef<PublicRoom | null>(null)
-  const handRoundRef = useRef<number | null>(null)
+  const handKeyRef = useRef<string | null>(null)
   const nameRef = useRef(name)
   useEffect(() => { nameRef.current = name }, [name])
 
@@ -77,7 +79,7 @@ export function useRoom(code: string, { joined, name }: { joined: boolean; name:
     // An older answer may arrive late: never go back a round, or to a card that was put back.
     setHand((current) => current && current.round === roomRef.current?.game?.round && (current.round > round || (current.round === round && current.version > version))
       ? current
-      : { round, version, card: response.hand ?? null, seen: response.seen ?? null, canSkip: !!response.canSkip, reaction: response.reaction ?? null })
+      : { round, skips: game?.skippers?.length ?? 0, version, card: response.hand ?? null, seen: response.seen ?? null, canSkip: !!response.canSkip, reaction: response.reaction ?? null })
   }, [])
 
   const send = useCallback(async (call: GameCall, { quiet = false } = {}): Promise<GameResponse | null> => {
@@ -188,13 +190,15 @@ export function useRoom(code: string, { joined, name }: { joined: boolean; name:
   const game = room?.game ?? null
   const seatedInGame = !!game && game.seats.includes(me)
 
-  // Fetch the own cards once per round.
+  // Fetch the own card once per round, and once more when someone has put theirs back.
+  const handIsCurrent = !!game && hand?.round === game.round && hand.skips === (game.skippers?.length ?? 0)
   useEffect(() => {
     if (!joined || !game || (game.phase !== 'playing' && game.phase !== 'reacting') || !seatedInGame) return
-    if (hand?.round === game.round || handRoundRef.current === game.round) return
-    handRoundRef.current = game.round
+    const key = `${game.round}:${game.skippers?.length ?? 0}`
+    if (handIsCurrent || handKeyRef.current === key) return
+    handKeyRef.current = key
     void send({ action: 'sync', code }, { quiet: true })
-  }, [joined, game, seatedInGame, hand?.round, code, send])
+  }, [joined, game, seatedInGame, handIsCurrent, code, send])
 
   // The server has no clock of its own: when a timer runs out, one client asks it to move on.
   const deadline = game?.phase === 'reveal' ? game.revealEndsAt : game && game.phase !== 'finished' ? game.turnEndsAt : null
@@ -268,10 +272,10 @@ export function useRoom(code: string, { joined, name }: { joined: boolean; name:
     room,
     game,
     hand: game && hand?.round === game.round ? hand.card : null,
-    /** Röntgenblick: the others' cards by player id, if this turn shows them. */
-    seen: game && hand?.round === game.round ? hand.seen : null,
+    /** Röntgenblick: the others' cards by player id, if this round shows them. */
+    seen: handIsCurrent && hand ? hand.seen : null,
     /** Seitenschläfer: the own card may be put back. */
-    canSkip: !!game && game.phase === 'playing' && game.activeId === me && hand?.round === game.round && hand.canSkip,
+    canSkip: !!game && game.phase === 'playing' && hand?.round === game.round && hand.canSkip,
     /** The own answer to an announced value; the others see it once everyone has decided. */
     reaction: game?.phase === 'reacting' && hand?.round === game.round ? hand.reaction : null,
     members,

@@ -77,7 +77,7 @@ export function valueBonus(augments: readonly PickedAugment[] | undefined, stat:
   return favorite + (cards <= LAST_SHEET_CARDS ? stacksOf(augments, 'lastsheet') * LAST_SHEET_BONUS : 0)
 }
 
-/** Chance per turn of Röntgenblick and Seitenschläfer. */
+/** Chance per round of Röntgenblick and Seitenschläfer. */
 export function luckChance(augments: readonly PickedAugment[] | undefined, id: 'xray' | 'sidesleeper'): number {
   return Math.min(1, stacksOf(augments, id) * LUCK_CHANCE)
 }

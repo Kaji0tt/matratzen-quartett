@@ -456,6 +456,8 @@
 /* Someone else chooses the value. */
 :is(.duel-values, .play-stats).is-locked { cursor: not-allowed; }
 .is-locked :is(.duel-value, .play-stat) { opacity: .42 !important; filter: grayscale(1); }
+/* Röntgenblick: the values are there to be compared, even before the own turn. */
+.is-watching :is(.duel-value, .play-stat) { opacity: .85 !important; filter: grayscale(.4); }
 
 .duel-values { display: flex; flex: 1 0 auto; flex-direction: column; gap: 5px; max-height: 330px; }
 .duel-value {

@@ -49,18 +49,18 @@ Alle Unterseiten haben einen einheitlichen, vollständig runden Zurückknopf im 
 | Neu bezogen | Gewonnene Karten, auch aus dem Topf, bekommen 10 zufällig verteilte Punkte. |
 | Stammplatz | Ein Wert nach Wahl zählt immer +5. |
 | Letztes Laken | Mit höchstens 3 Karten zählen alle Werte +15. |
-| Röntgenblick | Wer dran ist, sieht mit 20 % Chance je Stapel (`LUCK_CHANCE`) die Karten der anderen. |
+| Röntgenblick | In jeder Runde mit 20 % Chance je Stapel (`LUCK_CHANCE`) die Karten der anderen sehen, egal wer dran ist. |
 | Leichtgewicht | Matratze wenden zählt Niederlagen ab 5 Punkten weniger Abstand, mindestens 5. |
 | Sperrmüll-Abo | Ein Sperrmüll mehr pro Spiel, mit +30. |
 | Memory-Schaum | Rettet der Schutzschild eine Karte, bekommt ihr gespielter Wert +10. |
 | Black Friday | Schöner Schuss braucht eine Niederlage weniger, mindestens 2. |
 | Bettwanzen | Karten, die einem jemand direkt abnimmt, verlieren 10 zufällig verteilte Punkte. |
-| Seitenschläfer | Wer dran ist, darf mit 20 % Chance je Stapel die eigene Karte nach unten legen, einmal pro Zug. |
+| Seitenschläfer | In jeder Runde mit 20 % Chance je Stapel die eigene Karte einmal nach unten legen dürfen, egal wer dran ist, bis der Wert angesagt ist. |
 | Decke klauen | Gleichstände und Niederlagen mit 1 Punkt Abstand werden gewonnen, jeder Stapel erhöht den Abstand um 1. |
 
 Die Augments stehen am Rand der Arena neben der Karte ihrer Person. Was eine Karte stärker oder schwächer macht, steht mit dem Symbol der Quelle auf der Karte und an jedem Wert (`src/lib/bonus-sources.ts`); nach der Ansage zeigt die Karte nur, was für diesen Wert zählt. Punkte je Karte liegen getrennt nach Quelle in `game_bonuses`.
 
-Löst Röntgenblick aus, erscheint zuerst groß die Ankündigung (`XrayShow`), dann drehen sich die Karten der anderen um und behalten einen türkisen Rand (`use-seen-cards.ts`). Zu zweit stehen ihre Werte direkt in den Wertezeilen, ab drei Personen zeigt sie ein Tipp auf die Karte. Die anderen lesen, wer gerade Röntgenblick hat (`seenBy`); welche Karten zu sehen sind, erfährt nur der Browser dieser Person.
+Löst Röntgenblick aus, erscheint zuerst groß die Ankündigung (`XrayShow`), dann drehen sich die Karten der anderen um und behalten einen türkisen Rand (`use-seen-cards.ts`). Zu zweit stehen ihre Werte direkt in den Wertezeilen, ab drei Personen zeigt sie ein Tipp auf die Karte. Die anderen lesen, wer gerade Röntgenblick hat (`watchers`); welche Karten zu sehen sind, erfährt nur der Browser dieser Person.
 
 Der Zufall eines Matches kommt aus einem Startwert, der nur auf dem Server liegt (`seededRandom`). So liefert eine verspätete Anfrage immer dasselbe Ergebnis. Ein Match startet nur, wenn der startende Browser es kennt (`match` bei `start`); laufende Spiele enden nach den alten Regeln. Eine Migration ist nicht nötig, aber die Edge Function `game` muss neu bereitgestellt werden: Vorher läuft weiter ein einzelnes Spiel. Test: `node --test tests/match.test.mjs`.
 

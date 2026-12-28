@@ -132,7 +132,7 @@ test('every augment can come up again, except where it would change nothing', ()
   assert.ok(offers(picked).flat().every((id) => !(id in maxed)))
 })
 
-test('Röntgenblick and Seitenschläfer: twenty percent each, only on the own turn, always the same for one round', () => {
+test('Röntgenblick and Seitenschläfer: twenty percent each, always the same for one round', () => {
   const start = game({ a: cards(50, 60, 70), b: cards(40, 40, 40) })
   const hits = (augment, count, lucky) => Array.from({ length: 4_000 }, (_, round) => lucky({ ...own(start, { a: many(augment, count) }), round })).filter(Boolean).length / 4_000
   for (const [augment, lucky] of [['xray', (state) => seenCards(state, 'a')], ['sidesleeper', (state) => maySkip(state, 'a')]]) {
@@ -142,12 +142,17 @@ test('Röntgenblick and Seitenschläfer: twenty percent each, only on the own tu
   }
   const sure = own(start, { a: [...many('xray', 10), ...many('sidesleeper', 10)], b: many('xray', 10) })
   assert.deepEqual(Object.keys(seenCards(sure, 'a')), ['b'])
-  assert.equal(seenCards(sure, 'b'), null)
-  assert.throws(() => skipCard(sure, 'b'), QuartettMoveError)
+  assert.deepEqual(Object.keys(seenCards(sure, 'b')), ['a'], 'also while somebody else is on turn')
+  assert.deepEqual(Object.keys(seenCards(playTrick(give(sure, { b: ['flip'] }), 'a', 'komfort'), 'b')), ['a'], 'and while reacting')
+  assert.equal(seenCards({ ...sure, piles: { ...sure.piles, b: [] } }, 'b'), null)
   const [first, second, third] = sure.piles.a
   const skipped = skipCard(sure, 'a')
   assert.deepEqual(skipped.piles.a, [second, third, first])
-  assert.equal(maySkip(skipped, 'a'), false, 'once per turn')
+  assert.equal(maySkip(skipped, 'a'), false, 'once per round')
+  const both = skipCard(own(skipped, { a: many('sidesleeper', 5), b: many('sidesleeper', 5) }), 'b')
+  assert.deepEqual([both.skipped.playerIds, both.activeId, maySkip(both, 'b')], [['a', 'b'], 'a', false], 'also while somebody else is on turn')
+  const announced = playTrick(give(own(start, { b: many('sidesleeper', 5) }), { b: ['flip'] }), 'a', 'komfort')
+  assert.throws(() => skipCard(announced, 'b'), QuartettMoveError, 'too late once the value is announced')
 })
 
 test('random matches always end and never lose a card', () => {
@@ -266,7 +271,7 @@ test('server: only the lucky player sees the other card', () => {
   assert.deepEqual(Object.keys(privateView(lucky, active)).sort(), ['canSkip', 'hand', 'seen'])
   assert.deepEqual(Object.keys(privateView(lucky, other)), ['hand'])
   assert.ok(!JSON.stringify(publicRoom(lucky)).includes('stats'))
-  assert.deepEqual([publicRoom(lucky).game.seenBy, publicRoom(current).game.seenBy], [active, null], 'the others learn who sees their cards')
+  assert.deepEqual([publicRoom(lucky).game.watchers, publicRoom(current).game.watchers], [[active], []], 'the others learn who sees their cards')
 })
 
 test('server: the host sets the rules in the lobby; they stay for the rematch', () => {

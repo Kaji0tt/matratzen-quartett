@@ -103,9 +103,9 @@ export interface PublicGame {
   /** Missing in single games. */
   match?: PublicMatch | null
   /** Seitenschläfer: who put a card back in this round. */
-  skippedBy?: string | null
-  /** Röntgenblick: who sees the others' cards in this turn. */
-  seenBy?: string | null
+  skippers?: string[]
+  /** Röntgenblick: everyone who sees the others' cards in this round. */
+  watchers?: string[]
 }
 
 /** Score, augments and offers of a match are public. */

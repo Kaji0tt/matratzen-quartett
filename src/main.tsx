@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import '@fontsource/permanent-marker/400.css'
 import '@fontsource/rubik-spray-paint/400.css'
 import './index.css'
+import './card-effects.css'
 import './play.css'
 import App from './App.tsx'
 

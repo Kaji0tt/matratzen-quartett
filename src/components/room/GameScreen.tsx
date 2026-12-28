@@ -1,16 +1,22 @@
 import { useEffect, useState, type CSSProperties } from 'react'
-import { LogOut, Trophy, WifiOff } from 'lucide-react'
+import { Heart, Lock, LogOut, Skull, WifiOff } from 'lucide-react'
 import { CardDetailModal, type CollectionCarouselSlide } from '@/components/cards/CardDetailModal'
 import { DuelCard, type DuelOutcome } from '@/components/room/DuelCard'
-import { HandTray } from '@/components/room/HandTray'
 import { PlayerAvatar } from '@/components/room/play-art'
 import { PlayScreen } from '@/components/room/PlayScreen'
+import { SpecialBar } from '@/components/room/SpecialBar'
+import { SpecialEmblem } from '@/components/room/SpecialEmblem'
+import { PlayedShow, UnlockShow } from '@/components/room/SpecialShow'
 import { StatModifier } from '@/components/room/StatModifier'
+import { usePlayedSpecial } from '@/hooks/use-played-special'
 import { useRevealStage } from '@/hooks/use-reveal-stage'
 import type { Room } from '@/hooks/use-room'
 import { describeCondition, signedModifier } from '@/lib/card-condition'
 import type { PublicGame } from '@/lib/game-protocol'
-import { bestStat, LAY_MS, statValue, STAT_KEYS, TURN_MS } from '@/lib/quartett-engine'
+import { bestStat, statValue, STAT_KEYS, TURN_MS, type StatKey } from '@/lib/quartett-engine'
+import { SPECIAL_NAMES, type SpecialRules } from '@/lib/special-texts'
+import { boostedValue, isAllIn, isFlipped, REACT_MS } from '@/lib/specials'
+import { startingCards, survivalOf, type Survival } from '@/lib/survival'
 import type { Card } from '@/types'
 import { STAT_LABELS } from '@/types/card-stats'
 
@@ -51,10 +57,12 @@ function meter(value: number | null): string {
   return `${Math.min(Math.max(value ?? 0, 0), MAX_VALUE) / MAX_VALUE * 100}%`
 }
 
-function TrickPips({ won, target }: { won: number; target: number }) {
+/** One segment per card of the starting hand: an empty bar means knocked out. */
+function LifeBar({ cards, start, survival }: { cards: number; start: number; survival: Survival }) {
   return (
-    <span className="duel-pips" role="img" aria-label={`${won} von ${target} Stichen`}>
-      {Array.from({ length: target }, (_, index) => <i key={index} className={index < won ? 'is-won' : undefined} />)}
+    <span className="duel-life" aria-hidden="true">
+      {survival === 'critical' || survival === 'out' ? <Skull /> : <Heart />}
+      <span>{Array.from({ length: start }, (_, index) => <i key={index} className={index < cards ? 'is-left' : undefined} />)}</span>
     </span>
   )
 }
@@ -66,53 +74,72 @@ export function GameScreen({ room, onLeave }: { room: Room; onLeave: () => void 
   const players = new Map((room.room?.players ?? []).map((player) => [player.id, player]))
   const online = new Set(room.members.filter((member) => member.online).map((member) => member.id))
   const playing = game.phase === 'playing'
-  const laying = game.phase === 'laying'
-  const waiting = playing || laying
+  const reacting = game.phase === 'reacting'
+  const waiting = playing || reacting
   const now = useNow(waiting)
   const [detail, setDetail] = useState<{ slides: CollectionCarouselSlide[]; startId: string } | null>(null)
-  const stage = useRevealStage(game.phase === 'reveal' ? game.revealEndsAt : null, room.clockOffset)
-
-  const trick = game.phase === 'reveal' ? game.lastTrick : null
+  // The finished trick. `trick` follows once the cards turn over, after played Special Actions were shown.
+  const settled = game.phase === 'reveal' ? game.lastTrick : null
+  const stage = useRevealStage(settled ? game.revealEndsAt : null, room.clockOffset, {
+    introMs: settled?.introMs, revealMs: settled?.revealMs, unlocks: !!settled?.unlocked?.length,
+  })
+  const trick = stage === 'special' ? null : settled
   const clash = !!trick && stage === 'clash'
-  const decided = !!trick && stage === 'result'
+  const decided = !!trick && (stage === 'result' || stage === 'unlock')
   const compared = clash || decided
   const duel = game.seats.length === 2
   const myCount = game.counts[me] ?? 0
   const myTurn = playing && game.activeId === me
   // While a trick is on the table, whoever chose the value stays highlighted.
-  const highlightId = trick ? trick.chooserId : game.activeId
-  // Hand mode: a value is announced, then everyone lays one of three cards face down.
-  const handMode = game.handMode ?? null
-  const laid = handMode?.laid ?? []
-  const mustLay = laying && seated && !laid.includes(me) && room.handReady
+  const highlightId = settled ? settled.chooserId : game.activeId
+  // Someone else chooses the value: the own values are greyed out until then.
+  const locked = playing && seated && !myTurn && myCount > 0
   // clockOffset = server clock − local clock.
   const msLeft = game.turnEndsAt ? Math.max(0, game.turnEndsAt - (now + room.clockOffset)) : 0
   const secondsLeft = Math.ceil(msLeft / 1000)
-  const target = game.targetTricks ?? 0
-  const sprint = target > 0
+
+  // Special Actions
+  // The server already knows what the trick unlocks. Nothing may give it away before the cards decide it.
+  const secret = (settled && stage !== 'unlock' && settled.unlocked) || []
+  const specials = game.specials ? {
+    ...game.specials,
+    ready: Object.fromEntries(game.seats.map((id) => [id, (game.specials!.ready[id] ?? [])
+      .filter((special) => !secret.some((entry) => entry.playerId === id && entry.special === special))])),
+    progress: (settled && (!decided || secret.length > 0) && settled.before?.progress) || game.specials.progress,
+  } : null
+  const played = settled?.specials ?? specials?.active ?? []
+  const show = usePlayedSpecial(played, room.clockOffset)
+  const playedBy = (id: string) => played.find((entry) => entry.playerId === id) ?? null
+  const rules: SpecialRules = { junkUsed: specials?.junkPlayed?.[me] ?? 0 }
+  const mustReact = reacting && !!specials?.reactors.includes(me)
+  const mayPlaySpecial = !!specials && !playedBy(me) && (myTurn || mustReact)
+  const flipped = isFlipped(played)
+  const allIn = isAllIn(played)
 
   const playOf = (id: string) => trick?.plays.find((play) => play.playerId === id) ?? null
   const cardOf = (id: string): Card | null => {
     if (trick) return playOf(id)?.card ?? null
-    if (id !== me) return null
-    if (!handMode) return room.hand
-    return laid.includes(me) ? room.handCards.find((card) => card.id === room.laidCardId) ?? null : null
+    return id === me ? room.hand : null
   }
   const myCard = seated ? cardOf(me) : null
-  const best = myCard && myTurn && !handMode ? bestStat(myCard) : null
+  const myValue = (card: Card, stat: StatKey) => boostedValue(statValue(card, stat), stat, playedBy(me))
+  const best = myCard && myTurn
+    ? played.length === 0 ? bestStat(myCard)
+      : STAT_KEYS.reduce((top, stat) => (flipped ? -1 : 1) * (myValue(myCard, stat) - myValue(myCard, top)) > 0 ? stat : top)
+    : null
   const opponents = game.seats.filter((id) => id !== me)
   const rival = duel ? opponents[0] : null
-  const inTrick = (id: string) => trick ? playOf(id) !== null : (game.counts[id] ?? 0) > 0
+  const inTrick = (id: string) => settled ? settled.plays.some((play) => play.playerId === id) : (game.counts[id] ?? 0) > 0
 
   // The server already counts the running trick. Hold its numbers back until the cards have decided it.
-  const pending = trick && !decided ? trick : null
+  const pending = settled && !decided ? settled : null
   const cardsOf = (id: string) => {
-    if (handMode) return (handMode.won[id] ?? 0) - (pending?.winnerId === id ? pending.wonCards : 0)
+    if (pending?.before) return (pending.before.counts[id] ?? 0) - (trick ? 1 : 0)
     const played = pending?.plays.some((play) => play.playerId === id) ? 1 : 0
     return (game.counts[id] ?? 0) + played - (pending?.winnerId === id ? pending.wonCards : 0)
   }
-  const tricksOf = (id: string) => (game.tricks[id] ?? 0) - (pending?.winnerId === id ? 1 : 0)
-  const pot = pending ? (pending.winnerId ? pending.wonCards : game.pot) - pending.plays.length : game.pot
+  const startCards = startingCards(game.counts, game.pot, game.seats.length)
+  const pot = pending?.before ? pending.before.pot : pending ? (pending.winnerId ? pending.wonCards : game.pot) - pending.plays.length : game.pot
 
   const outcomeOf = (id: string): DuelOutcome =>
     !decided || !trick ? null : trick.winnerId === null ? 'tie' : trick.winnerId === id ? 'win' : 'lose'
@@ -126,17 +153,14 @@ export function GameScreen({ room, onLeave }: { room: Room; onLeave: () => void 
     opened.id,
   )
 
-  const renderCard = (id: string, side: 'left' | 'right' | 'center') => inTrick(id) && handMode && !trick && !laid.includes(id) ? (
-    <div key={`slot-${id}`} className={`duel-card duel-card--${side} duel-card--slot${laying ? ' duel-card--awaited' : ''}`}>
-      <span>{!laying ? '' : id === me ? 'Leg eine Karte' : 'überlegt\u00a0…'}</span>
-    </div>
-  ) : inTrick(id) ? (
+  const renderCard = (id: string, side: 'left' | 'right' | 'center') => inTrick(id) ? (
     <DuelCard
       // A new round deals new cards instead of turning the old ones back.
       key={`${game.round}-${id}`}
       card={cardOf(id)}
       side={side}
       value={compared ? playOf(id)?.value ?? null : null}
+      special={show?.playerId === id ? null : playedBy(id)?.special ?? null}
       outcome={outcomeOf(id)}
       clash={clash}
       onOpen={openTableCard}
@@ -148,9 +172,10 @@ export function GameScreen({ room, onLeave }: { room: Room; onLeave: () => void 
     const player = players.get(id)
     const cards = cardsOf(id)
     const gone = player?.left ?? false
+    const survival = survivalOf(cards, startCards)
     const offline = id !== me && (gone || player?.away || !online.has(id))
     return (
-      <div key={id} className={`duel-plate${className}${(laying ? !laid.includes(id) : highlightId === id) ? ' duel-plate--active' : ''}${!inTrick(id) || gone ? ' duel-plate--out' : ''}`}>
+      <div key={id} className={`duel-plate${className}${highlightId === id ? ' duel-plate--active' : ''}${!inTrick(id) || gone ? ' duel-plate--out' : ''} duel-plate--${survival === 'out' ? 'dead' : survival}`}>
         <PlayerAvatar id={id} name={name(game, id)} small />
         <span className="duel-plate__text">
           <span className="duel-plate__name">
@@ -158,47 +183,53 @@ export function GameScreen({ room, onLeave }: { room: Room; onLeave: () => void 
             <strong>{id === me ? 'Du' : name(game, id)}</strong>
             <span>· {cards}<span className={duel ? undefined : 'sr-only'}> {cards === 1 ? 'Karte' : 'Karten'}</span></span>
           </span>
-          {sprint && <TrickPips won={tricksOf(id)} target={target} />}
+          <LifeBar cards={cards} start={startCards} survival={survival} />
         </span>
+        {id !== me && !!specials?.ready[id]?.length && (
+          <span className="duel-plate__specials" role="img" aria-label={`Bereit: ${specials.ready[id].map((special) => SPECIAL_NAMES[special]).join(', ')}`}>
+            {specials.ready[id].map((special) => <SpecialEmblem key={special} special={special} />)}
+          </span>
+        )}
+        {survival === 'critical' && <span className="duel-plate__alarm">{cards === 1 ? 'Letzte Karte!' : `Nur noch ${cards}!`}</span>}
       </div>
     )
   }
 
+  const announced = settled?.stat ?? specials?.announced ?? null
   const chooserAway = players.get(game.activeId)?.away || players.get(game.activeId)?.left
-  const lastTrick = (sprint && Object.values(game.tricks).some((won) => won >= target))
-    || game.round >= game.maxRounds
+  const lastTrick = game.round >= game.maxRounds
     || game.seats.filter((id) => (game.counts[id] ?? 0) > 0).length <= 1
 
   const status = () => {
+    if (settled && !trick) return 'Gleich werden die Karten aufgedeckt …'
+    if (reacting && announced) {
+      const attack = `${game.activeId === me ? 'Du greifst' : `${name(game, game.activeId)} greift`} mit ${STAT_LABELS[announced]} an`
+      if (mustReact) return `${attack}. Tippe eine Special Action an oder passe.`
+      const others = (specials?.reactors ?? []).map((id) => name(game, id))
+      return others.length > 0 ? `${attack}. ${others.length > 2 ? 'Die anderen können' : `${others.join(' und ')} ${others.length > 1 ? 'können' : 'kann'}`} noch reagieren …` : `${attack} …`
+    }
     if (trick && !decided) {
-      if (handMode) return `${STAT_LABELS[trick.stat]} zählt – Karten aufdecken!`
       const chooser = trick.chooserId === me ? 'Du greifst' : `${name(game, trick.chooserId)} greift`
       return `${chooser} mit ${STAT_LABELS[trick.stat]} an${trick.autoPicked ? ' (automatisch)' : ''}`
     }
     if (trick) {
-      const gained = cardCount(handMode ? trick.wonCards : trick.wonCards - 1)
-      if (trick.winnerId && trick.winnerId !== me && trick.winnerId === game.activeId && !lastTrick) {
+      const gained = cardCount(trick.gained ?? trick.wonCards - 1)
+      const saved = trick.winnerId !== me && playedBy(me)?.special === 'shield' ? 'Dein Schild hat deine Karte gerettet. ' : ''
+      if (!saved && trick.winnerId && trick.winnerId !== me && trick.winnerId === game.activeId && !lastTrick) {
         return `${name(game, trick.winnerId)} bekommt ${gained} und wählt als Nächstes.`
       }
       const result = trick.winnerId === null ? 'Alle gespielten Karten wandern in den Topf.'
         : trick.winnerId === me ? `+${gained} für dich.` : `${name(game, trick.winnerId)} bekommt ${gained}.`
       const next = lastTrick ? 'Das war der letzte Stich!'
         : game.activeId === me ? 'Du wählst als Nächstes.' : `${name(game, game.activeId)} wählt als Nächstes.`
-      return `${result} ${next}`
+      return `${saved || result} ${next}`
     }
-    if (laying && handMode?.stat) {
-      if (mustLay) return room.laying ? 'Karte gelegt …' : `${STAT_LABELS[handMode.stat]} zählt! Welche Karte legst du?`
-      const missing = game.seats.filter((id) => id !== me && inTrick(id) && !laid.includes(id)).map((id) => name(game, id))
-      return missing.length > 0 ? `${STAT_LABELS[handMode.stat]} zählt! Warte auf ${missing.length > 2 ? 'die anderen' : missing.join(' und ')} …` : 'Karten werden aufgedeckt …'
-    }
-    if (handMode && myTurn) return room.picking ? 'Wert angesagt …' : 'Du bist dran! Tippe den Wert an, der zählen soll.'
-    if (handMode && !chooserAway) return `${name(game, game.activeId)} sagt gleich einen Wert an …`
     if (myTurn) return room.picking ? 'Wert gewählt …' : 'Du bist dran! Mit welchem Wert greifst du an?'
     if (chooserAway) return `${name(game, game.activeId)} ist nicht da – wird gleich automatisch gespielt …`
-    return `${name(game, game.activeId)} wählt einen Wert …`
+    return `${name(game, game.activeId)} wählt gerade einen Wert\u00a0…`
   }
 
-  const turnLength = laying ? LAY_MS : TURN_MS
+  const turnLength = reacting ? REACT_MS : TURN_MS
   const timer = waiting && (
     <div
       className={`duel-timer${secondsLeft <= 5 ? ' duel-timer--low' : ''}`}
@@ -211,7 +242,6 @@ export function GameScreen({ room, onLeave }: { room: Room; onLeave: () => void 
   )
 
   const verdict = !trick ? '' : trick.winnerId === null ? 'Gleichstand!' : trick.winnerId === me ? 'Dein Stich!' : `${name(game, trick.winnerId)} sticht!`
-  const announced = trick?.stat ?? handMode?.stat ?? null
   const banner = trick && (decided
     ? (
       <h2
@@ -222,17 +252,23 @@ export function GameScreen({ room, onLeave }: { room: Room; onLeave: () => void 
       </h2>
     )
     : null)
-  const statBrush = announced && !decided && <span className="play-brush duel-stat-brush">{STAT_LABELS[announced]}</span>
+  const statBrush = (announced || flipped || allIn) && !decided && (
+    <span className="duel-announce">
+      {announced && <span className="play-brush duel-stat-brush">{STAT_LABELS[announced]}</span>}
+      {flipped && <span className="duel-effect special--flip">Niedrigster gewinnt</span>}
+      {allIn && <span className="duel-effect special--allin">Um 2 Karten</span>}
+    </span>
+  )
 
   const winnerSide = decided && trick?.winnerId && duel
     ? trick.winnerId === (seated ? me : game.seats[0]) ? ' duel-arena--left' : ' duel-arena--right' : ''
 
   return (
     <>
-      <PlayScreen shellClassName={`duel-shell${handMode ? ' duel-shell--hand' : ''}`}>
+      <PlayScreen shellClassName="duel-shell">
         <header className="play-topbar">
           <button type="button" className="play-icon-button" aria-label="Spiel verlassen" onClick={onLeave}><LogOut aria-hidden="true" /></button>
-          <span className="duel-mode">{sprint ? <><Trophy aria-hidden="true" />Sprint bis {target} Stiche</> : <>Runde {game.round} / {game.maxRounds}</>}</span>
+          <span className="duel-mode">Runde {game.round} / {game.maxRounds}</span>
           <span className={`duel-pot${pot > 0 ? ' duel-pot--filled' : ''}`}>Topf {pot}</span>
         </header>
 
@@ -242,24 +278,18 @@ export function GameScreen({ room, onLeave }: { room: Room; onLeave: () => void 
           </div>
         )}
 
-        <section className={`duel-arena${duel ? '' : handMode ? ' duel-arena--table duel-arena--single' : ' duel-arena--table'}${clash ? ' duel-arena--clash' : ''}${winnerSide}`} aria-label="Spielfeld">
+        <section className={`duel-arena${duel ? '' : ' duel-arena--table'}${clash ? ' duel-arena--clash' : ''}${winnerSide}`} aria-label="Spielfeld">
           <div className="duel-stage" aria-hidden="true">
             <span className="duel-stage__sun" />
             <span className="duel-stage__floor" />
             <span className="duel-stage__glow" />
           </div>
-          <div className="duel-arena__banner">{banner}{statBrush}{!duel && handMode && timer}</div>
+          <div className="duel-arena__banner">{banner}{statBrush}</div>
           {duel ? (
             <div className="duel-row">
               {(seated ? [me, rival!] : game.seats).map((id, index) => renderCard(id, index === 0 ? 'left' : 'right'))}
               {clash && <span className="duel-burst" aria-hidden="true" />}
               {timer}
-            </div>
-          ) : handMode ? (
-            <div className="duel-row">
-              {(seated ? [me, ...opponents] : game.seats).map((id) => (
-                <div key={id} className="duel-seat">{renderCard(id, 'center')}{renderPlate(id)}</div>
-              ))}
             </div>
           ) : (
             <>
@@ -274,30 +304,40 @@ export function GameScreen({ room, onLeave }: { room: Room; onLeave: () => void 
               </div>
             </>
           )}
+          {show
+            ? <PlayedShow key={show.showAt} played={show} all={played} owner={show.playerId === me ? null : name(game, show.playerId)} />
+            : stage === 'unlock' && settled?.unlocked && <UnlockShow unlocked={settled.unlocked} me={me} nameOf={(id) => name(game, id)} rules={rules} />}
         </section>
 
-        <p className={`duel-status${myTurn || mustLay ? ' duel-status--mine' : ''}`} role="status" aria-live="polite">{status()}</p>
+        <p className={`duel-status${myTurn ? ' duel-status--mine' : ''}${locked ? ' duel-status--locked' : ''}`} role="status" aria-live="polite">
+          {locked ? <span><Lock aria-hidden="true" />{status()}</span> : status()}
+        </p>
 
-        {seated && handMode && room.handCards.length > 0 && (
-          <HandTray
-            cards={room.handCards}
-            stat={announced}
-            laidId={trick ? playOf(me)?.card.id ?? null : room.laidCardId}
-            canAnnounce={myTurn && room.handReady && !room.picking}
-            canLay={mustLay && !room.laying}
-            onAnnounce={room.pick}
-            onLay={room.lay}
-            onOpen={(card) => openCards(room.handCards.map((item) => ({ card: item, holder: null })), card.id)}
-          />
+        {seated && specials && (myCount > 0 || myCard) && (
+          <div className="special-dock">
+            <SpecialBar
+              specials={specials}
+              me={me}
+              rules={rules}
+              mayPlay={mayPlaySpecial}
+              reacting={mustReact}
+              busy={room.reacting}
+              announced={announced}
+              statValue={(stat) => myCard ? myValue(myCard, stat) : null}
+              onPlay={room.playSpecial}
+            />
+            {mustReact && <button type="button" className="special-pass" disabled={room.reacting} onClick={room.pass}>Passen</button>}
+          </div>
         )}
 
-        {seated && !handMode && (myCard || myCount > 0) && (
-          <div className={duel ? 'duel-values' : 'play-stats duel-values--table'} role="group" aria-label="Wert wählen">
+        {seated && (myCard || myCount > 0) && (
+          <div className={`${duel ? 'duel-values' : 'play-stats duel-values--table'}${locked ? ' is-locked' : ''}`} role="group" aria-label="Wert wählen">
             {STAT_KEYS.map((stat) => {
-              const chosen = trick?.stat === stat
-              const mine = myCard ? statValue(myCard, stat) : null
+              const chosen = announced === stat
+              const mine = myCard ? myValue(myCard, stat) : null
+              const boosted = !!myCard && mine !== statValue(myCard, stat)
               const rivalPlay = rival && chosen && compared ? playOf(rival) : null
-              const state = `${chosen ? ' is-chosen' : trick ? ' is-dimmed' : ''}${stat === best ? ' is-best' : ''}`
+              const state = `${chosen ? ' is-chosen' : announced ? ' is-dimmed' : ''}${boosted ? ' is-boosted' : ''}${stat === best ? ' is-best' : ''}`
               const shared = { type: 'button' as const, disabled: !myTurn || room.picking || !myCard, onClick: () => room.pick(stat) }
               if (!duel) {
                 return <button key={stat} {...shared} className={`play-stat${state}`}><span>{STAT_LABELS[stat]} <StatModifier card={myCard} stat={stat} /></span><b>{mine ?? '–'}</b></button>
@@ -320,7 +360,7 @@ export function GameScreen({ room, onLeave }: { room: Room; onLeave: () => void 
           </div>
         )}
 
-        {seated && !handMode && !myCard && myCount === 0 && (
+        {seated && !myCard && myCount === 0 && (
           <p className="play-spectate">Du hast keine Karten mehr. Schau zu, wer gewinnt – die Revanche wartet.</p>
         )}
         {!seated && (
@@ -331,7 +371,7 @@ export function GameScreen({ room, onLeave }: { room: Room; onLeave: () => void 
         <CardDetailModal
           slides={detail.slides}
           startId={detail.startId}
-          status={myTurn || mustLay ? `Du bist dran – noch ${secondsLeft} s` : undefined}
+          status={myTurn ? `Du bist dran – noch ${secondsLeft} s` : undefined}
           onClose={() => setDetail(null)}
         />
       )}

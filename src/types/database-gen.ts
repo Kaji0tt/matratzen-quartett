@@ -531,6 +531,48 @@ export type Database = {
           },
         ]
       }
+      card_recyclings: {
+        Row: {
+          card_ids: string[]
+          coins_awarded: number
+          created_at: string
+          rarity: Database["public"]["Enums"]["rarity"]
+          request_id: string
+          user_id: string
+        }
+        Insert: {
+          card_ids: string[]
+          coins_awarded: number
+          created_at?: string
+          rarity: Database["public"]["Enums"]["rarity"]
+          request_id: string
+          user_id: string
+        }
+        Update: {
+          card_ids?: string[]
+          coins_awarded?: number
+          created_at?: string
+          rarity?: Database["public"]["Enums"]["rarity"]
+          request_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "card_recyclings_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "leaderboard"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "card_recyclings_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       cards: {
         Row: {
           stat_ambiente: number
@@ -1249,6 +1291,18 @@ export type Database = {
       }
     }
     Functions: {
+      answer_trade_offer: {
+        Args: {
+          p_offer_id: string
+          p_status: Database["public"]["Enums"]["trade_status"]
+        }
+        Returns: undefined
+      }
+      buy_card: {
+        Args: { p_copy_id: string; p_price: number }
+        Returns: undefined
+      }
+      unlist_card: { Args: { p_copy_id: string }; Returns: undefined }
       save_deck: { Args: { p_card_ids: string[]; p_mode: string }; Returns: undefined }
       claim_daily_reward: { Args: never; Returns: Json }
       claim_submission_ai: {
@@ -1308,6 +1362,18 @@ export type Database = {
       }
       open_booster: {
         Args: { p_booster_pack_id: string; p_request_id: string }
+        Returns: Json
+      }
+      list_card: {
+        Args: { p_copy_id: string; p_price?: number }
+        Returns: undefined
+      }
+      make_trade_offer: {
+        Args: { p_coins?: number; p_copy_id: string; p_offered: string[] }
+        Returns: string
+      }
+      recycle_cards: {
+        Args: { p_copy_ids: string[]; p_request_id: string }
         Returns: Json
       }
       save_manual_card: {

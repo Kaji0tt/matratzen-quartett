@@ -100,11 +100,17 @@ export function rollCardCopy<T extends object>(card: T, random = Math.random) {
   return { ...card, stat_modifiers, collectible_condition: conditionForModifierTotal(getModifierTotal(stat_modifiers)) }
 }
 
+/** Conditions worth showing off: Excellent is high, Near Mint and Mint are top. */
+export function conditionTier(condition?: CollectibleCondition | null): 'high' | 'top' | null {
+  if (condition === 'mint' || condition === 'near_mint') return 'top'
+  return condition === 'excellent' ? 'high' : null
+}
+
 /** How a copy's condition is shown: grade plus the sum of its modifiers. */
 export function describeCondition(card: { collectible_condition?: CollectibleCondition | null; stat_modifiers?: CardStatModifiers | null }) {
   const condition = card.collectible_condition
   const grade = condition === 'editor' ? EDITOR_CONDITION : COLLECTIBLE_CONDITIONS.find(({ value }) => value === condition)
-  return grade ? { ...grade, total: card.stat_modifiers ? getModifierTotal(card.stat_modifiers) : 0 } : null
+  return grade ? { ...grade, tier: conditionTier(condition), total: card.stat_modifiers ? getModifierTotal(card.stat_modifiers) : 0 } : null
 }
 
 export function signedModifier(value: number): string {

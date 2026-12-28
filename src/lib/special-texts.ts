@@ -1,0 +1,61 @@
+import type { StatKey } from '@/lib/quartett-engine'
+import { JUNK_BONUS, junkBonus, SPECIAL_GOALS, WIDE_GAP, type PlayedSpecial, type SpecialId } from '@/lib/specials'
+import { STAT_LABELS } from '@/types/card-stats'
+
+/** Wording of the Special Actions. The rules are in `quartett-engine.ts`. */
+export interface SpecialRules {
+  /** Sperrmüll the viewer has played. */
+  junkUsed: number
+}
+
+export const SPECIAL_NAMES: Record<SpecialId, string> = {
+  shield: 'Schutzschild', flip: 'Matratze wenden', junk: 'Sperrmüll', allin: 'All In', shot: 'Schöner Schuss',
+}
+
+/** Fits under an emblem. */
+export function specialTag(special: SpecialId, { junkUsed }: SpecialRules): string {
+  switch (special) {
+    case 'shield': return 'Schild'
+    case 'flip': return 'Wenden'
+    case 'junk': return junkBonus(junkUsed) > 0 ? `Müll +${junkBonus(junkUsed)}` : 'Müll leer'
+    case 'allin': return 'All In'
+    case 'shot': return 'Schuss'
+  }
+}
+
+export function specialEffect(special: SpecialId, { junkUsed }: SpecialRules): string {
+  switch (special) {
+    case 'shield': return 'Verlierst du den Stich, behältst du deine Karte.'
+    case 'flip': return 'In diesem Stich gewinnt der niedrigste Wert.'
+    case 'junk': return junkBonus(junkUsed) > 0
+      ? `Ein Wert deiner Karte bekommt +${junkBonus(junkUsed)}.`
+      : `Deine ${JUNK_BONUS.length} Sperrmüll sind verbraucht.`
+    case 'allin': return 'Der Stich geht um zwei Karten: die aktuelle und die nächste.'
+    case 'shot': return 'Alle Werte deiner Karte zählen doppelt.'
+  }
+}
+
+export function specialCondition(special: SpecialId): string {
+  const goal = SPECIAL_GOALS[special]
+  switch (special) {
+    case 'shield': return `Sag ${goal}-mal hintereinander denselben Wert an.`
+    case 'flip': return `Verlier ${goal} Stiche mit mindestens ${WIDE_GAP} Punkten Abstand zum Gewinner. Sie müssen nicht hintereinander kommen.`
+    case 'junk': return `Verlier ${goal} Stiche hintereinander. Du hast ${JUNK_BONUS.length} pro Partie: ${JUNK_BONUS.map((bonus) => `+${bonus}`).join(', ')}.`
+    case 'allin': return `Gewinn ${goal} Stiche hintereinander.`
+    case 'shot': return `Verlier ${goal} Stiche hintereinander.`
+  }
+}
+
+/** What changes in the running trick, for everyone at the table. */
+export function playedEffect(played: PlayedSpecial, all: readonly PlayedSpecial[], owner: string | null): string {
+  switch (played.special) {
+    case 'shield': return `${owner ?? 'Du'} ${owner ? 'verliert' : 'verlierst'} in diesem Stich keine Karte`
+    case 'flip': {
+      const flips = all.slice(0, all.indexOf(played) + 1).filter((entry) => entry.special === 'flip').length
+      return flips % 2 === 1 ? 'Jetzt gewinnt der niedrigste Wert!' : 'Zurückgewendet: Der höchste Wert gewinnt!'
+    }
+    case 'junk': return `+${played.amount ?? 0} auf ${STAT_LABELS[played.stat as StatKey]}`
+    case 'allin': return 'Dieser Stich geht um 2 Karten!'
+    case 'shot': return owner ? `Die Karte von ${owner} zählt doppelt!` : 'Deine Karte zählt doppelt!'
+  }
+}

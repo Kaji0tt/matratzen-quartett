@@ -21,8 +21,6 @@ function mapProfileRow(data: ProfileRow) {
     xp: data.xp,
     xp_to_next_level: calculateXpToNextLevel(data.level),
     elo_rating: data.elo_rating,
-    coins: data.coins,
-    boosters_opened: data.boosters_opened,
     cards_collected: data.cards_collected,
     cards_contributed: data.cards_contributed,
     achievements_unlocked: data.achievements_unlocked,

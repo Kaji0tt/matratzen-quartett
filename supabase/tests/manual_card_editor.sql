@@ -28,7 +28,7 @@ SELECT set_config('test.manual_data', '{
   "city":"Berlin","location":"Testviertel","country":"DE","rarity":"rare","notes":"Manuell erstellt",
   "photographer_username":"@hardcoded_credit",
   "image_url":"https://example.invalid/storage/v1/object/public/manual-card-images/95000000-0000-0000-0000-000000000001/96000000-0000-0000-0000-000000000001.png",
-  "stats":{"witterung":85,"flecken":47,"ambiente":75,"komfort":63,"charakter":30}
+  "stats":{"witterung":84,"flecken":47,"ambiente":50,"komfort":39,"charakter":30}
 }', TRUE);
 SELECT set_config('test.manual_save', $q$SELECT public.save_manual_card(
   '95000000-0000-0000-0000-000000000001', 0,
@@ -63,7 +63,7 @@ DO $$ BEGIN
     RAISE EXCEPTION 'Manual card was not published';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM public.cards WHERE id='95000000-0000-0000-0000-000000000001'
-    AND stat_witterung=85 AND stat_ambiente=75 AND stat_komfort=63 AND stat_flecken=47
+    AND stat_witterung=84 AND stat_ambiente=50 AND stat_komfort=39 AND stat_flecken=47
     AND stat_charakter=30 AND NOT stats_need_review
     AND photographer_username='@hardcoded_credit') THEN
     RAISE EXCEPTION 'Manual editor did not publish the exact new attributes';
@@ -107,7 +107,7 @@ END $$;
 SELECT pg_temp.expect_error($q$UPDATE public.user_cards SET manual_entry_id=NULL
 WHERE id=current_setting('test.linked_copy')::UUID$q$, '42501');
 SELECT pg_temp.expect_error($q$UPDATE public.user_cards SET is_for_trade=TRUE
-WHERE id=current_setting('test.linked_copy')::UUID$q$, '23514');
+WHERE id=current_setting('test.linked_copy')::UUID$q$, '42501');
 UPDATE public.user_cards SET is_favorite=TRUE WHERE id=current_setting('test.linked_copy')::UUID;
 RESET ROLE;
 INSERT INTO public.trade_offers (id, sender_id, receiver_id)

@@ -47,7 +47,7 @@ export async function callGame(call: Exclude<GameCall, { action: 'reward' }>): P
   return post<GameResponse>(call, account ?? publicKey)
 }
 
-/** Has a finished game credited to the signed-in account. The server pays each game only once. */
+/** Unlocks the card of a finished game for the signed-in account. The server hands out one per game. */
 export async function claimReward(code: string, gameId: string): Promise<RewardResponse> {
   const { data: { session } } = await supabase.auth.getSession()
   if (!session) throw new GameApiError(401, 'Deine Anmeldung ist abgelaufen.')

@@ -1,27 +1,24 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, Layers, Search, SlidersHorizontal, PackageOpen, X } from 'lucide-react'
+import { ArrowLeft, Layers, Search, SlidersHorizontal, X } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { StreetCard } from '@/components/cards/StreetCard'
 import { CardDetailModal } from '@/components/cards/CardDetailModal'
 import { StreetPageHeader } from '@/components/layout/StreetPageHeader'
-import { useDemoGameStore } from '@/store/demo-game-store'
 import { useAuthStore } from '@/store/auth-store'
 import { useQuery } from '@tanstack/react-query'
 import { catalogueKey, fetchCatalogue } from '@/lib/catalogue'
 import { errorMessage } from '@/lib/submissions'
 import { countCollectionCopies, getCopyKind } from '@/lib/card-condition'
 import type { CollectionCarouselSlide } from '@/components/cards/CardDetailModal'
-import { DEMO_CARDS } from '@/lib/demo-cards'
+import { standardDeck } from '@/lib/deck'
+import { UnlockButton } from '@/components/unlock/UnlockButton'
 
 import type { Card, Rarity } from '@/types'
 
 type FilterRarity = Rarity | 'all'
 type FilterOwned = 'all' | 'owned' | 'missing'
-
-// Demo: which card IDs the user owns
-const OWNED_IDS = new Set(['1', '3', '4'])
 
 const rarityOrder: Record<Rarity, number> = {
   legendary: 4, epic: 3, rare: 2, common: 1,
@@ -37,20 +34,16 @@ const RARITY_CONFIG: { value: FilterRarity; label: string; color: string }[] = [
 
 export function CollectionPage() {
   const user = useAuthStore((state) => state.user)
-  const catalogue = useQuery({ queryKey: catalogueKey(user?.id), enabled: !!user, queryFn: () => fetchCatalogue(user!.id), staleTime: 0 })
+  const catalogue = useQuery({ queryKey: catalogueKey(user?.id), queryFn: () => fetchCatalogue(user?.id), staleTime: 0 })
   const [search, setSearch] = useState('')
   const [filterOpen, setFilterOpen] = useState(false)
   const [filterRarity, setFilterRarity] = useState<FilterRarity>('all')
   const [filterOwned, setFilterOwned] = useState<FilterOwned>('all')
   const [selectedSlides, setSelectedSlides] = useState<CollectionCarouselSlide[] | null>(null)
-  const localCards = useDemoGameStore((state) => state.cards)
-  const track = useDemoGameStore((state) => state.track)
-  const hasTrackedOpen = useRef(false)
-  const ownedCounts = countCollectionCopies(user ? catalogue.data?.ownedIds ?? [] : [...OWNED_IDS, ...localCards.map((card) => card.id)])
-  const ownedIds = new Set(ownedCounts.keys())
-  const cards = user
-    ? catalogue.data?.cards ?? []
-    : [...new Map([...localCards, ...DEMO_CARDS].map((card) => [card.id, card])).values()]
+  const cards = catalogue.data?.cards ?? []
+  const ownedCounts = countCollectionCopies(catalogue.data?.ownedIds ?? [])
+  // Everyone has the cards of the standard deck.
+  const ownedIds = new Set([...ownedCounts.keys(), ...standardDeck(cards).map((card) => card.id)])
   const filtered = cards
     .filter((c) => filterRarity === 'all' || c.rarity === filterRarity)
     .filter((c) => {
@@ -62,69 +55,51 @@ export function CollectionPage() {
       c.city.toLowerCase().includes(search.toLowerCase()))
     .sort((a, b) => rarityOrder[b.rarity] - rarityOrder[a.rarity])
   const slidesForCard = (card: Card): CollectionCarouselSlide[] => {
-    const copies = user
-      ? (catalogue.data?.copies ?? []).filter((copy) => copy.card_id === card.id)
-      : localCards.filter((copy) => copy.id === card.id)
-    return copies.length
-      ? copies.map((copy, index) => {
-          const accountCopy = 'card_id' in copy
-          return {
-            id: accountCopy ? copy.id : `${card.id}-copy-${index + 1}`,
-            card: {
-              ...card,
-              collectible_condition: copy.collectible_condition,
-              stat_modifiers: copy.stat_modifiers,
-              copy_kind: accountCopy ? getCopyKind(copy, card.photographer_id) : copy.copy_kind,
-            },
-            owned: true,
-            copyNumber: copies.length > 1 ? index + 1 : undefined,
-            copyTotal: copies.length > 1 ? copies.length : undefined,
-          }
-        })
-      : [{
-        id: card.id,
-        card,
-        owned: ownedIds.has(card.id),
-      }]
+    const copies = (catalogue.data?.copies ?? []).filter((copy) => copy.card_id === card.id)
+    if (copies.length === 0) return [{ id: card.id, card, owned: ownedIds.has(card.id) }]
+    return copies.map((copy, index) => ({
+      id: copy.id,
+      card: {
+        ...card,
+        collectible_condition: copy.collectible_condition,
+        stat_modifiers: copy.stat_modifiers,
+        copy_kind: getCopyKind(copy, card.photographer_id),
+      },
+      owned: true,
+      copyNumber: copies.length > 1 ? index + 1 : undefined,
+      copyTotal: copies.length > 1 ? copies.length : undefined,
+    }))
   }
   const collectedCount = cards.filter((card) => ownedIds.has(card.id)).length
   const progress = cards.length ? collectedCount / cards.length * 100 : 0
-  const catalogueReady = !user || catalogue.isSuccess
-
-  useEffect(() => {
-    if (hasTrackedOpen.current) return
-    hasTrackedOpen.current = true
-    track('collection_opened', { source: 'local-demo' })
-  }, [track])
+  const catalogueReady = catalogue.isSuccess
 
   const isFiltered = filterRarity !== 'all' || filterOwned !== 'all'
 
   return (
     <div className="street-screen collection-screen">
       <StreetPageHeader first="Lost &" accent="Laid" subtitle="Straßenarchiv" />
-      <section className="collection-summary" aria-label="Sammlungsfortschritt und Booster">
+      <section className="collection-summary" aria-label="Sammlungsfortschritt">
         <div className="collection-summary__progress">
           <div className="collection-summary__numbers">
             <span><strong>{catalogueReady ? collectedCount : '–'}</strong><span> / {catalogueReady ? cards.length : '–'}</span></span>
             <span>{catalogueReady ? `${Math.floor(progress)} %` : '–'}</span>
           </div>
-          <div className="collection-progress" role="progressbar" aria-label="Karten gesammelt"
+          <div className="collection-progress" role="progressbar" aria-label="Karten freigeschaltet"
             aria-valuenow={catalogueReady ? collectedCount : undefined} aria-valuemin={0}
             aria-valuemax={cards.length || 1}
-            aria-valuetext={catalogueReady ? `${collectedCount} von ${cards.length} Karten gesammelt` : 'Sammlung noch nicht verfügbar'}>
+            aria-valuetext={catalogueReady ? `${collectedCount} von ${cards.length} Karten freigeschaltet` : 'Sammlung noch nicht verfügbar'}>
             <span style={{ width: `${progress}%` }} />
           </div>
-          <span className="collection-summary__label">gesammelt</span>
+          <span className="collection-summary__label">freigeschaltet</span>
         </div>
-        <Link to="/decks" className="collection-booster-link" aria-label="Decks bauen">
-          <Layers aria-hidden="true" /><span>Decks</span>
-        </Link>
-        <Link to="/boosters" className="collection-booster-link" aria-label="Booster entdecken">
-          <PackageOpen aria-hidden="true" /><span>Booster</span>
+        <Link to="/decks" className="collection-deck-link" aria-label="Dein Deck anpassen">
+          <Layers aria-hidden="true" /><span>Dein Deck</span>
         </Link>
       </section>
-      {user && catalogue.isPending && <p role="status">Deine Sammlung wird geladen …</p>}
-      {user && catalogue.isError && <div role="alert"><p>{errorMessage(catalogue.error)}</p><Button variant="outline" onClick={() => catalogue.refetch()}>Erneut laden</Button></div>}
+      <UnlockButton />
+      {catalogue.isPending && <p role="status">Deine Sammlung wird geladen …</p>}
+      {catalogue.isError && <div role="alert"><p>{errorMessage(catalogue.error)}</p><Button variant="outline" onClick={() => catalogue.refetch()}>Erneut laden</Button></div>}
       <section className="collection-toolbar" aria-label="Sammlung durchsuchen">
         <div className="collection-search-row">
           <Link to="/" className="page-back collection-toolbar__back" aria-label="Zurück zu Home" title="Zurück zu Home">
@@ -227,11 +202,8 @@ export function CollectionPage() {
             {filtered.map((card) => (
               <div key={card.id} className="collection-item">
                 <div className="collection-card">
-                  <button className="collection-card__open" aria-label={`${card.name}, ${ownedIds.has(card.id) ? `${ownedCounts.get(card.id)} Exemplare im Besitz` : 'fehlt noch'} – Details ansehen`}
-                  onClick={() => {
-                    track('card_viewed', { card_id: card.id, rarity: card.rarity })
-                    setSelectedSlides(slidesForCard(card))
-                  }}
+                  <button className="collection-card__open" aria-label={`${card.name}, ${ownedIds.has(card.id) ? (ownedCounts.get(card.id) ?? 0) > 0 ? `${ownedCounts.get(card.id)} Exemplare im Besitz` : 'im Standarddeck' : 'fehlt noch'} – Details ansehen`}
+                  onClick={() => setSelectedSlides(slidesForCard(card))}
                   />
                   {(ownedCounts.get(card.id) ?? 0) > 1 && (
                     <span className="collection-card__quantity" aria-hidden="true">

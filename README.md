@@ -2,7 +2,7 @@
 
 Das einzig wahre Matratzen Quartett. Werde zum Matres Master.
 
-Ein Community-basiertes Multiplayer-Sammelkarten- und Quartettspiel. Fotografiere auf der Straße gefundene Matratzen, sammle virtuelle Karten, handle mit anderen Spielern und kämpfe in Elo-gewerteten Quartett-Duellen!
+Ein Community-basiertes Multiplayer-Sammelkarten- und Quartettspiel. Fotografiere auf der Straße gefundene Matratzen, spiel mit Freunden Quartett und erweitere dein Deck mit jeder Partie um eine Karte.
 
 ---
 
@@ -22,40 +22,59 @@ Ein Community-basiertes Multiplayer-Sammelkarten- und Quartettspiel. Fotografier
 ## ✨ Features
 
 - **🃏 Karten-Sammlung** – Vier Seltenheitsstufen (Gewöhnlich, Selten, Episch, Legendär) mit einzigartigen VFX
-- **📦 Booster-Opening** – Neon-Folienpacks mit Glitch-Übergang und einzeln zerspringenden Kartenhüllen
-- **🤝 Kartenhandel** – Marktplatz + direktes Tauschsystem zwischen Spielern
-- **🏆 Elo-Rangliste** – Verschiedene Ranglisten (Elo, Sammlung, Siege)
-- **🎯 Achievements** – 20+ Erfolge in 6 Kategorien
+- **🎴 Eine Karte pro Partie** – Verdeckt freigeschaltet und zum Aufdecken angetippt
+- **🧩 Erweiterbares Deck** – Das Standarddeck wächst um die eigenen Karten, anpassbar direkt in der Lobby
+- **⚡ Special Actions** – Fünf Aktionen, die man durch den Spielverlauf freischaltet
 - **🛡️ Admin-Panel** – Karten-Review, Community-Reports, User-Management
-- **🔔 Push-Benachrichtigungen** – Echtzeit-Updates für Trades, Kämpfe, Achievements
 - **🌙 Dark Mode** – Gaming-Look, Mobile First
 - **Navigation** – Die Hauptbereiche sind über Home erreichbar. Auf allen Seiten und Unterseiten entfällt der Floating Footer samt reserviertem Leerraum; Safe-Area-Abstände bleiben erhalten.
 
-Alle Unterseiten haben einen einheitlichen, vollständig runden Zurückknopf im violetten Neon-Design, fest unten links und mit Abstand zu den Safe Areas. Er führt direkt zu Home; Home selbst zeigt keinen Zurückknopf. Auf scrollbaren Seiten bleibt am Ende Platz für den Knopf. Die Booster-Ansicht misst ihren Platzbedarf und skaliert bei Bedarf proportional auf die verfügbare dynamische Viewport-Höhe, einschließlich Kartenaufdeckung und Abschlussaktionen. Der Zurückknopf bleibt dabei unskaliert und erreichbar; das horizontale Pack-/Kartenkarussell bleibt bedienbar.
-
-Der Retrowave-Hintergrund der Booster-Bühne reicht auch bei verkleinerter Ansicht und auf breiten Bildschirmen bis zu beiden Bildschirmrändern; nur die Inhalte werden auf den verfügbaren Platz skaliert.
-
-Das gemeinsame Karussell für Boosterpacks und erhaltene Karten nutzt ebenfalls die volle Bildschirmbreite, auch bei aktiver Höhenskalierung. Die mittige Snap-Position bleibt erhalten; seitliche Packs und Karten werden erst am Bildschirmrand statt am eingerückten Inhaltscontainer abgeschnitten.
+Alle Unterseiten haben einen einheitlichen, vollständig runden Zurückknopf im violetten Neon-Design, fest unten links und mit Abstand zu den Safe Areas. Er führt direkt zu Home; Home selbst zeigt keinen Zurückknopf. Auf scrollbaren Seiten bleibt am Ende Platz für den Knopf.
 
 ---
 
-Home priorisiert „Matratze einreichen“ und „Spielen“ in neonumrandeten CTA-Containern, ergänzt durch Sammlungsvorschau und Booster-Kachel. Lokale SVG-Artworks, violett-blaue Glow-Effekte und eine mobileoptimierte Anordnung setzen den Street-Art-/Gaming-Look um. Die dekorativen Karten sind Beispielillustrationen, keine Vorschau des persönlichen Kartenbesitzes; die angezeigte Kartenanzahl stammt aus dem Profil beziehungsweise lokalen Demo-Spielstand. Animationen respektieren die Einstellung für reduzierte Bewegung. Profil, Einstellungen, Benachrichtigungen, Handel, Rangliste, Demo-Shop und berechtigte Administration sind über „Profil & mehr“ erreichbar. Der Kontostand wird auf Home aus dem bestehenden Profil beziehungsweise lokalen Demo-Spielstand angezeigt und verlinkt den Münzen-Shop, nicht zusätzlich global im Footer. Die Booster-Seite verlinkt ebenfalls den bestehenden Münzen-Shop.
+### Core Gameloop
 
-Alle bestehenden Routen bleiben erhalten. „Spielen“ führt weiterhin nach `/training` zum Training ohne Einsatz und ohne Münzen. Es verwendet einen simulierten Gegner; kompetitiver Multiplayer mit dauerhaftem Karteneinsatz ist weiterhin nicht implementiert. Kauf und Öffnung bleiben gemeinsam auf `/boosters`.
+**Spielen → Karte aufdecken → Deck erweitern.** Die Startseite führt nur zu drei Dingen: Spielen, Karte hinzufügen, Sammlung. Es gibt einen Modus: klassisch.
 
-Sammlung und Training übernehmen die Graffiti-Header, dunklen Neonflächen und violett-cyanfarbenen Akzente von Home und Boosters. Das gemeinsame Street-Art-Kartendesign wird in Booster-Drops, Sammlung, Kartendetails und Trainingshand wiederverwendet. Die Sammlung ist als mobile Ansicht auf maximal 480 px begrenzt und zeigt immer zwei Kartenspalten. Statt eines „Street Archive“-Kastens steht direkt unter dem Header eine rahmenlose, kompakte Fortschrittszeile mit Anzahl, Prozentwert und schmalem Balken neben einem mindestens 48 px hohen Booster-Link. Erklärtexte und die zusätzliche Rasterüberschrift entfallen; nur bei aktiver Suche oder Filterung erscheint die Trefferzahl. Screenreader erhalten die Ergebniszahl weiterhin. Fortschritt zählt nur eigene Motive im aktuellen Katalog, nicht mehrere Exemplare desselben Motivs. Suche, Home-Link und ausklappbare Filter bleiben in der daumennahen, Safe-Area-geschützten unteren Werkzeugleiste. Filterzahlen berücksichtigen auch lokale Karten. Kartendetails öffnen als tastaturbedienbarer Dialog. Training bietet Spielregeln und passend gestaltete Runden- und Ergebnisansichten. Beide Seiten verlinken zurück zu Home; Spielregeln und lokale Speicherung bleiben erhalten. Neue Effekte respektieren reduzierte Bewegung.
+**Eine Karte pro Partie.** Jede zu Ende gespielte Partie gegen echte Menschen bringt allen, die bis zum Schluss dabei waren, genau eine Karte, egal ob gewonnen oder verloren. Am Spielende schreibt die Edge Function `game` je Person eine Zeile in `game_rewards`; die Aktion `reward` löst sie auf ein Konto ein (`credit_game_reward`), wiederholte Anfragen liefern dieselbe Karte. Gewürfelt wird die Seltenheit mit 78 / 17 / 4 / 1 % (gewöhnlich / selten / episch / legendär). Karten des Standarddecks fallen nie, noch fehlende Motive zuerst; Doppelte gibt es erst bei vollständiger Sammlung (`private.grant_match_card`). Die Karte gehört sofort zum Konto, das Aufdecken (`UnlockOverlay`, `unlock-store`) ist nur die Show und lässt sich später nachholen. Gäste brauchen ein Konto: Ihr Browser merkt sich die Partien 7 Tage (`pending-rewards.ts`) und löst sie nach der Anmeldung ein.
+
+**Das Deck.** Alle spielen mit dem Standarddeck: den 12 ältesten freigegebenen gewöhnlichen Karten. Eigene Karten (0 bis 12) ersetzen darin die jeweils schwächsten Standardkarten. Bearbeitet wird es per Tipp auf das Deck in der Lobby oder über die Sammlung (`/decks`); jede Änderung speichert sofort über `save_deck`. Zu dritt spielen 8 Karten je Person, zu viert 6, die eigenen zuerst. Die gemeinsamen Regeln stehen in `src/lib/deck.ts`, ausgeteilt wird in `dealHands`; `private.standard_deck` in der Datenbank muss dieselbe Auswahl treffen.
+
+**Abgeschaltet** sind Booster, Münzen, Recycling, Handel, Bot-Training, Rangliste und die Modi „Schnell“, „Sprint“ und „Handkarten“. Die Tabellen und ihre Daten bleiben erhalten; der Zugriff auf die Funktionen ist nur entzogen.
+
+Reihenfolge beim Bereitstellen: Migration `20261228015849_core_gameloop.sql`, Edge Function `game`, Frontend. Tests: `node --test tests/*.mjs`, SQL: `supabase/tests/game_rewards.sql` und `supabase/tests/player_decks.sql`.
 
 Startseite, Einladung, Lobby, Spiel und Ergebnis liegen im Rahmen `PlayScreen` und kommen ohne Scrollen aus: Er ist genau `100dvh` hoch und folgt damit der ein- und ausfahrenden Adressleiste. Flexible Bereiche (Kartenfächer, Arena, Wertezeilen) wachsen und schrumpfen per CSS; passt der Inhalt trotzdem nicht, wird er bis auf 62 % verkleinert. Erst darunter, etwa auf einem Handy im Querformat, lässt er sich ohne sichtbaren Scrollbalken wischen.
 
 Der Spielbildschirm im Mehrspieler-Raum (`GameScreen`) zeigt eine Arena, in der die Karten sichtbar gegeneinander antreten. Zu zweit liegen beide Karten nebeneinander, die gegnerische bis zur Wertewahl verdeckt; ab drei Personen liegen die Gegnerkarten oben und die eigene davor. Die fünf Wertezeilen dienen zugleich der Auswahl und dem Vergleich. Die 3,8 Sekunden der Aufdeckphase laufen in drei Schritten ab (`use-reveal-stage`): umdrehen, Aufprall, Entscheidung. Das ist reine Darstellung; Regeln, Zeiten und verdeckte Stapel bleiben auf dem Server. Bei reduzierter Bewegung erscheint sofort das Ergebnis.
 
-Jede Karte bekommt beim Start eines Mehrspieler-Spiels einen eigenen Zustand: Der Server würfelt je Wert einen Modifikator von −5 bis +5 (`rollCardCopy`), genau wie bei Booster-Exemplaren. Er gilt nur für dieses Spiel, weil Gäste keine eigenen Exemplare besitzen; Katalog und Sammlungen bleiben unverändert. Kürzel und Summe stehen am Kartenfuß, die Änderung je Wert in den Wertezeilen. Ein Tipp auf eine offene Karte öffnet `CardDetailModal` mit Beschreibung, Werten, Zustand und Fundort.
+Wählt gerade jemand anderes, sind die eigenen Werte ausgegraut, und direkt darüber steht mit Schloss, wer auswählt. Unter jedem Namen zeigt ein Lebensbalken, wie nahe jemand am Ausscheiden ist (`src/lib/survival.ts`): ein Segment je Karte der Starthand, grün, ab der Hälfte orange, ab zwei Karten rot mit Totenkopf und Hinweis „Nur noch 2!“ oder „Letzte Karte!“. Test: `node --test tests/survival.test.mjs`.
 
-Eigene Decks (`/decks`, erreichbar über die Sammlung, `DeckBuilder`): Angemeldete stellen je Modus ein Deck aus ihrer Sammlung zusammen (12 Karten, „Schnell“ 8). Jede Karte ist pro Deck nur einmal erlaubt (Primärschlüssel von `deck_cards`), und nur vollständige Decks lassen sich speichern; beides prüft `save_deck`. Zu dritt oder viert passen nicht alle Karten: Dann spielen die stärksten, oder die Auswahl aus der Lobby (Aktion `lineup`, `LineupPicker`). Gäste und alle ohne vollständiges Deck bekommen ein Zufallsdeck ohne legendäre und mit sehr selten epischen Karten (`RANDOM_EPIC_CHANCE`). Die gemeinsamen Regeln stehen in `src/lib/deck.ts`, ausgeteilt wird in `dealHands`. Reihenfolge beim Bereitstellen: Migration, Edge Function, Frontend. SQL-Test: `supabase/tests/player_decks.sql`.
+Die Grundwerte richten sich nach der Seltenheit (`src/lib/card-balance.ts`):
 
-Modus „Handkarten“ (`hand`): Alle halten drei Karten. Wer dran ist, sagt einen Wert an (Aktion `pick`, Phase `laying`), danach legen alle verdeckt eine Karte (Aktion `lay`, 20 Sekunden). Öffentlich ist nur, wer schon gelegt hat. Gewonnene Karten kommen nicht zurück ins Spiel; nach dem letzten Stich gewinnt, wer die meisten Karten hat, bei Gleichstand entscheiden die Stiche. Bleibt der letzte Stich unentschieden, verfällt der Topf. Wer nicht rechtzeitig legt, für den legt der Server die stärkste Karte. Vor dem Frontend muss die Edge Function `game` in der passenden Version bereitgestellt sein. Tests: `node --test tests/quartett-engine.test.mjs tests/game-server.test.mjs`.
+| Seltenheit | Höchster Wert | Summe der fünf Werte |
+|---|---|---|
+| Gewöhnlich | 55–70 | 210–235 |
+| Selten | 75–84 | 230–250 |
+| Episch | 88–94 | 245–265 |
+| Legendär | 100 | 260–280 |
 
-Münzen gibt es nur in Mehrspieler-Spielen gegen echte Menschen: 100 für einen Sieg, 50 für eine Niederlage, 75 bei Unentschieden (`src/lib/rewards.ts`). Das Bot-Training bringt keine Münzen und hat keinen Einsatz mehr. Wer ein Spiel vorzeitig verlässt, bekommt nichts. Am Spielende schreibt die Edge Function `game` je Person eine Zeile in `game_rewards`; gutgeschrieben wird sie nur auf ein Konto, mit der Aktion `reward` und genau einmal (`credit_game_reward`). Gäste sehen auf dem Ergebnisbildschirm, dass sie dafür ein Konto brauchen; ihr Browser merkt sich die Spiele (`pending-rewards.ts`) und löst sie bis zu sieben Tage später nach der Anmeldung ein. Reihenfolge beim Bereitstellen: Migration `20261227110000_game_rewards`, dann Edge Function, dann Frontend. SQL-Test: `supabase/tests/game_rewards.sql`.
+Mit dem Zustand (bis +5) bleiben gewöhnliche Karten so bei höchstens 75 und epische unter 100. Wählt die Moderation oder der Karteneditor eine Seltenheit, rechnet `fitStats` die Werte in diesen Bereich um; ihre Rangfolge bleibt. Unpassende Werte lehnt die Datenbank ab (`private.check_card_balance`). Die Werte vor der Umstellung stehen in `private.card_stats_before_balancing`. Test: `node --test tests/card-balance.test.mjs`.
+
+Jede Karte des Standarddecks bekommt beim Start eines Spiels einen eigenen Zustand: Der Server würfelt je Wert einen Modifikator von −5 bis +5 (`rollCardCopy`), genau wie bei freigeschalteten Exemplaren. Er gilt nur für dieses Spiel; eigene Karten im Deck behalten den Zustand ihres Exemplars. Katalog und Sammlungen bleiben unverändert. Kürzel und Summe stehen am Kartenfuß, die Änderung je Wert in den Wertezeilen. Ein Tipp auf eine offene Karte öffnet `CardDetailModal` mit Beschreibung, Werten, Zustand und Fundort.
+
+Special Actions (`src/lib/specials.ts`, Texte in `special-texts.ts`) schaltet man durch den eigenen Spielverlauf frei:
+
+| Aktion | Freischalten | Wirkung im laufenden Stich |
+|---|---|---|
+| Schutzschild | Selbst 3-mal hintereinander denselben Wert ansagen; Ansagen der anderen dazwischen stören nicht | Bei einer Niederlage bleibt die gespielte Karte. |
+| Matratze wenden | 3 Stiche mit mindestens 25 Punkten Abstand zum Gewinnerwert verlieren, nicht zwingend hintereinander (`WIDE_GAP`) | Der niedrigste Wert gewinnt; zweimal Wenden hebt sich auf. |
+| Sperrmüll | 3 Stiche hintereinander verlieren | Ein Wert +30. Der zweite eigene Sperrmüll der Partie bringt +20, der dritte +10; danach ist er für diese Person verbraucht (`JUNK_BONUS`). |
+| All In | 3 Stiche hintereinander gewinnen | Auch die nächste Karte aller Beteiligten steht auf dem Spiel. |
+| Schöner Schuss | 5 Stiche hintereinander verlieren | Alle Werte der eigenen Karte zählen doppelt. |
+
+Jeder hat höchstens eine Aktion jeder Art auf Vorrat und setzt pro Stich höchstens eine ein. Ein Gleichstand unterbricht Serien. Wer dran ist, spielt sie vor der Ansage. Danach haben die anderen fünf Sekunden zum Reagieren (Phase `reacting`, `REACT_MS`), aber nur, wenn jemand eine Aktion bereit hat. Bei Zeitablauf wird nie eine Aktion eingesetzt. Freigeschaltetes und eingesetzte Aktionen sind für alle sichtbar. Der Server gibt jeder Aktion ein eigenes Zeitfenster (`showAt`) und verlängert das Aufdecken entsprechend (`introMs`, `revealMs`), damit alle die Animationen vollständig sehen. Eine Partie hat nur dann Special Actions, wenn der startende Browser sie kennt (`specials` bei `start`); so bleiben alte Tabs und laufende Spiele heil. Eine Migration ist nicht nötig, aber die Edge Function `game` muss neu bereitgestellt werden: Vorher läuft das Spiel ohne Special Actions weiter. Test: `node --test tests/specials.test.mjs`.
 
 Miniatur und Großansicht verwenden dieselbe `StreetCard`; `CardDetailModal` zeigt sie ohne zusätzlichen Rahmen im Viewport. Der Titel steht mittig über dem Foto. Das Foto behält immer das quadratische Format (1:1) des Zuschnitts, unabhängig von Beschreibung und Werteanzeige. Der Fundort liegt als lesbarer Stempel direkt auf dem Foto; in der Großansicht folgt darunter die Beschreibung. Im Fuß steht der Fotograf. Ein separater Matratzenzustand wird weder erfasst noch gespeichert oder angezeigt; der spielrelevante Zustand der einzelnen Besitzkopie bleibt bestehen. Die Migration `20261024093433_remove_mattress_condition.sql` entfernt das alte Feld aus Karten, Einreichungen und den zugehörigen Schreibfunktionen.
 
@@ -74,32 +93,6 @@ Jedes neu erhaltene Nicht-Editor-Exemplar würfelt für jeden der fünf Quartett
 Editor-Kopien (fest zugewiesene Originale des Spielers) sind ausgenommen: Sie behalten die definierten Basiswerte, haben den eigenen Zustand „Editor“ und werden mit dem Lucide-Flag-Symbol markiert. Das Schloss-Siegel „EDITOR · NICHT HANDELBAR“ und die Handelssperre bleiben bestehen. Creator-Kopien tragen weiterhin ein Creator-Siegel; ihre Werte unterliegen wie bei anderen Nicht-Editor-Exemplaren den Zustandswürfen. Der Katalog priorisiert die eigene Editor-Kopie, dann die Creator-Kopie, sonst das neueste eigene Exemplar. Fehlende Karten sind in Miniatur und Großansicht ausgegraut und zeigen kein Zustandssymbol. Zusätzliche Besitz-/Editor-Hinweise unter den Karten entfallen.
 
 Vor dem aktualisierten Frontend müssen die Migrationen `20261023210031_collectible_card_condition.sql`, `20261023212645_creator_copy_mint.sql` und `20261024004811_collectible_stat_modifiers.sql` angewendet sein. Tests: `node --test tests/card-condition.test.mjs`, Datenbanktest (mit vorhandenem Profil und Kartenmotiv eines Fotografen): `supabase db query --linked --file supabase/tests/collectible_card_condition.sql` (vollständig zurückgerollt).
-
-Der Booster-Header übernimmt den Home-Aufbau: „Frisch von der Straße“ steht einzeilig in der weiß-violetten Straßenschrift Rubik Spray Paint mit Krone über die gesamte verfügbare Headerbreite. Beide Seiten verwenden dieselbe responsive Breitenmessung, auch nach dem Laden der Schrift. Unter dem Titel steht „Neue Ware“; rechts darunter zeigt das Guthaben den Link zum Münzen-Shop. Darunter sind ausschließlich die Boosterpacks sichtbar: äußere und innere Rahmen, separate Beschriftungen, Navigation, Hinweise und Drop-Details entfallen. Preis und Kartenzahl stehen direkt auf der Pack-Folie; Bedienhinweise und Drop-Gewichte bleiben für Screenreader verfügbar.
-
-Die Booster-Bühne führt vom ausgewählten Neon-Folienpack direkt zu verdeckten Karten an derselben Stelle. Vier Packs mit unveränderten Preisen, Kartenzahlen und Drop-Gewichten werden im horizontalen Snap-Karussell angezeigt. Auswahl ist auch durch Antippen eines seitlichen Packs oder per Pfeiltasten möglich; Pos1/Ende springen zum ersten/letzten Pack. Das aktive Pack wird durch erneutes Antippen oder Herunterziehen (mindestens 72 px bei weniger als 45 px seitlicher Abweichung) geöffnet. Erst beim Öffnen werden Münzen abgebucht. Beim Öffnen versinkt das aktive Pack, während die übrigen Packs in Glitch-Segmenten verschwinden. Die zusätzliche radiale Explosion am Schlitz entfällt; Rasterimpulse, Sonnen-/Skyline-Impuls und das kurze Hochschießen der Schlitzstrahlen bleiben erhalten. Die erhaltenen Karten erscheinen zunächst mit der Rückseite im identischen Karussell mit derselben Position, Größe, Abständen und Scroll-/Einrastlogik wie die Packs. Ein seitlicher Tap wählt die Karte aus; erneutes Antippen der mittigen Karte oder Aktivieren per Tastatur deckt nur diese Karte auf. Statt einer Drehung springt die Hülle wie zuvor in zwölf versetzten Glitch-Splittern mit cyan-/pinkfarbenen Kanten und einer Scanlinie auseinander; die Karte poppt darunter innerhalb von 700 ms auf. Bei reduzierter Bewegung erscheint sie sofort ohne Splitter. Aufgedeckte Karten bleiben beim Weiterblättern sichtbar und spielen den Effekt nicht erneut ab; Fortschritt und Abschlussaktionen erscheinen unter beziehungsweise über dem Karussell. Das Street-Art-Kartendesign zeigt Seltenheit, Fundort und alle fünf Quartettwerte; Karten ohne eigenes Foto verwenden ausdrücklich markierte lokale Demo-Art. Karten werden bereits beim Kauf über den bestehenden Demo-Store dauerhaft lokal gespeichert, auch wenn die Seite vor dem Aufdecken verlassen wird. Fehlendes Guthaben wird explizit gemeldet; der Demo-Shop bleibt über das Guthaben im Header erreichbar. Effekte respektieren `prefers-reduced-motion`; Timer werden beim Verlassen bereinigt.
-
-Der abschließende Lichtausstoß dauert 560 ms: Die Strahlspitzen schießen zuerst nach oben, danach lösen sich die Schweife vom Schlitz und holen die Spitzen ein. Die Strahlen bewegen sich weiter nach oben, werden schmaler und transparent, statt zum Schlitz zurückzuschrumpfen. Die responsiven Strahllängen und der gemeinsame Auftakt mit Sonne und Skyline bleiben erhalten.
-
-Das Karussell scrollt normal horizontal mit nativem Einrasten, ohne Kreisbewegung oder Neigung. Horizontales Wischen wird nicht durch die Herunterzieh-Geste blockiert. Größere Abstände zwischen den Pack-Slots schaffen auch auf Mobilgeräten mehr Luft.
-
-An der mittigen Snap-Position liegt ein transparentes Overlay in exakt derselben responsiven Größe wie die Pack-Folie. Sein Glow-Rahmen pulsiert über die Deckkraft und übernimmt die Farbe des ausgewählten Packs. Beim horizontalen Wischen, Nachlaufen und automatischen Einrasten bleibt er ausgeblendet, bis das Pack mittig zur Ruhe kommt; dies gilt auch bei Auswahl per Antippen oder Tastatur. Beim Herunterziehen folgt er der Pack-Folie ohne Verzögerung und verliert proportional zur Versenktiefe an Intensität; an der Grid-Linie wird er wie die Folie abgeschnitten. Abgebrochene Gesten setzen Position und Intensität zurück, beim Öffnen versinkt der Rahmen mit dem Pack. Das Overlay fängt keine Eingaben ab; bei reduzierter Bewegung bleibt sein Puls statisch.
-
-Die Booster-Auswahl steht vor einer aus dem bereitgestellten Retrowave-Wallpaper inspirierten CSS-/SVG-Szene mit gestreifter Sonne, Skyline und leuchtendem Perspektivraster. Der Horizont liegt im unteren Drittel des aktiven Packs; 64 px unter dem Pack liegt eine leuchtende Linie, exakt so breit wie die Pack-Folie. Linie, Lichtschein und Raster verwenden dieselbe violette CSS-Farbe. Die SVG-Rastertiefe wird aus derselben Geometrie berechnet, sodass die Linie genau auf der horizontalen Rasterlinie bei 214 von 400 SVG-Einheiten liegt. Aus dem Schlitz strahlt ausschließlich ein weicher Glow nach oben: Er verwendet denselben nahezu weißen Kern und rosa-violetten Saum wie die Linie, ohne zusätzliche Lichtblasen oder Lichtfläche unterhalb des Schlitzes. Der Glow startet direkt an der Linie mit voller Leuchtkraft, läuft nach oben transparent aus und wächst beim Herunterziehen bis zur vollständigen Versenktiefe weiter. Dabei wird nur seine Transformation verändert, ohne React-Neurendern bei jeder Zeigerbewegung. Die Pack-Folie wird an der Linie geometrisch abgeschnitten, nicht lediglich ausgeblendet. Ab der bestehenden Öffnungsschwelle versinkt sie vollständig im Boden, bevor die verdeckten Karten erscheinen; abgebrochene Gesten setzen den Glow ohne Kauf zurück. Antippen und Tastaturbedienung bleiben erhalten. Auf kleinen Displays folgen Horizont und Linie derselben responsiven Pack-Geometrie; reduzierte Bewegung deaktiviert die Animationen.
-
-Der Retrowave-Glow staffelt einen schmalen, nahezu weißen Leuchtkern, einen engen farbigen Saum und einen breiteren, transparenten Bloom. Am ausgewählten Pack bleiben Kern und Bloom separate Rahmenebenen, damit Folie, Preis und Beschriftung nicht überblendet werden. Bodenlinie und Raster erhalten ebenfalls helle Kerne; der lokale Bloom der Schlitzlinie ist auf die Oberseite begrenzt. Die Sonne kombiniert einen aufgehellten Orange-Rosa-Verlauf mit einem hellen Rand, engem farbigem Saum und breitem Bloom um ihre gesamte gestreifte Silhouette. Die Streifenmaske liegt auf einer inneren Ebene; die drei statischen Drop-Shadows auf dem Elternelement strahlen dadurch auch jenseits der Maske. Der separate radiale Halo bleibt erhalten. Vier zeitversetzte Lichtimpulse laufen auf bestehenden Rasterstrahlen vom Vordergrund zum Horizont, werden dabei kürzer und blenden in der Ferne aus. Die Sonne flackert sanft und unregelmäßig über ihre Deckkraft; sechs dezente Sterne und vier unabhängig beleuchtete Fenstergruppen beleben den Hintergrund. Die Effekte sind rein dekorativ, fangen keine Eingaben ab und verwenden CSS-/SVG-Animationen ohne zusätzliche JavaScript-Animationsschleifen oder animierte Blur-Filter. Bei reduzierter Bewegung bleiben Sonne, Sterne und Fenster statisch; die laufenden Impulse entfallen.
-
-Die Retrowave-Szene trägt eine deutlich sichtbare, monochrome Filmkörnung mit erhöhtem Kontrast und 24 Prozent Deckkraft. Sie liegt ausschließlich über dem Hintergrund, nicht über Packs, Karten oder Bedienelementen. Unregelmäßige Texturversätze wechseln per CSS etwa 17-mal pro Sekunde in harten Schritten und erzeugen krisselndes Filmrauschen ohne fließende Schiebebewegung oder Helligkeitsblitze. Dafür ist keine JavaScript-Animationsschleife nötig; bei reduzierter Bewegung bleibt die Körnung statisch.
-
-Der Home-Header zeigt ein schräges, einzeiliges Logo in Rubik Spray Paint in Weiß/Violett mit Krone über die gesamte Headerbreite. Darunter steht links „Mattress matters“ in kleinerer Impact-Schrift mit derselben Schräglage; Profilmenü und Münzguthaben nutzen rechts den Freiraum unter dem ansteigenden Titel. Der Header ist kompakt gehalten; der Profilbereich liegt bei Überlappungen vor dem Titel. Auf schmalen Displays entfällt der Profiltext zugunsten des Avatars; auf größeren Displays erscheint der bestehende Profilname. Der Header scrollt normal mit dem Inhalt. Schlussphrase, unterer Demo-Hinweis und zusätzliche Profilstatistiken entfallen. Die Aktionsflächen verzichten auf Beschreibungstexte: Einreichen ist die primäre Aktion, Training die sekundäre; auf breiten Displays stehen beide nebeneinander. Sammlung und Booster bilden eine ruhigere zweite Ebene mit zusätzlichem Abstand nach oben. Der Booster hat keinen separaten Titel: Das vergrößerte Pack ragt oben über den Rahmen, bleibt mindestens 20 px von den vorherigen Kacheln entfernt und wird unten exakt am CTA abgeschnitten. Nur der Einreichen-Container erhält einen umlaufenden CSS-Neonrand; bei reduzierter Bewegung bleibt dieser statisch. Kurze Displays dürfen zugunsten lesbarer Inhalte scrollen. **Schrift:** Rubik Spray Paint steht unter der SIL Open Font License 1.1 (frei, auch kommerziell) und wird über `@fontsource/rubik-spray-paint` selbst gehostet; es werden keine Schriften von Drittservern geladen.
-
-Die Sammlung verwendet wie der Booster eine bildbetonte Komposition mit einem größeren dekorativen Kartenfächer und einem unteren CTA „Sammlung ansehen“. Zusätzliche Überschrift und Kartenzähler entfallen auf Home; die Sammlung selbst bleibt unverändert erreichbar.
-
-Auf mobilen Displays sind die äußeren Header-Abstände reduziert und der Profilbereich nach oben versetzt, damit Home bei 414 × 803 px ohne Scrollen passt. Kürzere Displays bleiben scrollbar; Inhalte werden nicht abgeschnitten.
-
-Der Training-Container flackert wie ein defektes Neonschild: unterschiedlich schnelle Fades wechseln mit abrupten Aussetzern und Wiederzündungen, ohne umlaufendes Licht. Bei reduzierter Bewegung bleibt auch dieser Effekt statisch.
-
-Die Wortmarke passt ihre Schriftgröße an die gesamte verfügbare Headerbreite an, inklusive Schräglage. Änderungen der Viewportbreite und nachgeladene Fonts lösen eine neue Messung aus. Krone und Titel teilen dieselbe Rotation.
 
 ## 🏃 Schnellstart
 
@@ -149,7 +142,7 @@ Dokumentation: [Supabase MCP](https://supabase.com/docs/guides/ai-tools/mcp), [V
 
 Über das Profilmenü → „Registrieren“ oder direkt unter `/auth/register` können Nutzer einen Account mit Benutzername, eigener E-Mail-Adresse und Passwort erstellen. Registrierung und Anmeldung (`/auth`) öffnen als Modal über Home, nicht als separate Seite. Home bleibt beim Wechsel zwischen den Dialogen im Hintergrund erhalten. Der Dialog übernimmt Graffiti-Schrift, dunkle Neonflächen und violett-cyanfarbene Akzente der App. Auf kleinen oder niedrigen Displays scrollt der Inhalt innerhalb des Dialogs; Titel und Schließenknopf bleiben erreichbar. Escape, Schließenknopf und Klick auf den Hintergrund führen nach Home zurück. Fokus wird im Modal gehalten und nach dem Schließen zum Profilmenü zurückgegeben. Direkte Auth-Links und Bestätigungslinks bleiben unterstützt. Das Passwort wird zur Kontrolle zweimal eingegeben; Anmeldung und Registrierung sind gegenseitig verlinkt.
 
-Das Profilmenü zeigt Gästen ausschließlich „Anmelden“ und „Registrieren“. Angemeldete Nutzer sehen stattdessen das normale Menü mit Profil, „Meine Einreichungen“, Benachrichtigungen, Handel, Rangliste und Demo-Shop sowie gegebenenfalls Administration. Maßgeblich ist die aktuelle Anmeldung, nicht ein lokal gespeichertes Profil.
+Das Profilmenü zeigt Gästen ausschließlich „Anmelden“ und „Registrieren“. Angemeldete Nutzer sehen stattdessen das normale Menü mit Profil, „Meine Einreichungen“ und Benachrichtigungen sowie gegebenenfalls Administration. Maßgeblich ist die aktuelle Anmeldung, nicht ein lokal gespeichertes Profil.
 
 Bei aktivierter E-Mail-Bestätigung zeigt die App nach dem Absenden eine Bestätigungsansicht mit erneutem Mailversand (60 Sekunden Wartezeit). Der Link in der E-Mail führt nach `/auth` zurück; Supabase übernimmt die Sitzung, anschließend wird das vorhandene Profil geladen. Abgelaufene Links und Auth-Fehler werden angezeigt. Bei ausgeschalteter Bestätigung meldet Supabase neue Nutzer direkt an; die App unterstützt auch diesen Fall. Bereits vorhandene Accounts werden in der Bestätigungsansicht bewusst nicht offengelegt.
 
@@ -236,7 +229,7 @@ Die fünf Spielattribute sind in dieser Reihenfolge **Witterung · Flecken · Am
 | Flecken | Menge, Flächenanteil und Intensität sichtbarer Flecken. Hoch bedeutet viele, große oder intensive Flecken; Muster zählen nicht. Keine Ursachen oder Gesundheitsrisiken erfinden. |
 | Ambiente | Besonderheit der Fundszene: Umgebung, Platzierung und absurde Kombinationen. Keine Bewertung von Fotoqualität oder gefährlichen Fundorten. |
 | Komfort | Wie intakt, eben und gepolstert die Matratze wirkt. Hoch bedeutet bequem wirkend, nicht sauber; kein Anfassen oder Liegetest. |
-| Charakter | Besonderheiten der Matratze selbst: Muster, Form, Konstruktion, ungewöhnliche Reparaturen. Unabhängig von Fundort, Ekel und Booster-Seltenheit. |
+| Charakter | Besonderheiten der Matratze selbst: Muster, Form, Konstruktion, ungewöhnliche Reparaturen. Unabhängig von Fundort, Ekel und Seltenheit. |
 
 Die KI bewertet die Achsen unabhängig anhand der **textlichen Fundangaben**, nicht anhand des Fotos. Fehlende Informationen ergeben vorläufig 50 mit ausdrücklichem Unsicherheitshinweis in der Begründung. Neue Matratzen können durch Komfort oder Charakter überzeugen; Verfall ist kein universeller Bonus. Flecken beweisen keine Verwitterung und senken Komfort nicht automatisch: Witterung erfordert beschriebene Wetterspuren, Komfort bewertet Formstabilität und Polsterung. Die Hinweise im Formular und im KI-Prompt verwenden dieselbe zentrale Attributdefinition.
 
@@ -283,7 +276,7 @@ UPDATE public.profiles SET is_admin = TRUE WHERE username = '<dein Benutzername>
 
 Über **Administration → Einstellungen** kann der Admin später eine allgemeine Stilbeschreibung und freigegebene, anonymisierte WhatsApp-Beispiele ergänzen. Keine vollständigen privaten Chats importieren. Die Stilvorgabe wird an OpenAI gesendet; Änderungen gelten nur für zukünftige KI-Prüfungen.
 
-Angemeldete Spieler sehen in `/collection` den echten freigegebenen Supabase-Katalog und ihren tatsächlichen Besitz, einschließlich der Belohnungskopie. Gäste behalten die lokale Demo-Sammlung. Die übrigen Demo-Spielmodi/Booster bleiben davon getrennt.
+Angemeldete Spieler sehen in `/collection` den echten freigegebenen Supabase-Katalog und ihren tatsächlichen Besitz, einschließlich der Belohnungskopie. Gäste sehen denselben Katalog ohne eigene Karten.
 
 **Validierung:**
 
@@ -323,7 +316,7 @@ Der Editor ermöglicht:
 | Von A zu B wechseln | Genau die verknüpfte Kopie wird A entzogen und B zugeordnet; Favoritenstatus wird zurückgesetzt. |
 | Besitzer leeren | Nur die verknüpfte Kopie wird entfernt; die Karte bleibt im Katalog. |
 
-Andere Kopien derselben Karte, beispielsweise aus Boostern, bleiben bei jedem Besitzerwechsel unverändert. Die verknüpfte Editor-Kopie ist **nicht handelbar**; Datenbankregeln verhindern Verkaufsangebote, das Entfernen der Editor-Verknüpfung durch Spieler und das Einfügen in Tauschgeschäfte. In der Sammlung wird diese Kopie entsprechend gekennzeichnet. Normale Kopien bleiben davon unberührt.
+Andere Kopien derselben Karte, beispielsweise freigeschaltete, bleiben bei jedem Besitzerwechsel unverändert. Die verknüpfte Editor-Kopie ist **nicht handelbar**; Datenbankregeln verhindern Verkaufsangebote, das Entfernen der Editor-Verknüpfung durch Spieler und das Einfügen in Tauschgeschäfte. In der Sammlung wird diese Kopie entsprechend gekennzeichnet. Normale Kopien bleiben davon unberührt.
 
 Die Migrationen `20261017212221_manual_card_editor.sql` und `20261017212724_manual_card_optional_owner.sql` wurden im verknüpften Supabase-Projekt eingerichtet. `manual_card_entries` verknüpft jede manuelle Karte mit einer eindeutigen `user_cards.manual_entry_id`. Der geschützte RPC `save_manual_card` speichert Kartendaten, Besitzwechsel, Sammlungszähler und Benachrichtigungen atomar. Eine Versionsnummer verhindert das Überschreiben parallel bearbeiteter Stände; bei Konflikten den Editor schließen, **Liste neu laden** wählen und den aktuellen Eintrag erneut öffnen. Auch nach unklarem Netzwerkfehler erst den gespeicherten Stand prüfen, statt eine zweite Karte anzulegen.
 
@@ -340,14 +333,6 @@ npm run build
 npm run lint
 ```
 
-### Lokaler Demo-Modus
-
-Die Trainingsseite, Demo-Booster und der Shop-Sandbox-Ablauf funktionieren ohne Authentifizierung und speichern ihren Spielstand unter `matratzen-quartett-demo-game-v1` im Browser. Diese Daten sind keine Supabase-Kontodaten. Das Trainingsduell nutzt einen simulierten Gegner; die Sandbox führt keine Zahlung aus und genehmigte Testvorgänge schreiben keine Münzen gut. Bereits lokal gespeicherte Demo-Funde bleiben in der Gast-Sammlung erhalten; neue Einreichungen benötigen ein Konto und gehen ausschließlich an Supabase.
-
-Die produktive Authentifizierung und Fotoeinreichung verwenden Supabase. Migration 004 ergänzt serverseitig geschützte `claim_daily_reward`- und `open_booster`-RPCs, schützt Profilfortschritt und Sammlungsbesitz vor direkter Client-Manipulation und macht Booster-Anfragen idempotent. Diese Economy-RPCs sind weiterhin nicht an die Demo-Booster-/Trainings-UI angebunden; produktive Coins und Karten werden nicht über lokale Demo-Seiten verändert. KI-Kartengenerierung ist wie oben beschrieben vorbereitet und nach Setzen des OpenAI-Secrets nutzbar. Echter Multiplayer, echte Zahlungen und serverseitige Analytics sind nicht eingerichtet. Es gibt ein Web-App-Manifest, aber keinen Offline-Service-Worker.
-
-Demo-Analytics verwenden das Schema `{ name, at, properties? }`, wobei `properties` nur String-, Zahlen- und Boolean-Werte enthält. Erfasst werden Uploadstart/-abschluss/-fehler, Kartengenerierung und -ansicht, Sammlungsaufruf, Boosteröffnung, Spielstart/-abschluss/-abbruch und Shop-/Sandbox-Aktionen. Die letzten 500 Ereignisse bleiben nur lokal im Browser; sie werden weder an Supabase gesendet noch für Nutzerprofile zusammengeführt. Eine autorisierte, aggregierte Analytics-Schnittstelle für KI-Auswertungen ist noch nicht vorhanden.
-
 ---
 
 ## 📁 Projektstruktur
@@ -358,15 +343,15 @@ src/
 │   ├── ui/           # shadcn/ui Basis-Komponenten
 │   ├── layout/       # Gemeinsames Layout und Profilmenü
 │   ├── cards/        # CardDisplay (mit Rarity-VFX)
-│   ├── booster/      # BoosterOpening (Flip-Animation)
-│   └── trading/      # Trading-Komponenten
+│   ├── deck/         # DeckPanel (Lobby) und DeckBuilder
+│   ├── room/         # Lobby, Spiel und Ergebnis
+│   └── unlock/       # Freigeschaltete Karte aufdecken
 ├── pages/
 │   ├── HomePage.tsx
 │   ├── AuthPage.tsx
-│   ├── BoosterPage.tsx
 │   ├── CollectionPage.tsx
-│   ├── TradingPage.tsx
-│   ├── LeaderboardPage.tsx
+│   ├── DecksPage.tsx
+│   ├── RoomPage.tsx
 │   ├── ProfilePage.tsx
 │   ├── NotificationsPage.tsx
 │   └── AdminPage.tsx
@@ -378,7 +363,7 @@ src/
 │   └── app-store.ts    # Globaler App State
 ├── lib/
 │   ├── supabase.ts     # Supabase Client
-│   └── utils.ts        # Helper-Funktionen (cn, Elo, etc.)
+│   └── utils.ts        # Helper-Funktionen (cn, etc.)
 └── types/
     ├── index.ts         # Domain-Typen
     └── database.ts      # Supabase DB-Typen
@@ -395,31 +380,18 @@ PRD.md                   # Vollständiges Product Requirement Document
 Vollständige Dokumentation: **[PRD.md](./PRD.md)**
 
 Kernentitäten:
-- `profiles` – User-Profile mit Level, XP, Elo, Coins
+- `profiles` – User-Profile
 - `cards` – Matratzen-Karten mit 5 Stats (Witterung, Flecken, Ambiente, Komfort, Charakter)
 - `user_cards` – Sammlungs-Junction-Tabelle
-- `booster_packs` – Konfigurierbare Pack-Typen mit Seltenheitsgewichtung
-- `trade_offers` – Handelsangebote (inkl. Münz-Komponente)
-- `battles` – Elo-gewertete Quartett-Kämpfe
-- `achievements` – 20+ vordefinierte Erfolge
-- `notifications` – In-App + Push-Benachrichtigungen
+- `deck_cards` – Eigene Karten, die das Standarddeck erweitern
+- `game_rooms` / `game_rewards` – Räume und die Karte je beendeter Partie
+- `notifications` – In-App-Benachrichtigungen
 
 ---
 
 ## 🎨 Seltenheits-VFX
 
-Es gibt ausschließlich **Gewöhnlich, Selten, Episch und Legendär**. Die frühere Stufe „Ungewöhnlich“ wird in Karten, Einreichungen, Erfolgen und lokalen Demo-Spielständen mit „Gewöhnlich“ zusammengeführt. Karten-IDs, Besitzkopien, Werte und Fortschritt bleiben erhalten. Die Migration ersetzt auch den Datenbank-Enum und entfernt das alte Booster-Gewicht.
-
-Booster-Gewichte werden zu „Gewöhnlich“ addiert; Chancen auf die drei höheren Stufen, Preise, Kartenzahlen und Garantien bleiben unverändert:
-
-| Pack | Gewöhnlich | Selten | Episch | Legendär |
-|---|---:|---:|---:|---:|
-| Standard | 85 % | 10 % | 4 % | 1 % |
-| Premium | 70 % | 20 % | 8 % | 2 % |
-| Mega | 65 % | 25 % | 8 % | 2 % |
-| Legendary | 20 % | 40 % | 30 % | 10 % |
-
-Die erste Karte im Mega Pack ist weiterhin mindestens selten, im Legendary Pack mindestens episch; die Ziehung erfolgt innerhalb der zulässigen Stufen proportional zu deren Gewichten. Die Datenbankprüfung unter [supabase/tests/rarity.sql](./supabase/tests/rarity.sql) prüft die vier Stufen, Booster-Garantien und idempotente Vergabe mit vollständigem Rollback der Testdaten.
+Es gibt ausschließlich **Gewöhnlich, Selten, Episch und Legendär**. Die frühere Stufe „Ungewöhnlich“ wird in Karten, Einreichungen und Erfolgen mit „Gewöhnlich“ zusammengeführt. Karten-IDs, Besitzkopien, Werte und Fortschritt bleiben erhalten. Die Migration ersetzt auch den Datenbank-Enum.
 
 | Seltenheit | Farbe | Effekt |
 |---|---|---|
@@ -443,6 +415,6 @@ Die erste Karte im Mega Pack ist weiterhin mindestens selten, im Legendary Pack 
 
 ## 📄 Dokumentation
 
-Vollständiges PRD mit allen Spezifikationen: **[PRD.md](./PRD.md)**
+Ursprüngliches PRD: **[PRD.md](./PRD.md)**. Booster, Münzen, Handel, Rangliste und Achievements daraus sind gestrichen; es gilt der Core Gameloop oben.
 
-Enthält: Systemarchitektur, Datenbankschema, API-Endpunkte, Komponenten-Hierarchie, User Flows, Booster-System, Achievement-System, Elo-Rangliste, Handelssystem, Moderationssystem, Sicherheitskonzept, Anti-Cheat, Skalierungsstrategie.
+Enthält: Systemarchitektur, Datenbankschema, API-Endpunkte, Komponenten-Hierarchie, User Flows, Moderationssystem, Sicherheitskonzept, Anti-Cheat, Skalierungsstrategie.

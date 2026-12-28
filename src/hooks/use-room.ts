@@ -2,12 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { supabase } from '@/lib/supabase'
 import { callGame, GameApiError, sendAway, type GameCall as AnyGameCall } from '@/lib/game-api'
-import type { ModeId, RoomSettings } from '@/lib/game-config'
 import {
-  ROOM_BROADCAST_EVENT, ROOM_CHANNEL_PREFIX, type GameResponse, type Lineup, type PublicPlayer, type PublicRoom, type RoomBroadcast,
+  ROOM_BROADCAST_EVENT, ROOM_CHANNEL_PREFIX, type GameResponse, type PublicPlayer, type PublicRoom, type RoomBroadcast,
 } from '@/lib/game-protocol'
 import { MAX_PLAYERS, type StatKey } from '@/lib/quartett-engine'
 import { getPlayerId } from '@/lib/room'
+import type { SpecialId } from '@/lib/specials'
 import { toast } from '@/hooks/use-toast'
 import type { Card } from '@/types'
 
@@ -25,12 +25,10 @@ export interface RoomMember extends PublicPlayer {
   host: boolean
 }
 
-/** The own cards, which only this player may see. `cards` is filled in hand mode. */
+/** The own top card, which only this player may see. */
 interface PrivateHand {
   round: number
   card: Card | null
-  cards: Card[]
-  laidCardId: string | null
 }
 
 export type RoomStatus = 'connecting' | 'connected' | 'error'
@@ -43,7 +41,6 @@ export function useRoom(code: string, { joined, name }: { joined: boolean; name:
   const me = useMemo(() => getPlayerId(), [])
   const [room, setRoom] = useState<PublicRoom | null>(null)
   const [hand, setHand] = useState<PrivateHand | null>(null)
-  const [lineup, setLineup] = useState<Lineup | null>(null)
   const [online, setOnline] = useState<ReadonlySet<string>>(() => new Set())
   const [status, setStatus] = useState<RoomStatus>('connecting')
   const [connection, setConnection] = useState(0)
@@ -68,16 +65,10 @@ export function useRoom(code: string, { joined, name }: { joined: boolean; name:
   }, [])
 
   const takeHand = useCallback((response: GameResponse) => {
-    if (response.lineup !== undefined) setLineup(response.lineup)
     const round = response.room.game?.round
-    if (round === undefined || (response.hand === undefined && response.handCards === undefined)) return
-    // An older answer may arrive late: never go back a round or forget a card that was already laid.
-    setHand((current) => current && current.round > round && current.round === roomRef.current?.game?.round ? current : {
-      round,
-      card: response.hand ?? null,
-      cards: response.handCards ?? [],
-      laidCardId: response.laidCardId ?? (current?.round === round ? current.laidCardId : null),
-    })
+    if (round === undefined || response.hand === undefined) return
+    // An older answer may arrive late: never go back a round.
+    setHand((current) => current && current.round > round && current.round === roomRef.current?.game?.round ? current : { round, card: response.hand ?? null })
   }, [])
 
   const send = useCallback(async (call: GameCall, { quiet = false } = {}): Promise<GameResponse | null> => {
@@ -190,14 +181,14 @@ export function useRoom(code: string, { joined, name }: { joined: boolean; name:
 
   // Fetch the own cards once per round.
   useEffect(() => {
-    if (!joined || !game || (game.phase !== 'playing' && game.phase !== 'laying') || !seatedInGame) return
+    if (!joined || !game || (game.phase !== 'playing' && game.phase !== 'reacting') || !seatedInGame) return
     if (hand?.round === game.round || handRoundRef.current === game.round) return
     handRoundRef.current = game.round
     void send({ action: 'sync', code }, { quiet: true })
   }, [joined, game, seatedInGame, hand?.round, code, send])
 
   // The server has no clock of its own: when a timer runs out, one client asks it to move on.
-  const deadline = game?.phase === 'reveal' ? game.revealEndsAt : game?.phase === 'playing' || game?.phase === 'laying' ? game.turnEndsAt : null
+  const deadline = game?.phase === 'reveal' ? game.revealEndsAt : game?.phase === 'playing' || game?.phase === 'reacting' ? game.turnEndsAt : null
   const tickSlot = useMemo(() => {
     if (!game || !room) return 0
     const watchers = [...game.seats, ...room.players.map((player) => player.id).filter((id) => !game.seats.includes(id))]
@@ -225,15 +216,18 @@ export function useRoom(code: string, { joined, name }: { joined: boolean; name:
     void run('pick', { action: 'pick', code, stat, round: game.round })
   }, [game, me, busy, run, code])
 
-  const lay = useCallback((cardId: string) => {
-    if (!game || game.phase !== 'laying' || busy === 'lay') return
-    void run('lay', { action: 'lay', code, cardId, round: game.round })
+  const playSpecial = useCallback((special: SpecialId, stat?: StatKey) => {
+    if (!game || busy === 'special') return
+    void run('special', { action: 'special', code, special, stat, round: game.round })
   }, [game, busy, run, code])
 
-  const startGame = useCallback(() => run('start', { action: 'start', code }), [run, code])
+  const pass = useCallback(() => {
+    if (!game || game.phase !== 'reacting' || busy === 'pass') return
+    void run('pass', { action: 'pass', code, round: game.round })
+  }, [game, busy, run, code])
+
+  const startGame = useCallback(() => run('start', { action: 'start', code, specials: true }), [run, code])
   const rematch = useCallback(() => run('rematch', { action: 'rematch', code }), [run, code])
-  const updateSettings = useCallback((settings: Partial<RoomSettings>) => run('settings', { action: 'settings', code, settings }), [run, code])
-  const saveLineup = useCallback((mode: ModeId, cardIds: string[]) => run('lineup', { action: 'lineup', code, mode, cardIds }), [run, code])
   const leave = useCallback(async () => {
     await callGame({ action: 'leave', code }).catch(() => undefined)
   }, [code])
@@ -256,10 +250,6 @@ export function useRoom(code: string, { joined, name }: { joined: boolean; name:
     room,
     game,
     hand: game && hand?.round === game.round ? hand.card : null,
-    /** Hand mode. Until the new hand has arrived, the old one stays visible but is not playable. */
-    handCards: hand?.cards ?? [],
-    handReady: !!game && hand?.round === game.round,
-    laidCardId: hand?.laidCardId ?? null,
     members,
     seated: members.slice(0, MAX_PLAYERS),
     waiting: members.slice(MAX_PLAYERS),
@@ -270,17 +260,14 @@ export function useRoom(code: string, { joined, name }: { joined: boolean; name:
     clockOffset,
     starting: busy === 'start',
     picking: busy === 'pick',
-    laying: busy === 'lay',
+    /** A Special Action or a pass is on its way. */
+    reacting: busy === 'special' || busy === 'pass',
     rematching: busy === 'rematch',
-    savingSettings: busy === 'settings',
     startGame,
     pick,
-    lay,
+    playSpecial,
+    pass,
     rematch,
-    updateSettings,
-    /** Which cards of the own deck play with three or four players. */
-    lineup,
-    saveLineup,
     leave,
   }
 }

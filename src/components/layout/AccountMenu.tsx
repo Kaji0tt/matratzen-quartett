@@ -2,7 +2,7 @@ import { useCallback, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 import * as Avatar from '@radix-ui/react-avatar'
-import { ArrowLeftRight, Bell, ChevronDown, Shield, Store, Trophy, User, Camera, SquarePen, Crown } from 'lucide-react'
+import { Bell, ChevronDown, Shield, User, Camera, SquarePen, Crown } from 'lucide-react'
 import { useAuthStore } from '@/store/auth-store'
 import { useAppStore } from '@/store/app-store'
 import { cn } from '@/lib/utils'
@@ -32,17 +32,11 @@ export function AccountMenu() {
     updateScrollHint()
   }, [updateScrollHint])
 
-  const xpProgress = profile && profile.xp_to_next_level > 0
-    ? Math.min(100, (profile.xp / profile.xp_to_next_level) * 100)
-    : 0
   const items = user
     ? [
-      { href: '/profile', label: 'Profil & Einstellungen', icon: User },
+      { href: '/profile', label: 'Profil', icon: User },
       { href: '/submissions', label: 'Meine Einreichungen', icon: Camera },
       { href: '/notifications', label: 'Benachrichtigungen', icon: Bell },
-      { href: '/trading', label: 'Handel', icon: ArrowLeftRight },
-      { href: '/leaderboard', label: 'Rangliste', icon: Trophy },
-      { href: '/shop', label: 'Shop (Demo)', icon: Store },
     ]
     : [
       { href: '/auth', label: 'Anmelden', icon: User },
@@ -60,7 +54,6 @@ export function AccountMenu() {
                 {profile ? profile.username.charAt(0).toUpperCase() : <User aria-hidden="true" className="h-6 w-6" />}
               </Avatar.Fallback>
             </Avatar.Root>
-            {profile && <span className="absolute -bottom-1 right-0 rounded-full border border-purple-300/60 bg-purple-950 px-1 text-[10px] text-purple-100" aria-label={`Level ${profile.level}`}>{profile.level}</span>}
           </span>
           <span className="min-w-0">
             <span className="block truncate text-sm font-semibold text-white">{profile?.username ?? 'Willkommen'}</span>
@@ -85,11 +78,6 @@ export function AccountMenu() {
                 <span className="account-menu-player__details">
                   <span className="account-menu-player__eyebrow"><Crown aria-hidden="true" /> SPIELERKARTE</span>
                   <span className="account-menu-player__name">{profile.username}</span>
-                  <span className="account-menu-player__level">LEVEL {profile.level}</span>
-                  <span className="account-menu-player__xp" role="progressbar" aria-label="Fortschritt bis zum nächsten Level" aria-valuemin={0} aria-valuemax={profile.xp_to_next_level} aria-valuenow={Math.min(profile.xp, profile.xp_to_next_level)}>
-                    <span style={{ width: `${xpProgress}%` }} />
-                  </span>
-                  <span className="account-menu-player__xp-label">{profile.xp.toLocaleString('de-DE')} / {profile.xp_to_next_level.toLocaleString('de-DE')} XP</span>
                 </span>
               </>
             ) : (

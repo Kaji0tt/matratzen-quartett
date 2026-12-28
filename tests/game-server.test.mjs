@@ -1,16 +1,21 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  applyAction, catchUp, createRoom, dealHands, GameError, gameRewards, handFor, parseRequest, privateView, publicRoom, turnDeadline,
+  applyAction, catchUp, createRoom, dealHands, GameError, gameRewards, handFor, parseRequest, publicRoom, turnDeadline,
 } from '../supabase/functions/game/logic.ts'
+import { catalogueCard } from './helpers/cards.mjs'
 import { conditionForModifierTotal } from '../src/lib/card-condition.ts'
-import { DEMO_CARDS } from '../src/lib/demo-cards.ts'
-import { LAY_MS, REVEAL_MS, TURN_MS } from '../src/lib/quartett-engine.ts'
+import { buildDeck, cardsPerPlayer, standardDeck } from '../src/lib/deck.ts'
+import { REVEAL_MS, TURN_MS } from '../src/lib/quartett-engine.ts'
 
 const HOST = { id: '11111111-1111-4111-8111-111111111111', token: 'a'.repeat(64), hash: 'hash-host' }
 const GUEST = { id: '22222222-2222-4222-8222-222222222222', token: 'b'.repeat(64), hash: 'hash-guest' }
-// Eight distinct cards, like a small approved catalogue. One is legendary, so random decks hold seven.
-const deck = Array.from({ length: 8 }, (_, index) => ({ ...DEMO_CARDS[index % DEMO_CARDS.length], id: `card-${index}` }))
+// The twelve oldest common cards are the standard deck; newer or rarer ones only come in as own cards.
+const standard = Array.from({ length: 12 }, (_, index) => catalogueCard(`std-${index}`, { value: 40 + index, day: index + 1 }))
+const finds = Array.from({ length: 14 }, (_, index) => catalogueCard(`find-${index}`, { value: 60 + index, day: 40 + index, rarity: ['common', 'rare', 'epic', 'legendary'][index % 4] }))
+const deck = [...finds, ...standard]
+const motif = (card) => card.id.replace(/^\d-/, '')
+const ids = (cards) => cards.map(motif).sort()
 const noShuffle = () => 0.999999
 
 function act(room, request, context) {
@@ -47,15 +52,14 @@ test('a seat can only be used with its own token', () => {
   )
 })
 
-test('only the host changes settings and starts; the public view hides piles and tokens', () => {
+test('only the host starts; the public view hides piles and tokens', () => {
   const room = lobby()
-  assert.throws(() => act(room, { action: 'settings', code: 'MQ7K2', playerId: GUEST.id, token: GUEST.token, settings: { mode: 'sprint' } }, { tokenHash: GUEST.hash }), GameError)
   assert.throws(() => act(room, { action: 'start', code: 'MQ7K2', playerId: GUEST.id, token: GUEST.token }, { tokenHash: GUEST.hash, deck }), GameError)
   const game = started()
   const view = publicRoom(game)
   const text = JSON.stringify(view)
   assert.ok(!text.includes('piles') && !text.includes('tokenHash') && !text.includes(HOST.hash))
-  assert.equal(view.game.counts[HOST.id] + view.game.counts[GUEST.id], 14)
+  assert.equal(view.game.counts[HOST.id] + view.game.counts[GUEST.id], 24)
   assert.ok(handFor(game, game.game.activeId))
   assert.equal(handFor(game, '33333333-3333-4333-8333-333333333333'), undefined)
 })
@@ -116,121 +120,66 @@ test('every dealt card gets a condition whose modifiers match it', () => {
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
   const { game } = act(lobby(), { action: 'start', code: 'MQ7K2', playerId: HOST.id, token: HOST.token }, { tokenHash: HOST.hash, deck, random }).room
   const cards = Object.values(game.cards)
-  assert.equal(cards.length, 14)
+  assert.equal(cards.length, 24)
   assert.ok(new Set(cards.map((card) => JSON.stringify(card.stat_modifiers))).size > 1)
   for (const card of cards) {
     const total = Object.values(card.stat_modifiers).reduce((sum, value) => sum + value, 0)
     assert.equal(card.collectible_condition, conditionForModifierTotal(total))
   }
-  assert.equal(deck[0].stat_modifiers, undefined, 'the catalogue card stays untouched')
+  assert.equal(standard[0].stat_modifiers, undefined, 'the catalogue card stays untouched')
 })
 
-test('hand mode over the wire: nobody sees what the others hold or laid', () => {
-  const call = (who, rest) => [{ code: 'MQ7K2', playerId: who.id, token: who.token, ...rest }, { tokenHash: who.hash }]
-  let room = act(lobby(), ...call(HOST, { action: 'settings', settings: { mode: 'hand' } })).room
-  room = applyAction(room, call(HOST, { action: 'start' })[0], { now: 1_000, random: noShuffle, tokenHash: HOST.hash, deck }).room
-  const active = room.game.activeId === HOST.id ? HOST : GUEST
-  const other = active === HOST ? GUEST : HOST
-  assert.equal(privateView(room, active.id).handCards.length, 3)
-  assert.equal(privateView(room, active.id).hand, undefined)
-
-  room = act(room, ...call(active, { action: 'pick', stat: 'komfort', round: 1 })).room
-  assert.equal(publicRoom(room).game.phase, 'laying')
-  assert.equal(publicRoom(room).game.handMode.stat, 'komfort')
-  const secret = privateView(room, active.id).handCards[1].id
-  assert.throws(() => act(room, ...call(other, { action: 'lay', cardId: secret, round: 1 })), GameError)
-  room = act(room, ...call(active, { action: 'lay', cardId: secret, round: 1 })).room
-  assert.deepEqual(publicRoom(room).game.handMode.laid, [active.id])
-  assert.ok(!JSON.stringify(publicRoom(room)).includes(secret))
-  assert.equal(privateView(room, active.id).laidCardId, secret)
-  assert.equal(privateView(room, other.id).laidCardId, null)
-  assert.equal(act(room, ...call(active, { action: 'lay', cardId: secret, round: 1 })).changed, false)
-
-  // The other one is away: their card is laid for them after the short wait.
-  const away = room.players.map((player) => player.id === other.id ? { ...player, away: true } : player)
-  assert.equal(turnDeadline(room.game, room.players), 1_000 + LAY_MS)
-  assert.equal(turnDeadline(room.game, away), 1_000 + 2_500)
-  assert.equal(catchUp(room.game, away, 1_000 + 2_500).phase, 'reveal')
-  assert.throws(() => parseRequest({ action: 'lay', code: 'MQ7K2', playerId: HOST.id, token: HOST.token, cardId: 'a b', round: 1 }), GameError)
-})
-
-test('rewards: 100 for the winner, 50 for losing, 75 for a shared win, nothing for leaving', () => {
+test('one card for everyone who stayed, won or lost, and only at the end', () => {
   const gameId = '33333333-3333-4333-8333-333333333333'
-  const started = act(lobby(), { action: 'start', code: 'MQ7K2', playerId: HOST.id, token: HOST.token }, { tokenHash: HOST.hash, deck, gameId }).room
-  assert.equal(started.game.id, gameId)
-  assert.deepEqual(gameRewards(started), [], 'nothing before the end')
-  const piles = (host, guest) => ({ [HOST.id]: started.game.piles[HOST.id].slice(0, host), [GUEST.id]: started.game.piles[GUEST.id].slice(0, guest) })
-  const finished = (host, guest, players = started.players) => ({ ...started, players, game: { ...started.game, phase: 'finished', ranking: [HOST.id, GUEST.id], piles: piles(host, guest) } })
-  const amounts = (room) => Object.fromEntries(gameRewards(room).map((row) => [row.player_id, row.amount]))
-  assert.deepEqual(amounts(finished(3, 1)), { [HOST.id]: 100, [GUEST.id]: 50 })
-  assert.deepEqual(amounts(finished(2, 2)), { [HOST.id]: 75, [GUEST.id]: 75 })
-  assert.deepEqual(amounts(finished(3, 1, started.players.map((player) => player.id === GUEST.id ? { ...player, left: true } : player))), { [HOST.id]: 100 })
-  assert.equal(gameRewards(finished(3, 1))[0].token_hash, HOST.hash)
-  assert.deepEqual(gameRewards({ ...finished(3, 1), game: { ...finished(3, 1).game, id: undefined } }), [], 'games from before the update')
+  const running = act(lobby(), { action: 'start', code: 'MQ7K2', playerId: HOST.id, token: HOST.token }, { tokenHash: HOST.hash, deck, gameId }).room
+  assert.equal(running.game.id, gameId)
+  assert.deepEqual(gameRewards(running), [], 'nothing before the end')
+  const finished = { ...running, game: { ...running.game, phase: 'finished', ranking: [HOST.id, GUEST.id] } }
+  assert.deepEqual(gameRewards(finished), [HOST, GUEST].map((player) => ({ game_id: gameId, player_id: player.id, token_hash: player.hash })))
+  const left = finished.players.map((player) => player.id === GUEST.id ? { ...player, left: true } : player)
+  assert.deepEqual(gameRewards({ ...finished, players: left }).map((row) => row.player_id), [HOST.id])
   assert.throws(() => parseRequest({ action: 'reward', code: 'MQ7K2', playerId: HOST.id, token: HOST.token, gameId: 'x' }), GameError)
 })
 
-const motif = (card) => (card.id ?? card).replace(/^\d-/, '')
-const strong = (card, value) => ({ ...card, stats: Object.fromEntries(Object.keys(card.stats).map((key) => [key, value])), stat_modifiers: undefined })
-const RARITIES = [...Array(16).fill('common'), ...Array(6).fill('rare'), ...Array(5).fill('epic'), 'legendary', 'legendary']
-const catalogue = RARITIES.map((rarity, index) => ({ ...strong(DEMO_CARDS[0], 40 + index), id: `card-${index}`, rarity }))
+test('the standard deck is the twelve oldest common cards, whatever is found later', () => {
+  assert.deepEqual(ids(standardDeck(deck)), ids(standard))
+  assert.deepEqual(ids(standardDeck([...deck].reverse())), ids(standard))
+  assert.ok(standardDeck(finds).every((card) => card.rarity !== 'legendary'), 'a tiny catalogue is filled up, but never with legendary cards')
+})
 
-test('random decks: no repeats, never legendary, very rarely epic', () => {
-  let seed = 11
-  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
-  let epic = 0
-  let total = 0
-  for (let run = 0; run < 1500; run += 1) {
-    const seats = ['a', 'b', 'c', 'd'].slice(0, 2 + run % 3)
-    // An incomplete deck does not count: a plays with the random deck as well.
-    const hands = dealHands(seats, catalogue, { a: catalogue.slice(16, 27) }, {}, 'classic', random)
-    for (const id of seats) {
-      assert.equal(hands[id].length, 24 / seats.length)
-      assert.equal(new Set(hands[id].map(motif)).size, 24 / seats.length)
-      assert.ok(hands[id].every((card) => card.rarity !== 'legendary' && card.stat_modifiers))
-      epic += hands[id].filter((card) => card.rarity === 'epic').length
-      total += hands[id].length
-    }
+test('own cards replace the weakest standard cards', () => {
+  const { own, standard: rest } = buildDeck([finds[0], finds[3], finds[0], standard[5]], standard)
+  assert.deepEqual(own.map((card) => card.id), ['find-3', 'find-0'], 'strongest first, no doubles, no standard card twice')
+  assert.equal(rest.length, 10)
+  assert.ok(!ids(rest).includes('std-0') && !ids(rest).includes('std-1'))
+  assert.deepEqual([2, 3, 4].map(cardsPerPlayer), [12, 8, 6])
+})
+
+test('dealing: guests get the standard deck, own cards join it and keep their condition', () => {
+  const seats = ['a', 'b', 'c', 'd']
+  const mine = finds.slice(0, 3).map((card) => ({ ...card, collectible_condition: 'mint', stat_modifiers: { witterung: 5, flecken: 5, ambiente: 5, komfort: 5, charakter: 5 } }))
+  for (const players of [2, 3, 4]) {
+    const hands = dealHands(seats.slice(0, players), deck, { a: mine }, Math.random)
+    const count = 24 / players
+    assert.deepEqual(ids(hands.a), ids([...mine, ...standard.slice(-(count - 3))]))
+    assert.deepEqual(ids(hands.b), ids(standard.slice(-count)))
     assert.equal(new Set(Object.values(hands).flat().map((card) => card.id)).size, 24)
+    assert.ok(hands.a.filter((card) => motif(card).startsWith('find')).every((card) => card.collectible_condition === 'mint'))
+    assert.ok(Object.values(hands).flat().every((card) => card.stat_modifiers))
   }
-  assert.ok(epic > 0 && epic / total < 0.02, `epic share ${epic / total}`)
+  const full = dealHands(['a', 'b'], deck, { a: finds.slice(0, 12) }, Math.random)
+  assert.deepEqual(ids(full.a), ids(finds.slice(0, 12)))
 })
 
-test('complete decks play in full, with more players the strongest or the chosen cards', () => {
-  const deck12 = catalogue.slice(16, 28)
-  const ids = (cards) => cards.map(motif).sort()
-  const deal = (seats, lineups = {}, mode = 'classic', decks = { a: deck12 }) => dealHands(seats, catalogue, decks, lineups, mode, Math.random)
-  assert.deepEqual(ids(deal(['a', 'b']).a), ids(deck12))
-  assert.deepEqual(ids(deal(['a', 'b', 'c']).a), ids(deck12.slice(4)))
-  assert.deepEqual(ids(deal(['a', 'b', 'c', 'd']).a), ids(deck12.slice(6)))
-  const chosen = deck12.slice(0, 6).map((card) => card.id)
-  assert.deepEqual(ids(deal(['a', 'b', 'c', 'd'], { a: chosen }).a), ids(deck12.slice(0, 6)))
-  // One player fewer than when choosing: the strongest of the rest join. Foreign ids are ignored.
-  assert.deepEqual(ids(deal(['a', 'b', 'c'], { a: [...chosen, 'card-0'] }).a), ids([...deck12.slice(0, 6), ...deck12.slice(10)]))
-  assert.equal(deal(['a', 'b', 'c'], {}, 'quick', { a: deck12.slice(0, 8), b: deck12.slice(0, 8) }).b.length, 5)
-})
-
-test('the lineup is saved per player and mode, and neither it nor the account is public', () => {
+test('the account behind a seat is never public, and signing out drops the own cards', () => {
   const userId = '44444444-4444-4444-8444-444444444444'
-  const THIRD = { id: '33333333-3333-4333-8333-333333333333', token: 'c'.repeat(64), hash: 'hash-third' }
-  let room = createRoom('MQ7K2', { id: HOST.id, name: 'Ana', tokenHash: HOST.hash, userId }, 0)
-  for (const player of [GUEST, THIRD]) room = act(room, { action: 'join', code: 'MQ7K2', playerId: player.id, token: player.token, name: 'Ben' }, { tokenHash: player.hash }).room
-  assert.equal(room.players[1].userId, null)
-  const cardIds = catalogue.slice(16, 24).map((card) => card.id)
-  const call = { action: 'lineup', code: 'MQ7K2', playerId: HOST.id, token: HOST.token, mode: 'hand', cardIds }
-  for (const bad of [{ mode: 'toString' }, { cardIds: [cardIds[0], cardIds[0]] }, { cardIds: Array(13).fill(0).map((_, i) => `c${i}`) }, { cardIds: ['<b>'] }]) assert.throws(() => parseRequest({ ...call, ...bad }), GameError)
-  room = act(room, parseRequest(call), { tokenHash: HOST.hash }).room
-  assert.deepEqual(privateView(room, HOST.id).lineup, { mode: 'hand', cardIds })
-  assert.equal(privateView(room, GUEST.id).lineup, null)
-  assert.ok(!JSON.stringify(publicRoom(room)).includes(cardIds[0]))
-  for (const mode of ['classic', 'sprint', 'hand']) {
-    const { room: running } = act({ ...room, settings: { mode } }, { action: 'start', code: 'MQ7K2', playerId: HOST.id, token: HOST.token }, { tokenHash: HOST.hash, deck: catalogue, playerDecks: { [HOST.id]: catalogue.slice(16, 28) } })
-    const expected = mode === 'hand' ? cardIds : catalogue.slice(20, 28).map((card) => card.id)
-    assert.deepEqual(running.game.piles[HOST.id].map(motif).sort(), [...expected].sort())
-    assert.equal(running.game.piles[GUEST.id].length, 8)
-    assert.ok(!JSON.stringify(publicRoom(running)).includes(userId))
-    assert.throws(() => act(running, parseRequest(call), { tokenHash: HOST.hash }), GameError)
-  }
+  const room = createRoom('MQ7K2', { id: HOST.id, name: 'Ana', tokenHash: HOST.hash, userId }, 0)
+  assert.ok(!JSON.stringify(publicRoom(room)).includes(userId))
   const back = act(room, { action: 'join', code: 'MQ7K2', playerId: HOST.id, token: HOST.token, name: 'Ana' }, { tokenHash: HOST.hash, userId: null }).room
-  assert.equal(back.players[0].userId, null, 'signing out drops the own deck')
+  assert.equal(back.players[0].userId, null)
+})
+
+test('the removed actions are gone', () => {
+  const base = { code: 'MQ7K2', playerId: HOST.id, token: HOST.token }
+  for (const action of ['settings', 'lineup', 'lay']) assert.throws(() => parseRequest({ ...base, action }), GameError)
 })

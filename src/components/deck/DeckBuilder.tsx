@@ -1,109 +1,110 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, Check, Layers, Loader2, PackageOpen, Save } from 'lucide-react'
+import { ArrowLeft, Camera, Check, Loader2, LockKeyhole, Minus, Swords } from 'lucide-react'
 import { CardDetailModal } from '@/components/cards/CardDetailModal'
 import { DeckTile } from '@/components/deck/DeckTile'
-import { useDecks } from '@/hooks/use-decks'
+import { UnlockButton } from '@/components/unlock/UnlockButton'
+import { useDeck } from '@/hooks/use-deck'
 import { toast } from '@/hooks/use-toast'
-import { MODE_ORDER, MODES, playerDeckSize, type ModeId } from '@/lib/game-config'
+import { cardStrength } from '@/lib/deck'
+import { DECK_SIZE } from '@/lib/game-config'
 import { errorMessage } from '@/lib/submissions'
 import type { Card } from '@/types'
 
-/** Builds one deck per game mode from the own collection. Only complete decks can be saved. */
-export function DeckBuilder({ onClose, backLabel }: {
+/** Locked cards shown as silhouettes; the rest is only counted. */
+const SHOWN_LOCKED = 3
+
+/** The standard deck everyone has, extended by own cards. A tap swaps them in and out, changes are saved at once. */
+export function DeckBuilder({ onClose, backLabel, inLobby = false }: {
   onClose: () => void
   backLabel: string
+  /** At the table, leaving for the camera is not offered. */
+  inLobby?: boolean
 }) {
-  const [mode, setMode] = useState<ModeId>('classic')
   const [detail, setDetail] = useState<Card | null>(null)
-  const decks = useDecks()
-  const size = playerDeckSize(mode)
-  const ids = decks.deck(mode)
-  const full = ids.length >= size
-  const missing = size - ids.length
-  const dirty = decks.isDirty(mode)
-  const back = <button type="button" className="page-back deck-bar__back" aria-label={backLabel} title={backLabel} onClick={onClose}><ArrowLeft aria-hidden="true" /></button>
+  const deck = useDeck()
+  const { own, standard } = deck.lineup()
+  const bench = deck.owned.filter((card) => !deck.ids.includes(card.id))
+  const weakest = standard[standard.length - 1] as Card | undefined
 
-  const tap = (card: Card) => {
-    if (full && !ids.includes(card.id)) {
-      toast({ title: 'Dein Deck ist voll', description: 'Nimm zuerst eine andere Karte heraus.' })
-      return
-    }
-    decks.toggle(mode, card.id)
+  const add = (card: Card) => {
+    if (!deck.toggle(card.id)) toast({ title: 'Dein Deck ist voll', description: 'Nimm zuerst eine andere eigene Karte heraus.' })
   }
 
-  const save = () => decks.save.mutate(mode, {
-    onSuccess: () => toast({ title: `Deck für „${MODES[mode].label}“ gespeichert` }),
-    onError: (error: unknown) => toast({ title: 'Deck nicht gespeichert', description: errorMessage(error), variant: 'destructive' }),
-  })
+  const bar = (
+    <div className="deck-bar">
+      <button type="button" className="page-back deck-bar__back" aria-label={backLabel} title={backLabel} onClick={onClose}><ArrowLeft aria-hidden="true" /></button>
+      <button type="button" className="deck-button deck-button--main" onClick={onClose}>
+        {deck.saving ? <Loader2 className="play-spinner" aria-hidden="true" /> : <Check aria-hidden="true" />}Fertig
+      </button>
+    </div>
+  )
 
-  if (!decks.signedIn) {
-    return (
-      <>
-        <div className="collection-empty">
-          <Layers className="h-12 w-12" aria-hidden="true" />
-          <h3>Eigene Decks gibt es mit Konto</h3>
-          <p>Als Gast spielst du mit einem Zufallsdeck. Mit einem Konto sammelst du Karten und stellst dir für jeden Spielmodus ein Deck zusammen.</p>
-          <div className="deck-links"><Link to="/auth/register" className="deck-button deck-button--main">Registrieren</Link><Link to="/auth" className="deck-button">Anmelden</Link></div>
-        </div>
-        <div className="deck-bar">{back}</div>
-      </>
-    )
+  if (deck.error) {
+    return <><div className="collection-empty" role="alert"><p>{errorMessage(deck.error)}</p><button type="button" className="deck-button" onClick={deck.retry}>Erneut laden</button></div>{bar}</>
   }
+  if (!deck.ready) return <><p className="deck-hint" role="status">Dein Deck wird geladen …</p>{bar}</>
 
   return (
     <>
-      <div className="deck-modes" role="group" aria-label="Spielmodus">
-        {MODE_ORDER.map((id) => (
-          <button key={id} type="button" aria-pressed={id === mode} onClick={() => setMode(id)}>
-            <strong>{MODES[id].label}</strong>
-            <span>{decks.ready ? `${decks.deck(id).length} / ${playerDeckSize(id)}` : '–'}{decks.isDirty(id) && <i aria-label="nicht gespeichert" />}</span>
-          </button>
-        ))}
-      </div>
+      <UnlockButton />
 
-      {decks.error ? (
-        <div className="collection-empty" role="alert"><p>{errorMessage(decks.error)}</p><button type="button" className="deck-button" onClick={decks.retry}>Erneut laden</button></div>
-      ) : !decks.ready ? (
-        <p className="deck-hint" role="status">Deine Karten werden geladen …</p>
-      ) : decks.cards.length === 0 ? (
-        <div className="collection-empty">
-          <PackageOpen className="h-12 w-12" aria-hidden="true" />
-          <h3>Noch keine Karten</h3>
-          <p>Öffne einen Booster und baue dir dann aus deinen Karten ein Deck.</p>
-          <Link to="/boosters" className="deck-button deck-button--main">Booster entdecken</Link>
+      <section aria-labelledby="deck-current">
+        <div className="deck-section__head">
+          <h3 id="deck-current">Dein Deck</h3>
+          <span role="status">{own.length === 0 ? 'Standarddeck' : `${own.length} von ${DECK_SIZE} eigene`}</span>
         </div>
-      ) : (
-        <>
-          <div className="deck-status">
-            <div className="collection-progress" role="progressbar" aria-label="Karten im Deck" aria-valuemin={0} aria-valuemax={size} aria-valuenow={ids.length}><span style={{ width: `${ids.length / size * 100}%` }} /></div>
-            <p className="deck-hint" role="status">
-              {full
-                ? 'Dein Deck ist komplett. Zu dritt oder viert spielen die stärksten Karten daraus; tauschen kannst du in der Lobby.'
-                : decks.cards.length < size
-                  ? `Für dieses Deck brauchst du ${size} verschiedene Karten, du hast ${decks.cards.length}. Bis dahin spielst du mit dem Zufallsdeck.`
-                  : `Wähle noch ${missing} ${missing === 1 ? 'Karte' : 'Karten'}. Ohne komplettes Deck spielst du mit dem Zufallsdeck.`}
-              {ids.length > 0 && <> <button type="button" onClick={() => decks.clear(mode)}>Deck leeren</button></>}
-            </p>
-          </div>
-          <ul className="deck-grid" aria-label="Deine Karten">
-            {decks.cards.map((card) => (
-              <DeckTile key={card.id} card={card} chosen={ids.includes(card.id)} blocked={full} onTap={() => tap(card)} onInfo={() => setDetail(card)} />
+        <ul className="deck-slots">
+          {own.map((card) => (
+            <li key={card.id}>
+              <button type="button" className={`deck-slot deck-slot--own street-card--${card.rarity}`} aria-label={`${card.name}, eigene Karte, Stärke ${Math.round(cardStrength(card))}, herausnehmen`} onClick={() => deck.toggle(card.id)}>
+                <img src={card.image_url || '/art/street-mattress.svg'} alt="" /><b>{Math.round(cardStrength(card))}</b>
+                <i aria-hidden="true"><Minus /></i>
+              </button>
+            </li>
+          ))}
+          {standard.map((card) => (
+            <li key={card.id}>
+              <button type="button" className={`deck-slot${bench.length > 0 && card === weakest ? ' deck-slot--next' : ''}`} aria-label={`${card.name}, Standardkarte, Stärke ${Math.round(cardStrength(card))}, Details ansehen`} onClick={() => setDetail(card)}>
+                <img src={card.image_url || '/art/street-mattress.svg'} alt="" /><b>{Math.round(cardStrength(card))}</b>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {bench.length > 0 && (
+        <section aria-labelledby="deck-bench">
+          <div className="deck-section__head"><h3 id="deck-bench">Deine Karten</h3><span>{bench.length} bereit</span></div>
+          <p className="deck-hint">{weakest ? `Tippe eine Karte an, dann ersetzt sie „${weakest.name}“.` : 'Dein Deck besteht nur aus eigenen Karten. Nimm oben eine heraus, um zu tauschen.'}</p>
+          <ul className="deck-grid">
+            {bench.map((card) => (
+              <DeckTile key={card.id} card={card} chosen={false} blocked={!weakest} onTap={() => add(card)} onInfo={() => setDetail(card)} />
             ))}
           </ul>
-          <p className="deck-hint">Die Zahl ist der Schnitt der fünf Werte. Jede Karte passt nur einmal ins Deck. Hast du mehrere Exemplare, spielt das beste.</p>
-        </>
+        </section>
       )}
 
-      <div className="deck-bar">
-        {back}
-        {decks.ready && decks.cards.length > 0 && <>
-          <button type="button" className="deck-button deck-button--main" disabled={!full || !dirty || decks.save.isPending} onClick={save}>
-            {decks.save.isPending ? <Loader2 className="play-spinner" aria-hidden="true" /> : full && !dirty ? <Check aria-hidden="true" /> : <Save aria-hidden="true" />}{!full ? `${ids.length} / ${size} Karten` : dirty ? 'Speichern' : 'Gespeichert'}
-          </button>
-        </>}
-      </div>
+      {(deck.locked > 0 || !deck.signedIn) && (
+        <section aria-labelledby="deck-locked">
+          <div className="deck-section__head"><h3 id="deck-locked">Freischalten</h3><span>noch {deck.locked} Karten</span></div>
+          <div className="deck-locked">
+            {Array.from({ length: Math.min(SHOWN_LOCKED, deck.locked) }, (_, index) => <span key={index} className="deck-locked__card" aria-hidden="true"><LockKeyhole /></span>)}
+            <ul>
+              <li><Swords aria-hidden="true" />Jede Partie bringt eine Karte.</li>
+              <li><Camera aria-hidden="true" />{inLobby || !deck.signedIn ? 'Deine Straßenfunde werden Karten.' : <Link to="/submit">Eigene Matratze einreichen</Link>}</li>
+            </ul>
+          </div>
+          {!deck.signedIn && (
+            <>
+              <p className="deck-hint">Eigene Karten behältst du nur mit Konto.</p>
+              <div className="deck-links"><Link to="/auth/register" className="deck-button deck-button--main">Konto erstellen</Link><Link to="/auth" className="deck-button">Anmelden</Link></div>
+            </>
+          )}
+        </section>
+      )}
 
+      {bar}
       {detail && <CardDetailModal slides={[{ id: detail.id, card: detail, owned: true }]} onClose={() => setDetail(null)} />}
     </>
   )

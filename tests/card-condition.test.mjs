@@ -5,14 +5,16 @@ import {
   CARD_STAT_KEYS,
   COLLECTIBLE_CONDITIONS,
   conditionForModifierTotal,
+  conditionTier,
   countCollectionCopies,
   getCopyKind,
   getModifierTotal,
   readCardStatModifiers,
+  rollCardCopy,
   rollCardStatModifiers,
   selectCollectionCopy,
 } from '../src/lib/card-condition.ts'
-import { migrateDemoCards } from '../src/lib/demo-card-migration.ts'
+import { catalogueCard } from './helpers/cards.mjs'
 
 test('collection copy counts preserve duplicate card IDs', () => {
   assert.deepEqual([...countCollectionCopies(['card-a', 'card-b', 'card-a'])], [
@@ -30,6 +32,11 @@ test('condition is derived from total modifier thresholds, including endpoints',
   ]) {
     assert.equal(conditionForModifierTotal(total), condition)
   }
+})
+
+test('only better than usual conditions are highlighted', () => {
+  assert.deepEqual([...COLLECTIBLE_CONDITIONS.map(({ value }) => conditionTier(value)), conditionTier('editor'), conditionTier(null)],
+    ['top', 'top', 'high', null, null, null, null, null, null])
 })
 
 test('five stat modifiers roll independently from -5 through +5', () => {
@@ -75,22 +82,6 @@ test('effective stats floor at zero without an upper cap, and retain raw modifie
   assert.deepEqual(readCardStatModifiers(modifiers), modifiers)
 })
 
-test('existing demo copies are rerolled while editor copies keep fixed values and their own condition', () => {
-  const card = {
-    stats: { witterung: 40, flecken: 40, ambiente: 40, komfort: 40, charakter: 40 },
-    collectible_condition: 'mint',
-  }
-  const editor = { ...card, copy_kind: 'editor', stats: { ...card.stats, komfort: 95 } }
-  const migrated = migrateDemoCards({ cards: [card, editor] }).cards
-  assert.equal(migrated[0].collectible_condition, conditionForModifierTotal(getModifierTotal(migrated[0].stat_modifiers)))
-  assert.ok(Object.values(migrated[0].stat_modifiers).every((value) => value >= -5 && value <= 5))
-  assert.equal(migrated[1].collectible_condition, 'editor')
-  assert.deepEqual(migrated[1].stat_modifiers, {
-    witterung: 0, flecken: 0, ambiente: 0, komfort: 0, charakter: 0,
-  })
-  assert.equal(migrated[1].stats.komfort, 95)
-})
-
 test('Fair is not a collectible grade', () => {
   assert.ok(!COLLECTIBLE_CONDITIONS.some(({ value }) => value === 'fair'))
 })
@@ -109,59 +100,20 @@ test('copy status belongs to the selected owned copy, not to its motif', () => {
   assert.equal(selectCollectionCopy([booster], 'missing-card', 'photographer'), undefined)
 })
 
-test('booster modifiers and conditions are assigned once, replayed unchanged and persisted', async () => {
+test('a rolled copy has a condition that matches its modifiers and leaves the motif untouched', () => {
+  const motif = catalogueCard('motif')
+  const copy = rollCardCopy(motif, Math.random)
+  assert.ok(Object.values(copy.stat_modifiers).every((value) => value >= -5 && value <= 5))
+  assert.equal(copy.collectible_condition, conditionForModifierTotal(getModifierTotal(copy.stat_modifiers)))
+  assert.equal(motif.stat_modifiers, undefined)
+})
+
+test('cards show their copy status, effective values and base markers', async () => {
   const { createServer } = await import('vite')
-  const previousStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
-  const previousWindow = Object.getOwnPropertyDescriptor(globalThis, 'window')
-  const entries = new Map()
-  Object.defineProperty(globalThis, 'localStorage', {
-    configurable: true,
-    value: {
-      getItem: (key) => entries.get(key) ?? null,
-      setItem: (key, value) => entries.set(key, value),
-      removeItem: (key) => entries.delete(key),
-    },
-  })
-  Object.defineProperty(globalThis, 'window', {
-    configurable: true,
-    value: { localStorage: globalThis.localStorage },
-  })
   const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' })
   try {
-    const { useDemoGameStore: store } = await server.ssrLoadModule('/src/store/demo-game-store.ts')
-    const pack = {
-      id: 'condition-test', name: 'Standard Pack', price_coins: 100, card_count: 5,
-      rarity_weights: { common: 85, rare: 10, epic: 4, legendary: 1 },
-      is_available: true, limited_edition: false, description: '', image_url: '',
-    }
-    const collection = store.getState().cards
-    const drawn = store.getState().openBooster(pack, 'condition-test-request', collection)
-    assert.equal(drawn.length, 5)
-    for (const card of drawn) {
-      assert.ok(COLLECTIBLE_CONDITIONS.some(({ value }) => value === card.collectible_condition))
-      assert.ok(card.stat_modifiers)
-      assert.ok(Object.values(card.stat_modifiers).every((value) => value >= -5 && value <= 5))
-      assert.equal(card.collectible_condition, conditionForModifierTotal(getModifierTotal(card.stat_modifiers)))
-    }
-    const coins = store.getState().coins
-    assert.deepEqual(store.getState().openBooster(pack, 'condition-test-request', collection), drawn)
-    assert.equal(store.getState().coins, coins)
-    assert.equal(store.getState().boostersOpened, 1)
-    const saved = JSON.parse([...entries.values()][0])
-    for (const card of drawn) {
-      assert.equal(saved.state.cards.find(({ id }) => id === card.id).collectible_condition, card.collectible_condition)
-      assert.deepEqual(saved.state.cards.find(({ id }) => id === card.id).stat_modifiers, card.stat_modifiers)
-    }
-    await store.persist.rehydrate()
-    for (const card of drawn) {
-      assert.equal(store.getState().cards.find(({ id }) => id === card.id).collectible_condition, card.collectible_condition)
-      assert.deepEqual(store.getState().cards.find(({ id }) => id === card.id).stat_modifiers, card.stat_modifiers)
-    }
-    const creator = { ...drawn[0], id: 'creator-test', collectible_condition: 'poor' }
-    assert.equal(store.getState().addCard(creator), true)
-    assert.equal(store.getState().cards[0].collectible_condition,
-      conditionForModifierTotal(getModifierTotal(store.getState().cards[0].stat_modifiers)))
-    assert.equal(store.getState().cards[0].copy_kind, 'creator')
+    const drawn = [rollCardCopy(catalogueCard('drawn'), Math.random)]
+    const creator = { ...drawn[0], id: 'creator-test', copy_kind: 'creator' }
     const { StreetCard } = await server.ssrLoadModule('/src/components/cards/StreetCard.tsx')
     const { createElement } = await import('react')
     const { renderToStaticMarkup } = await import('react-dom/server')
@@ -241,9 +193,5 @@ test('booster modifiers and conditions are assigned once, replayed unchanged and
     assert.doesNotMatch(editor, /circle-help|Fragezeichen/)
   } finally {
     await server.close()
-    if (previousStorage) Object.defineProperty(globalThis, 'localStorage', previousStorage)
-    else delete globalThis.localStorage
-    if (previousWindow) Object.defineProperty(globalThis, 'window', previousWindow)
-    else delete globalThis.window
   }
 })

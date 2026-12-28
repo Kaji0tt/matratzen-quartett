@@ -3,15 +3,15 @@
  * or clock access, so it runs the same in Deno and in Node tests.
  */
 import {
-  advance, announceStat, autoPlay, createGame, handCards, LAY_MS, layCard, MAX_PLAYERS, MIN_PLAYERS, missingLayers,
-  playTrick, QuartettMoveError, renamePlayer, shuffle, STAT_KEYS, TURN_MS, winners, type QuartettState, type StatKey,
+  advance, allSpecialProgress, autoPlay, createGame, MAX_PLAYERS, MIN_PLAYERS,
+  passReaction, pendingReactors, playSpecial, playTrick, QuartettMoveError, renamePlayer, shuffle, STAT_KEYS, TURN_MS, winners, type QuartettState, type StatKey,
 } from '../../../src/lib/quartett-engine.ts'
-import { MATCH_REWARDS, matchResult } from '../../../src/lib/rewards.ts'
+import { REACT_MS, SPECIAL_IDS, type SpecialId } from '../../../src/lib/specials.ts'
 import { rollCardCopy } from '../../../src/lib/card-condition.ts'
-import { cardsPerPlayer, pickLineup, RANDOM_EPIC_CHANCE } from '../../../src/lib/deck.ts'
-import { DEFAULT_ROOM_SETTINGS, MODES, playerDeckSize, type ModeId, type RoomSettings } from '../../../src/lib/game-config.ts'
+import { buildDeck, cardsPerPlayer, standardDeck } from '../../../src/lib/deck.ts'
+import { MAX_ROUNDS } from '../../../src/lib/game-config.ts'
 import {
-  AWAY_TURN_MS, MAX_MEMBERS, type GameRequest, type GameResponse, type Lineup, type PublicGame, type PublicRoom,
+  AWAY_TURN_MS, MAX_MEMBERS, type GameRequest, type GameResponse, type PublicGame, type PublicRoom,
 } from '../../../src/lib/game-protocol.ts'
 import type { Card } from '../../../src/types/index.ts'
 
@@ -32,14 +32,11 @@ export interface PlayerEntry {
   left: boolean
   /** The signed-in account behind this seat, verified by the edge function. Never public. */
   userId?: string | null
-  /** Own choice of cards for games in which not the whole deck plays. Only shown to this player. */
-  lineup?: Lineup | null
 }
 
 export interface RoomRecord {
   code: string
   hostId: string
-  settings: RoomSettings
   players: PlayerEntry[]
   game: QuartettState | null
   notice: string | null
@@ -71,6 +68,17 @@ export function cleanName(value: unknown): string {
   return name
 }
 
+function requireRound(body: Record<string, unknown>): number {
+  const round = field(body, 'round')
+  if (typeof round !== 'number' || !Number.isInteger(round) || round < 1) throw new GameError(400, 'Ungültige Runde.')
+  return round
+}
+
+function requireStat(value: unknown): StatKey {
+  if (typeof value !== 'string' || !STAT_KEYS.includes(value as StatKey)) throw new GameError(400, 'Diesen Wert gibt es nicht.')
+  return value as StatKey
+}
+
 export function parseRequest(body: unknown): GameRequest {
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw new GameError(400, 'Ungültige Anfrage.')
   const input = body as Record<string, unknown>
@@ -90,41 +98,21 @@ export function parseRequest(body: unknown): GameRequest {
     case 'leave':
     case 'away':
     case 'rematch':
-    case 'start':
       return { action, code, playerId, token }
-    case 'settings': {
-      const raw = field(input, 'settings')
-      if (!raw || typeof raw !== 'object') throw new GameError(400, 'Ungültige Einstellungen.')
-      const { mode } = raw as Record<string, unknown>
-      const settings: Partial<RoomSettings> = {}
-      if (mode !== undefined) {
-        if (typeof mode !== 'string' || !(mode in MODES)) throw new GameError(400, 'Diesen Modus gibt es nicht.')
-        settings.mode = mode as ModeId
-      }
-      return { action, code, playerId, token, settings }
+    case 'start':
+      return { action, code, playerId, token, specials: field(input, 'specials') === true }
+    case 'special': {
+      const special = field(input, 'special')
+      const stat = field(input, 'stat')
+      if (typeof special !== 'string' || !SPECIAL_IDS.includes(special as SpecialId)) throw new GameError(400, 'Diese Special Action gibt es nicht.')
+      return { action, code, playerId, token, special: special as SpecialId, ...(stat === undefined ? {} : { stat: requireStat(stat) }), round: requireRound(input) }
     }
-    case 'lay': {
-      const round = field(input, 'round')
-      if (typeof round !== 'number' || !Number.isInteger(round) || round < 1) throw new GameError(400, 'Ungültige Runde.')
-      return { action, code, playerId, token, cardId: requireString(input, 'cardId', /^[\w-]{1,64}$/, 'Diese Karte gibt es nicht.'), round }
-    }
-    case 'lineup': {
-      const mode = field(input, 'mode')
-      const cardIds = field(input, 'cardIds')
-      if (typeof mode !== 'string' || !Object.hasOwn(MODES, mode)) throw new GameError(400, 'Diesen Modus gibt es nicht.')
-      if (!Array.isArray(cardIds) || cardIds.length > playerDeckSize(mode as ModeId) || new Set(cardIds).size !== cardIds.length
-        || !cardIds.every((id) => typeof id === 'string' && /^[\w-]{1,64}$/.test(id))) throw new GameError(400, 'Ungültige Kartenauswahl.')
-      return { action, code, playerId, token, mode: mode as ModeId, cardIds: cardIds as string[] }
-    }
+    case 'pass':
+      return { action, code, playerId, token, round: requireRound(input) }
     case 'reward':
       return { action, code, playerId, token, gameId: requireString(input, 'gameId', UUID_RE, 'Ungültiges Spiel.') }
-    case 'pick': {
-      const stat = field(input, 'stat')
-      const round = field(input, 'round')
-      if (typeof stat !== 'string' || !STAT_KEYS.includes(stat as StatKey)) throw new GameError(400, 'Diesen Wert gibt es nicht.')
-      if (typeof round !== 'number' || !Number.isInteger(round) || round < 1) throw new GameError(400, 'Ungültige Runde.')
-      return { action, code, playerId, token, stat: stat as StatKey, round }
-    }
+    case 'pick':
+      return { action, code, playerId, token, stat: requireStat(field(input, 'stat')), round: requireRound(input) }
     default:
       throw new GameError(400, 'Unbekannte Aktion.')
   }
@@ -134,11 +122,13 @@ export function parseRequest(body: unknown): GameRequest {
 
 /** The real end of the current turn: much shorter when everyone it waits for is away. */
 export function turnDeadline(game: QuartettState, players: PlayerEntry[]): number | null {
-  if ((game.phase !== 'playing' && game.phase !== 'laying') || game.turnEndsAt === null) return game.turnEndsAt
-  const awaited = game.phase === 'laying' ? missingLayers(game) : [game.activeId]
+  if ((game.phase !== 'playing' && game.phase !== 'reacting') || game.turnEndsAt === null) return game.turnEndsAt
+  const awaited = game.phase === 'reacting' ? pendingReactors(game) : [game.activeId]
   const present = awaited.some((id) => players.some((player) => player.id === id && !player.away && !player.left))
   if (present) return game.turnEndsAt
-  return game.turnEndsAt - (game.phase === 'laying' ? LAY_MS : TURN_MS) + AWAY_TURN_MS
+  // Nobody is there to react: the trick simply goes on.
+  if (game.phase === 'reacting') return game.turnEndsAt - REACT_MS
+  return game.turnEndsAt - TURN_MS + AWAY_TURN_MS
 }
 
 /**
@@ -153,7 +143,7 @@ export function catchUp(game: QuartettState, players: PlayerEntry[], now: number
       continue
     }
     const deadline = turnDeadline(current, players)
-    if ((current.phase === 'playing' || current.phase === 'laying') && deadline !== null && now >= deadline) {
+    if ((current.phase === 'playing' || current.phase === 'reacting') && deadline !== null && now >= deadline) {
       current = autoPlay(current, { now: deadline })
       continue
     }
@@ -174,7 +164,6 @@ export function publicGame(game: QuartettState, players: PlayerEntry[]): PublicG
     activeId: game.activeId,
     round: game.round,
     maxRounds: game.maxRounds,
-    targetTricks: game.targetTricks ?? null,
     tricks: game.tricks,
     lastTrick: game.lastTrick && {
       ...game.lastTrick,
@@ -185,14 +174,15 @@ export function publicGame(game: QuartettState, players: PlayerEntry[]): PublicG
     ranking: game.ranking,
     winners: winners(game),
     id: game.id ?? null,
-    handMode: game.handMode && { stat: game.handMode.stat, laid: Object.keys(game.handMode.laid), won: game.handMode.won },
+    specials: game.specials ? {
+      ready: game.specials.ready,
+      progress: allSpecialProgress(game),
+      junkPlayed: game.specials.junkPlayed ?? {},
+      active: game.specials.active,
+      announced: game.specials.announced?.stat ?? null,
+      reactors: pendingReactors(game),
+    } : null,
   }
-}
-
-/** Rooms stored before a settings change may carry unknown or missing keys. */
-function roomSettings(settings: Partial<RoomSettings> | null | undefined): RoomSettings {
-  const mode = settings?.mode
-  return { mode: mode && mode in MODES ? mode : DEFAULT_ROOM_SETTINGS.mode }
 }
 
 export function publicRoom(room: RoomRecord): PublicRoom {
@@ -200,90 +190,51 @@ export function publicRoom(room: RoomRecord): PublicRoom {
     code: room.code,
     version: room.version,
     hostId: room.hostId,
-    settings: roomSettings(room.settings),
     notice: room.notice,
     players: room.players.map(({ id, name, joinedAt, away, left }) => ({ id, name, joinedAt, away, left })),
     game: room.game ? publicGame(room.game, room.players) : null,
   }
 }
 
-/** What only the caller may see: their top card, in hand mode their hand, in the lobby their lineup. */
-export function privateView(room: RoomRecord, playerId: string): Pick<GameResponse, 'hand' | 'handCards' | 'laidCardId' | 'lineup'> {
-  const game = room.game
-  if (!game) return { lineup: room.players.find((player) => player.id === playerId)?.lineup ?? null }
-  if (game?.handMode) {
-    if ((game.phase !== 'playing' && game.phase !== 'laying') || !game.seats.includes(playerId)) return {}
-    return { handCards: handCards(game, playerId), laidCardId: game.handMode.laid[playerId] ?? null }
-  }
+/** What only the caller may see: their top card. */
+export function privateView(room: RoomRecord, playerId: string): Pick<GameResponse, 'hand'> {
   const hand = handFor(room, playerId)
   return hand === undefined ? {} : { hand }
 }
 
-/** The caller's top card while they choose; undefined when there is nothing to show. */
+/** The caller's top card while a value is chosen or answered; undefined when there is nothing to show. */
 export function handFor(room: RoomRecord, playerId: string): Card | null | undefined {
   const game = room.game
-  if (!game || game.phase !== 'playing' || !game.seats.includes(playerId)) return undefined
+  if (!game || (game.phase !== 'playing' && game.phase !== 'reacting') || !game.seats.includes(playerId)) return undefined
   const cardId = game.piles[playerId][0]
   return cardId ? game.cards[cardId] : null
 }
 
 // ── Rewards ─────────────────────────────────────────────────────
 
-/** Rows for `game_rewards`. Whoever left the game early gets nothing. */
-export function gameRewards(room: RoomRecord): { game_id: string; player_id: string; token_hash: string; amount: number }[] {
+/** Rows for `game_rewards`: one card for everyone, won or lost. Whoever left the game early gets nothing. */
+export function gameRewards(room: RoomRecord): { game_id: string; player_id: string; token_hash: string }[] {
   const { game } = room
   if (!game?.id || game.phase !== 'finished') return []
-  const top = winners(game)
   return game.seats.flatMap((id) => {
     const player = room.players.find((entry) => entry.id === id)
-    if (!player || player.left) return []
-    return [{ game_id: game.id!, player_id: id, token_hash: player.tokenHash, amount: MATCH_REWARDS[matchResult(top, id)] }]
+    return player && !player.left ? [{ game_id: game.id!, player_id: id, token_hash: player.tokenHash }] : []
   })
 }
 
 // ── Decks ───────────────────────────────────────────────────────
 
-/** Adds random catalogue cards: never legendary, very rarely epic. Every card gets a condition of its own. */
-function randomDeck(catalogue: Card[], count: number, used: Set<string>, random: () => number): Card[] {
-  const cards: Card[] = []
-  const draw = (pool: Card[]): boolean => {
-    const free = pool.filter((card) => !cards.some((entry) => entry.id === card.id))
-    // Motifs nobody else holds come first; a small catalogue may run out of them.
-    const fresh = free.filter((card) => !used.has(card.id))
-    const card = shuffle(fresh.length > 0 ? fresh : free, random)[0]
-    if (!card) return false
-    used.add(card.id)
-    cards.push(rollCardCopy(card, random))
-    return true
-  }
-  const epic = catalogue.filter((card) => card.rarity === 'epic')
-  const ordinary = catalogue.filter((card) => card.rarity !== 'epic' && card.rarity !== 'legendary')
-  while (cards.length < count) {
-    const [first, second] = random() < RANDOM_EPIC_CHANCE ? [epic, ordinary] : [ordinary, epic]
-    if (!draw(first) && !draw(second)) break
-  }
-  return cards
-}
-
 /**
- * Everyone's cards for one game. Who has a complete deck plays it; with three or four players
- * that means their chosen or strongest cards. Everyone else gets a random deck. No motif repeats
- * within one player's cards; two players may hold the same one, so ids are unique per seat.
+ * Everyone's cards for one game: the standard deck, extended by the own cards they chose. Standard cards
+ * get a condition for this game. No motif repeats within one player's cards; two players may hold the
+ * same one, so ids are unique per seat.
  */
-export function dealHands(
-  seats: string[], catalogue: Card[], decks: Record<string, Card[]>, lineups: Record<string, string[]>, mode: ModeId, random: () => number,
-): Record<string, Card[]> {
-  const own = Object.fromEntries(seats.flatMap((id) => {
-    const deck = [...new Map((decks[id] ?? []).map((card) => [card.id, card])).values()]
-    return deck.length === playerDeckSize(mode) ? [[id, deck]] : []
-  }))
-  const available = catalogue.filter((card) => card.rarity !== 'legendary').length
-  const planned = cardsPerPlayer(mode, seats.length)
-  const perPlayer = seats.every((id) => own[id]) ? planned : Math.min(planned, available)
-  const hands = Object.fromEntries(seats.flatMap((id) => own[id] ? [[id, pickLineup(own[id], lineups[id] ?? [], perPlayer)]] : []))
-  const used = new Set(Object.values(hands).flat().map((card) => card.id))
+export function dealHands(seats: string[], catalogue: Card[], ownCards: Record<string, Card[]>, random: () => number): Record<string, Card[]> {
+  const standard = standardDeck(catalogue)
+  const count = Math.min(cardsPerPlayer(seats.length), standard.length)
   return Object.fromEntries(seats.map((id, seat) => {
-    const cards = hands[id] ?? randomDeck(catalogue, perPlayer, used, random)
+    const deck = buildDeck(ownCards[id] ?? [], standard, count)
+    const cards = [...deck.own, ...deck.standard.map((card) => rollCardCopy(card, random))]
     return [id, shuffle(cards, random).map((card) => ({ ...card, id: `${seat}-${card.id}` }))]
   }))
 }
@@ -294,7 +245,6 @@ export function createRoom(code: string, player: { id: string; name: string; tok
   return {
     code,
     hostId: player.id,
-    settings: { ...DEFAULT_ROOM_SETTINGS },
     players: [{ ...player, joinedAt: now, away: false, left: false }],
     game: null,
     notice: null,
@@ -326,7 +276,7 @@ export interface ApplyContext {
   userId?: string | null
   /** The approved catalogue, loaded by the caller for `start`. */
   deck?: Card[]
-  /** Own decks by player id, loaded for `start`. */
+  /** Own cards chosen for the deck by player id, loaded for `start`. */
   playerDecks?: Record<string, Card[]>
   random?: () => number
   /** Fresh id for a game that starts now. */
@@ -413,19 +363,6 @@ export function applyAction(room: RoomRecord, request: GameRequest, context: App
       next = withHost(next)
       break
     }
-    case 'settings': {
-      if (playerId !== next.hostId) throw new GameError(403, 'Nur die Gastgeber:in kann das ändern.')
-      if (game) throw new GameError(409, 'Während einer Runde lässt sich das nicht ändern.')
-      set({ settings: roomSettings({ ...next.settings, ...request.settings }) })
-      break
-    }
-    case 'lineup': {
-      if (game) throw new GameError(409, 'Während einer Runde lässt sich das nicht ändern.')
-      const { mode, cardIds } = request
-      players = updatePlayer(players, playerId, { lineup: cardIds.length > 0 ? { mode, cardIds } : null })
-      set({ players })
-      break
-    }
     case 'start': {
       if (game && game.phase !== 'finished') throw new GameError(409, 'Die Runde läuft schon.')
       if (playerId !== next.hostId && !hostIsGone(next)) throw new GameError(403, 'Nur die Gastgeber:in kann starten.')
@@ -433,14 +370,10 @@ export function applyAction(room: RoomRecord, request: GameRequest, context: App
       if (seats.length < MIN_PLAYERS) throw new GameError(409, `Für ein Spiel braucht es mindestens ${MIN_PLAYERS} Spieler:innen.`)
       if (!context.deck) throw new GameError(500, 'Das Deck konnte nicht geladen werden.')
       const random = context.random ?? Math.random
-      const modeId = roomSettings(next.settings).mode
-      const mode = MODES[modeId]
-      const lineups = Object.fromEntries(seats.map(({ id, lineup }) => [id, lineup?.mode === modeId ? lineup.cardIds : []]))
       game = createGame(seats.map(({ id, name }) => ({ id, name })), [], {
-        hands: dealHands(seats.map(({ id }) => id), context.deck, context.playerDecks ?? {}, lineups, modeId, random),
-        maxRounds: mode.maxRounds,
-        targetTricks: mode.targetTricks,
-        handMode: mode.handMode,
+        hands: dealHands(seats.map(({ id }) => id), context.deck, context.playerDecks ?? {}, random),
+        maxRounds: MAX_ROUNDS,
+        specials: request.specials,
         now,
         random,
         startingPlayerId: seats[Math.floor(random() * seats.length)].id,
@@ -453,7 +386,7 @@ export function applyAction(room: RoomRecord, request: GameRequest, context: App
       if (!game || game.phase !== 'playing' || game.round !== request.round) break
       if (game.activeId !== playerId) throw new GameError(409, 'Du bist gerade nicht dran.')
       try {
-        game = game.handMode ? announceStat(game, playerId, request.stat, { now }) : playTrick(game, playerId, request.stat, { now })
+        game = playTrick(game, playerId, request.stat, { now })
       } catch (error) {
         if (error instanceof QuartettMoveError) throw new GameError(409, error.message)
         throw error
@@ -461,11 +394,15 @@ export function applyAction(room: RoomRecord, request: GameRequest, context: App
       set({ game, notice: null })
       break
     }
-    case 'lay': {
-      // Too late or already laid is not an error: the current state answers it.
-      if (!game || game.phase !== 'laying' || game.round !== request.round || !missingLayers(game).includes(playerId)) break
+    case 'special':
+    case 'pass': {
+      // Too late is not an error: the trick has already gone on.
+      if (!game || game.round !== request.round || game.phase === 'reveal' || game.phase === 'finished') break
+      if (request.action === 'pass' && !pendingReactors(game).includes(playerId)) break
       try {
-        game = layCard(game, playerId, request.cardId, { now })
+        game = request.action === 'pass'
+          ? passReaction(game, playerId, { now })
+          : playSpecial(game, playerId, request.special, { stat: request.stat, now })
       } catch (error) {
         if (error instanceof QuartettMoveError) throw new GameError(409, error.message)
         throw error

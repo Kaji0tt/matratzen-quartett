@@ -14,10 +14,7 @@ export const AUGMENT_IDS: readonly AugmentId[] = [
   'fresh', 'favorite', 'lastsheet', 'xray', 'lightweight', 'junkplus', 'memory', 'blackfriday', 'bugs', 'sidesleeper', 'blanket',
 ]
 
-/** These can be picked again, and their chances add up. Everything else exists once per player and match. */
-export const STACKABLE: readonly AugmentId[] = ['xray', 'sidesleeper']
-
-/** A picked augment. */
+/** A picked augment. The same one can be picked again: every effect adds up. */
 export interface PickedAugment {
   id: AugmentId
   /** Stammplatz only. */
@@ -47,10 +44,13 @@ export function stacksOf(augments: readonly PickedAugment[] | undefined, id: Aug
   return (augments ?? []).filter((augment) => augment.id === id).length
 }
 
-/** Already there, or as strong as it gets. */
-function isTaken(augments: readonly PickedAugment[], id: AugmentId): boolean {
+/** Picking it once more would change nothing. */
+function isMaxed(augments: readonly PickedAugment[], id: AugmentId): boolean {
   const stacks = stacksOf(augments, id)
-  return STACKABLE.includes(id) ? stacks * LUCK_CHANCE >= 1 : stacks > 0
+  if (id === 'lightweight') return WIDE_GAP - stacks * GAP_STEP <= MIN_WIDE_GAP
+  if (id === 'blackfriday') return SPECIAL_GOALS.shot - stacks <= MIN_SHOT_GOAL
+  if (id === 'xray' || id === 'sidesleeper') return stacks * LUCK_CHANCE >= 1
+  return false
 }
 
 /** Rules of the Special Actions as they apply to one player. */
@@ -99,9 +99,9 @@ export function seededRandom(seed: string): () => number {
   }
 }
 
-/** Different augments to choose from, without those the player cannot take any more. */
+/** Different augments to choose from, without those that would do nothing any more. */
 export function offerAugments(augments: readonly PickedAugment[], random: () => number): AugmentId[] {
-  const pool = AUGMENT_IDS.filter((id) => !isTaken(augments, id))
+  const pool = AUGMENT_IDS.filter((id) => !isMaxed(augments, id))
   return Array.from({ length: AUGMENT_CHOICES }, () => pool.splice(Math.floor(random() * pool.length), 1)[0])
 }
 

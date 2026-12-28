@@ -66,7 +66,7 @@ export function AugmentScreen({ room, match, onLeave }: { room: Room; match: Pub
                 <AugmentEmblem augment={id} />
                 <span>
                   <strong>{AUGMENT_NAMES[id]}{stacksWith(id) > 1 && <small>Stufe {stacksWith(id)}</small>}</strong>
-                  {augmentEffect(id, stacksWith(id))}
+                  {augmentEffect(id, id === 'favorite' ? 1 : stacksWith(id))}
                 </span>
               </button>
             ))}

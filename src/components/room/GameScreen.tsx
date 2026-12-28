@@ -401,7 +401,7 @@ export function GameScreen({ room, onLeave }: { room: Room; onLeave: () => void 
             </div>
           )}
           {show
-            ? <PlayedShow key={show.showAt} played={show} all={played} owner={show.playerId === me ? null : name(game, show.playerId)} />
+            ? <PlayedShow key={show.showAt} played={show} all={played} owner={show.playerId === me ? null : name(game, show.playerId)} onTurn={show.playerId === highlightId} />
             : xrayShow ? <XrayShow key={game.round} />
             : stage === 'unlock' && settled?.unlocked && <UnlockShow unlocked={settled.unlocked} me={me} nameOf={(id) => name(game, id)} rules={rules} />}
         </section>

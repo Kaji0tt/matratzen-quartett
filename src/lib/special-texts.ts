@@ -26,7 +26,7 @@ export function specialTag(special: SpecialId, { junk, junkUsed }: SpecialRules)
 
 export function specialEffect(special: SpecialId, { junk, junkUsed }: SpecialRules): string {
   switch (special) {
-    case 'shield': return 'Verlierst du den Stich, behältst du deine Karte.'
+    case 'shield': return 'Verlierst du den Stich, behältst du deine Karte. Warst du dran, bleibst du am Zug.'
     case 'flip': return 'In diesem Stich gewinnt der niedrigste Wert.'
     case 'junk': return junkBonus(junkUsed, junk) > 0
       ? `Ein Wert deiner Karte bekommt +${junkBonus(junkUsed, junk)}.`
@@ -53,9 +53,9 @@ export function specialCondition(special: SpecialId, rules: PlayerRules): string
 }
 
 /** What changes in the running trick, for everyone at the table. */
-export function playedEffect(played: PlayedSpecial, all: readonly PlayedSpecial[], owner: string | null): string {
+export function playedEffect(played: PlayedSpecial, all: readonly PlayedSpecial[], owner: string | null, onTurn: boolean): string {
   switch (played.special) {
-    case 'shield': return `${owner ?? 'Du'} ${owner ? 'verliert' : 'verlierst'} in diesem Stich keine Karte`
+    case 'shield': return `${owner ?? 'Du'} ${owner ? 'behält' : 'behältst'} die Karte${onTurn ? ` und ${owner ? 'bleibt' : 'bleibst'} am Zug` : ''}`
     case 'flip': {
       const flips = all.slice(0, all.indexOf(played) + 1).filter((entry) => entry.special === 'flip').length
       return flips % 2 === 1 ? 'Jetzt gewinnt der niedrigste Wert!' : 'Zurückgewendet: Der höchste Wert gewinnt!'

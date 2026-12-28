@@ -378,6 +378,10 @@ function showTimeLeft(state: QuartettState, now: number): number {
   return Math.max(0, ...activeSpecials(state).map((entry) => entry.showAt + SPECIAL_SHOW_MS - now))
 }
 
+function isShielded(played: readonly PlayedSpecial[], playerId: string): boolean {
+  return played.some((entry) => entry.playerId === playerId && entry.special === 'shield')
+}
+
 /** Ends a trick: compares the top cards, moves them and counts the streaks. */
 function settleTrick(state: QuartettState, stat: StatKey, autoPicked: boolean, now: number): QuartettState {
   const active = activeSpecials(state)
@@ -397,7 +401,7 @@ function settleTrick(state: QuartettState, stat: StatKey, autoPicked: boolean, n
     // All In: the card that would come next is at stake too. Whoever has none only risks the played one.
     const extra = allIn ? piles[id].splice(1, 1) : []
     const played = piles[id].shift()!
-    const protectedCard = id !== winnerId && active.some((entry) => entry.playerId === id && entry.special === 'shield')
+    const protectedCard = id !== winnerId && isShielded(active, id)
     if (protectedCard) {
       piles[id].push(played)
       const memory = stacksOf(augmentsOf(state, id), 'memory')
@@ -439,7 +443,8 @@ function settleTrick(state: QuartettState, stat: StatKey, autoPicked: boolean, n
     pot.push(...contenders.flatMap((id) => stakes[id]))
   }
 
-  const preferredNext = winnerId ?? state.activeId
+  // Whoever chose the value behind a shield stays on turn, even if the trick is lost.
+  const preferredNext = winnerId && !isShielded(active, state.activeId) ? winnerId : state.activeId
   const settled: QuartettState = {
     ...state,
     phase: 'reveal',

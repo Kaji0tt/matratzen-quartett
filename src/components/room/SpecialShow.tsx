@@ -3,12 +3,11 @@ import { SPECIAL_NAMES, playedEffect, specialEffect, type SpecialRules } from '@
 import type { PlayedSpecial, UnlockedSpecial } from '@/lib/specials'
 
 /** Full-width show in the arena: who plays which Special Action and what it changes in this trick. */
-export function PlayedShow({ played, all, owner, rules }: {
+export function PlayedShow({ played, all, owner }: {
   played: PlayedSpecial
   all: readonly PlayedSpecial[]
   /** null: the viewer. */
   owner: string | null
-  rules: SpecialRules
 }) {
   return (
     <div className={`special-show special-show--played special--${played.special}`} role="status">
@@ -16,7 +15,7 @@ export function PlayedShow({ played, all, owner, rules }: {
       <span className="special-show__who">{owner ? `${owner} setzt ein` : 'Du setzt ein'}</span>
       <span className="special-show__emblem"><SpecialEmblem special={played.special} /></span>
       <strong className="special-show__name">{SPECIAL_NAMES[played.special]}</strong>
-      <span className="special-show__effect">{playedEffect(played, all, owner, rules)}</span>
+      <span className="special-show__effect">{playedEffect(played, all, owner)}</span>
     </div>
   )
 }

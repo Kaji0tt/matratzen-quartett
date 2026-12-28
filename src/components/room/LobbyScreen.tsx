@@ -1,21 +1,17 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Check, ChevronLeft, Copy, Crown, Loader2, Pencil, Play, Plus, QrCode, Share2 } from 'lucide-react'
 import QRCode from 'qrcode'
-import { LineupPicker } from '@/components/deck/LineupPicker'
+import { DeckBuilder } from '@/components/deck/DeckBuilder'
+import { DeckPanel } from '@/components/deck/DeckPanel'
 import { PlayerAvatar } from '@/components/room/play-art'
 import { PlayScreen } from '@/components/room/PlayScreen'
+import { UnlockButton } from '@/components/unlock/UnlockButton'
 import { copyText, shareOrCopy } from '@/lib/share'
 import type { Room } from '@/hooks/use-room'
-import { useDecks } from '@/hooks/use-decks'
+import { useDeck } from '@/hooks/use-deck'
 import { toast } from '@/hooks/use-toast'
-import { DECK_INFO, MODE_ORDER, MODES } from '@/lib/game-config'
-import { cardsPerPlayer } from '@/lib/deck'
 import { MAX_PLAYERS, MIN_PLAYERS } from '@/lib/quartett-engine'
 import { cleanPlayerName, inviteUrl, MAX_NAME_LENGTH } from '@/lib/room'
-
-function next<T>(options: T[], current: T): T {
-  return options[(options.indexOf(current) + 1) % options.length]
-}
 
 export function LobbyScreen({ room, code, onRename, onLeave }: {
   room: Room
@@ -28,12 +24,8 @@ export function LobbyScreen({ room, code, onRename, onLeave }: {
   const [qr, setQr] = useState<string | null>(null)
   const [showQr, setShowQr] = useState(false)
   const [renaming, setRenaming] = useState(false)
-  const [showLineup, setShowLineup] = useState(false)
-  const decks = useDecks()
-  const settings = room.room?.settings
-  const deck = settings && decks.ready ? decks.completeDeck(settings.mode) : null
-  const playing = settings ? cardsPerPlayer(settings.mode, room.seated.length) : 0
-  const lineup = room.lineup && room.lineup.mode === settings?.mode ? room.lineup.cardIds : []
+  const [showDeck, setShowDeck] = useState(false)
+  const deck = useDeck()
   // The server lets anyone start when the host has left or closed their tab.
   const hostGone = !room.isHost && (!room.host || room.host.away)
   const mayStart = room.isHost || hostGone
@@ -146,34 +138,10 @@ export function LobbyScreen({ room, code, onRename, onLeave }: {
         )}
       </section>
 
-      {settings && (
-        <div className="play-options">
-          {deck && playing < deck.length ? (
-            <button type="button" className="play-option" onClick={() => setShowLineup(true)}>
-              <small>Dein Deck</small>
-              <strong>{playing} von {deck.length} Karten</strong>
-              <span>{lineup.length > 0 ? 'Eigene Auswahl' : 'Die stärksten'} · tippen</span>
-            </button>
-          ) : (
-            <div className="play-option play-option--static">
-              <small>Dein Deck</small>
-              <strong>{deck ? 'Eigenes Deck' : decks.signedIn && !decks.ready && !decks.error ? '…' : DECK_INFO.label}</strong>
-              <span>{deck ? `Alle ${deck.length} Karten spielen` : decks.signedIn ? 'Eigenes: in der Sammlung bauen' : DECK_INFO.hint}</span>
-            </div>
-          )}
-          <button
-            type="button"
-            className="play-option"
-            disabled={!room.isHost || room.savingSettings}
-            aria-label={`Modus: ${MODES[settings.mode].label}${room.isHost ? ', tippen zum Wechseln' : ''}`}
-            onClick={() => room.updateSettings({ mode: next(MODE_ORDER, settings.mode) })}
-          >
-            <small>Modus</small><strong>{MODES[settings.mode].label}</strong><span>{MODES[settings.mode].hint}</span>
-          </button>
-        </div>
-      )}
-
-      {settings && MODES[settings.mode].rules && <p className="play-mode-rules"><strong>So geht {MODES[settings.mode].label}:</strong> {MODES[settings.mode].rules}</p>}
+      <div className="play-section">
+        <UnlockButton />
+        <DeckPanel deck={deck} players={room.seated.length} onOpen={() => setShowDeck(true)} />
+      </div>
 
       {room.room?.notice && <p className="play-notice" role="status">{room.room.notice}</p>}
 
@@ -198,15 +166,13 @@ export function LobbyScreen({ room, code, onRename, onLeave }: {
         </p>
       </div>
     </PlayScreen>
-    {showLineup && settings && deck && playing < deck.length && (
-      <LineupPicker
-        key={`${settings.mode}-${playing}`}
-        deck={deck}
-        chosen={lineup}
-        count={playing}
-        onSave={async (cardIds) => !!await room.saveLineup(settings.mode, cardIds)}
-        onClose={() => setShowLineup(false)}
-      />
+    {showDeck && (
+      <div className="deck-overlay" role="dialog" aria-modal="true" aria-labelledby="lobby-deck">
+        <div className="deck-screen">
+          <h2 id="lobby-deck">Mach das Deck zu deinem</h2>
+          <DeckBuilder inLobby backLabel="Zurück zur Lobby" onClose={() => setShowDeck(false)} />
+        </div>
+      </div>
     )}
     </>
   )

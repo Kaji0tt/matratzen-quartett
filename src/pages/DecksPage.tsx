@@ -6,7 +6,7 @@ export function DecksPage() {
   const navigate = useNavigate()
   return (
     <div className="street-screen deck-screen">
-      <StreetPageHeader first="Deck" accent="Bau" subtitle="Deine Auswahl" />
+      <StreetPageHeader first="Dein" accent="Deck" subtitle="Standard + eigene" />
       <DeckBuilder backLabel="Zurück zur Sammlung" onClose={() => navigate('/collection')} />
     </div>
   )

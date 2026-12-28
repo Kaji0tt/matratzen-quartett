@@ -24,26 +24,26 @@ DECLARE
 BEGIN
   PERFORM public.save_deck('classic', twelve);
   PERFORM public.save_deck('classic', twelve[2:12] || (c || '13')::UUID);
-  PERFORM public.save_deck('quick', twelve[1:8]);
-  IF (SELECT count(*) FROM public.deck_cards WHERE mode = 'classic') <> 12 OR (SELECT count(*) FROM public.deck_cards WHERE mode = 'quick') <> 8
-    OR EXISTS (SELECT 1 FROM public.deck_cards WHERE mode = 'classic' AND card_id = twelve[1]) THEN
-    RAISE EXCEPTION 'Decks were not replaced per mode';
+  IF (SELECT count(*) FROM public.deck_cards) <> 12 OR EXISTS (SELECT 1 FROM public.deck_cards WHERE card_id = twelve[1]) THEN
+    RAISE EXCEPTION 'The deck was not replaced';
   END IF;
+  PERFORM public.save_deck('classic', '{}');
+  IF EXISTS (SELECT 1 FROM public.deck_cards) THEN RAISE EXCEPTION 'The deck was not emptied'; END IF;
+  PERFORM public.save_deck('classic', twelve[1:3]);
+  IF (SELECT array_agg(card_id ORDER BY position) FROM public.deck_cards) <> twelve[1:3] THEN RAISE EXCEPTION 'A few own cards must be enough'; END IF;
   FOR bad IN SELECT * FROM (VALUES
     ('duplicate', 'classic', twelve[1:11] || (c || '01')::UUID),
     ('not owned', 'classic', twelve[1:11] || (c || '14')::UUID),
-    ('too large', 'quick', twelve[1:9]),
-    ('incomplete', 'classic', twelve[1:11]),
-    ('empty', 'classic', '{}'::UUID[]),
+    ('too large', 'classic', twelve || (c || '13')::UUID),
     ('null', 'classic', twelve[1:11] || NULL::UUID),
-    ('mode', 'poker', twelve[1:1])) AS v(label, mode, ids)
+    ('removed mode', 'quick', twelve[1:1])) AS v(label, mode, ids)
   LOOP
     failed := FALSE;
     BEGIN PERFORM public.save_deck(bad.mode, bad.ids); EXCEPTION WHEN invalid_parameter_value OR insufficient_privilege THEN failed := TRUE; END;
     IF NOT failed THEN RAISE EXCEPTION 'Accepted a bad deck: %', bad.label; END IF;
   END LOOP;
   failed := FALSE;
-  BEGIN INSERT INTO public.deck_cards VALUES (auth.uid(), 'quick', (c || '02')::UUID, 1); EXCEPTION WHEN insufficient_privilege THEN failed := TRUE; END;
+  BEGIN INSERT INTO public.deck_cards VALUES (auth.uid(), 'classic', (c || '05')::UUID, 1); EXCEPTION WHEN insufficient_privilege THEN failed := TRUE; END;
   IF NOT failed THEN RAISE EXCEPTION 'Direct writes must be refused'; END IF;
 END $$;
 SELECT set_config('request.jwt.claims', '{"sub":"9c000000-0000-0000-0000-000000000002","role":"authenticated"}', TRUE);

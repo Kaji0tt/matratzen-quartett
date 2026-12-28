@@ -1,11 +1,9 @@
 /**
- * Coins a guest earned but cannot keep yet: they are credited once this browser signs in.
- * Only a list of finished games; the amount that counts is the one the server recorded.
+ * Finished games whose card a guest cannot keep yet: it is handed out once this browser signs in.
  */
 export interface PendingReward {
   code: string
   gameId: string
-  amount: number
   at: number
 }
 
@@ -18,7 +16,7 @@ export function readPendingRewards(): PendingReward[] {
     const stored: unknown = JSON.parse(window.localStorage.getItem(KEY) ?? '[]')
     if (!Array.isArray(stored)) return []
     return (stored as PendingReward[]).filter((entry) =>
-      typeof entry?.gameId === 'string' && typeof entry.code === 'string' && typeof entry.amount === 'number'
+      typeof entry?.gameId === 'string' && typeof entry.code === 'string'
       && Date.now() - entry.at < MAX_AGE_MS)
   } catch {
     return []
@@ -29,7 +27,7 @@ function write(entries: PendingReward[]) {
   try {
     window.localStorage.setItem(KEY, JSON.stringify(entries.slice(-100)))
   } catch {
-    // Storage blocked: the hint still shows, only the later credit is not possible.
+    // Storage blocked: the hint still shows, only the later claim is not possible.
   }
 }
 

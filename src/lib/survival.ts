@@ -1,6 +1,5 @@
 /**
- * How close a player is to being knocked out. Whoever has no cards left is out, in every
- * mode except "Handkarten", where cards only leave the hand and nobody is knocked out early.
+ * How close a player is to being knocked out. Whoever has no cards left is out.
  */
 export type Survival = 'safe' | 'warning' | 'critical' | 'out'
 

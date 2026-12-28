@@ -4,7 +4,7 @@ import { SpecialEmblem } from '@/components/room/SpecialEmblem'
 import type { PublicSpecials } from '@/lib/game-protocol'
 import { STAT_KEYS, type StatKey } from '@/lib/quartett-engine'
 import { SPECIAL_NAMES, specialCondition, specialEffect, specialTag, type SpecialRules } from '@/lib/special-texts'
-import { junkBonus, SPECIAL_IDS, specialGoal, type SpecialId } from '@/lib/specials'
+import { junkBonus, SPECIAL_GOALS, SPECIAL_IDS, type SpecialId } from '@/lib/specials'
 import { STAT_LABELS } from '@/types/card-stats'
 
 /**
@@ -39,7 +39,7 @@ export function SpecialBar({ specials, me, rules, mayPlay, reacting, busy, annou
       {SPECIAL_IDS.map((special) => {
         const unlocked = ready.includes(special)
         const played = specials.active.find((entry) => entry.playerId === me && entry.special === special)
-        const goal = specialGoal(special, rules.handMode)
+        const goal = SPECIAL_GOALS[special]
         const steps = Math.min(goal, specials.progress[me]?.[special] ?? 0)
         const empty = special === 'junk' && bonus === 0
         const state = played ? 'eingesetzt' : unlocked ? 'bereit' : empty ? 'verbraucht' : `${steps} von ${goal}`
@@ -68,13 +68,13 @@ export function SpecialBar({ specials, me, rules, mayPlay, reacting, busy, annou
               <DialogTitle className="play-name-dialog__title">{SPECIAL_NAMES[open]}</DialogTitle>
             </div>
             <DialogDescription className="special-sheet__effect">{specialEffect(open, rules)}</DialogDescription>
-            <p className="special-sheet__condition"><strong>Freischalten:</strong> {specialCondition(open, rules)}</p>
+            <p className="special-sheet__condition"><strong>Freischalten:</strong> {specialCondition(open)}</p>
             {!playable(open) ? (
               <p className="special-sheet__hint">
                 {ready.includes(open)
-                  ? `Bereit! Einsetzen kannst du es, ${rules.handMode ? 'bevor du deine Karte legst' : 'bevor du einen Wert wählst oder als Antwort auf einen Gegner'}. Nur eine Aktion pro Stich.`
+                  ? `Bereit! Einsetzen kannst du es, bevor du einen Wert wählst oder als Antwort auf einen Gegner. Nur eine Aktion pro Stich.`
                   : open === 'junk' && bonus === 0 ? 'In dieser Partie bekommst du keinen mehr.'
-                    : `Dein Stand: ${Math.min(specialGoal(open, rules.handMode), specials.progress[me]?.[open] ?? 0)} von ${specialGoal(open, rules.handMode)}.`}
+                    : `Dein Stand: ${Math.min(SPECIAL_GOALS[open], specials.progress[me]?.[open] ?? 0)} von ${SPECIAL_GOALS[open]}.`}
               </p>
             ) : open === 'junk' && !announced ? (
               <div className="special-sheet__stats" role="group" aria-label="Welcher Wert soll steigen?">

@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion'
-import { Navigate, useNavigate } from 'react-router-dom'
+import { Navigate } from 'react-router-dom'
 import { Bell, ArrowLeftRight, Trophy, Star, Package, CheckCircle } from 'lucide-react'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -36,7 +36,6 @@ function timeAgo(date: string): string {
 export function NotificationsPage() {
   const user = useAuthStore((state) => state.user)
   const isLoading = useAuthStore((state) => state.isLoading)
-  const navigate = useNavigate()
   const { list, markRead } = useNotifications()
   if (!user) return isLoading ? null : <Navigate to="/auth" replace />
 
@@ -45,7 +44,6 @@ export function NotificationsPage() {
   const unreadCount = unread.length
   const open = (entry: typeof notifications[number]) => {
     if (!entry.is_read) markRead.mutate([entry.id])
-    if (entry.type.startsWith('trade_')) navigate('/trading')
   }
 
   return (

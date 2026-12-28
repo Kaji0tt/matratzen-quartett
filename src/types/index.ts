@@ -62,8 +62,6 @@ export interface User {
   xp: number
   xp_to_next_level: number
   elo_rating: number
-  coins: number
-  boosters_opened: number
   cards_collected: number
   cards_contributed: number
   achievements_unlocked: number
@@ -72,42 +70,6 @@ export interface User {
   is_moderator: boolean
   is_banned: boolean
   ban_reason?: string
-}
-
-export interface BoosterPack {
-  id: string
-  name: string
-  description: string
-  image_url: string
-  price_coins: number
-  card_count: number
-  rarity_weights: RarityWeights
-  is_available: boolean
-  available_until?: string
-  limited_edition: boolean
-}
-
-export interface RarityWeights {
-  common: number
-  rare: number
-  epic: number
-  legendary: number
-}
-
-export interface TradeOffer {
-  id: string
-  sender_id: string
-  sender_username: string
-  receiver_id: string
-  receiver_username: string
-  offered_cards: UserCard[]
-  requested_cards: UserCard[]
-  offered_coins: number
-  requested_coins: number
-  status: 'pending' | 'accepted' | 'declined' | 'cancelled' | 'expired'
-  message?: string
-  created_at: string
-  expires_at: string
 }
 
 export interface Achievement {
@@ -135,19 +97,6 @@ export interface UserAchievement {
   achievement: Achievement
   unlocked_at: string
   progress: number
-}
-
-export interface LeaderboardEntry {
-  rank: number
-  user_id: string
-  username: string
-  avatar_url?: string
-  elo_rating: number
-  level: number
-  cards_collected: number
-  wins: number
-  losses: number
-  win_rate: number
 }
 
 export interface Notification {

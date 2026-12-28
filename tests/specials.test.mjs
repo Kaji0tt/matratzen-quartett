@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  advance, announceStat, autoPlay, createGame, layCard, mayPlaySpecial, missingLayers, passReaction, pendingReactors,
+  advance, autoPlay, createGame, mayPlaySpecial, passReaction, pendingReactors,
   playSpecial, playTrick, QuartettMoveError, REVEAL_MS, specialProgress, STAT_KEYS,
 } from '../src/lib/quartett-engine.ts'
 import { REACT_MS, SPECIAL_SHOW_MS, UNLOCK_SHOW_MS } from '../src/lib/specials.ts'
 import { applyAction, catchUp, createRoom, GameError, handFor, parseRequest, publicGame, turnDeadline } from '../supabase/functions/game/logic.ts'
-import { DEMO_CARDS } from '../src/lib/demo-cards.ts'
+import { catalogueCard } from './helpers/cards.mjs'
 
 let serial = 0
 /** A card whose five values are all the same, unless told otherwise. */
@@ -186,34 +186,6 @@ test('a tie ends losing and winning streaks', () => {
   assert.equal(specialProgress(state, 'b').junk, 0)
 })
 
-test('sprint: all in counts two tricks, a shield takes one away', () => {
-  const start = give(game({ a: cards(50, 50, 50), b: cards(10, 10, 10) }, { targetTricks: 8 }), { a: ['allin'], b: ['shield'] })
-  const allIn = playTrick(playSpecial(start, 'a', 'allin'), 'a', 'komfort')
-  assert.equal(passReaction(allIn, 'b').tricks.a, 2)
-  assert.equal(playSpecial(allIn, 'b', 'shield').tricks.a, 1)
-  assert.equal(playSpecial(playTrick(start, 'a', 'komfort'), 'b', 'shield').tricks.a, 0)
-})
-
-test('hand mode: reactions happen while laying, a shielded card counts for its owner', () => {
-  const start = give(game({ a: cards(50, 50, 50, 50, 50), b: cards(10, 10, 10, 10, 10) }, { handMode: true }), { a: ['allin'], b: ['shield'] })
-  let state = announceStat(playSpecial(start, 'a', 'allin'), 'a', 'komfort')
-  assert.equal(state.phase, 'laying')
-  state = playSpecial(state, 'b', 'shield')
-  state = layCard(state, 'a', state.piles.a[0])
-  assert.ok(!mayPlaySpecial(state, 'a'))
-  state = layCard(state, 'b', state.piles.b[0])
-  assert.deepEqual(state.handMode.won, { a: 3, b: 1 })
-  assert.deepEqual([state.piles.a.length, state.piles.b.length], [3, 3])
-  assert.equal(state.lastTrick.winnerId, 'a')
-})
-
-test('hand mode: whoever is too slow lays the lowest card after a flip', () => {
-  const start = give(game({ a: cards(50, 50, 50), b: cards(60, 20, 40) }, { handMode: true }), { a: ['flip'] })
-  const state = autoPlay(announceStat(playSpecial(start, 'a', 'flip'), 'a', 'komfort'))
-  assert.equal(state.lastTrick.plays[1].value, 20)
-  assert.equal(state.lastTrick.winnerId, 'b')
-})
-
 test('turn order: one action per trick, only at the right moment, only what is unlocked', () => {
   const start = give(game({ a: cards(50, 50), b: cards(10, 10) }), { a: ['shield', 'allin'], b: ['flip'] })
   assert.throws(() => playSpecial(start, 'b', 'flip'), QuartettMoveError)
@@ -242,9 +214,8 @@ test('random games always end, never lose a card and hold at most one of each ac
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
   for (let run = 0; run < 400; run += 1) {
     const ids = ['a', 'b', 'c', 'd'].slice(0, 2 + run % 3)
-    const handMode = run % 4 === 0
     let state = game(Object.fromEntries(ids.map((id) => [id, Array.from({ length: 6 }, () => card(0, Object.fromEntries(STAT_KEYS.map((key) => [key, Math.floor(random() * 101)]))))])),
-      { handMode, maxRounds: 30, targetTricks: run % 4 === 1 ? 8 : null })
+      { maxRounds: 30 })
     const total = ids.length * 6
     for (let step = 0; state.phase !== 'finished'; step += 1) {
       assert.ok(step < 1_000, 'game never ends')
@@ -254,11 +225,9 @@ test('random games always end, never lose a card and hold at most one of each ac
         state = playSpecial(state, player, options[Math.floor(random() * options.length)], { stat: 'komfort' })
       } else if (state.phase === 'reveal') state = advance(state)
       else state = autoPlay(state)
-      const captured = handMode ? Object.values(state.handMode.won).reduce((sum, count) => sum + count, 0) : 0
-      assert.equal(totalCards(state) + captured, total)
+      assert.equal(totalCards(state), total)
       assert.ok(Object.values(state.specials.junkPlayed).every((count) => count <= 3))
       for (const list of Object.values(state.specials.ready)) assert.equal(new Set(list).size, list.length)
-      assert.ok(state.phase !== 'laying' || missingLayers(state).length > 0)
     }
   }
 })
@@ -267,7 +236,7 @@ test('random games always end, never lose a card and hold at most one of each ac
 
 const HOST = { id: '11111111-1111-4111-8111-111111111111', token: 'a'.repeat(64), hash: 'hash-host' }
 const GUEST = { id: '22222222-2222-4222-8222-222222222222', token: 'b'.repeat(64), hash: 'hash-guest' }
-const deck = Array.from({ length: 8 }, (_, index) => ({ ...DEMO_CARDS[index % DEMO_CARDS.length], id: `card-${index}` }))
+const deck = Array.from({ length: 8 }, (_, index) => catalogueCard(`card-${index}`))
 const act = (room, player, request, now = 1_000) => applyAction(room,
   { code: 'MQ7K2', playerId: player.id, token: player.token, ...request }, { now, tokenHash: player.hash, deck, random: () => 0 })
 

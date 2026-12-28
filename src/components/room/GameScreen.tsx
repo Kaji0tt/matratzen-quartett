@@ -2,6 +2,7 @@ import { useEffect, useState, type CSSProperties } from 'react'
 import { Flag, Heart, Lock, LogOut, Skull, WifiOff } from 'lucide-react'
 import { AugmentEmblem } from '@/components/room/AugmentEmblem'
 import { AugmentIcons, AugmentList } from '@/components/room/AugmentList'
+import { BonusSources } from '@/components/room/BonusSources'
 import { CardDetailModal, type CollectionCarouselSlide } from '@/components/cards/CardDetailModal'
 import { DuelCard, type DuelOutcome } from '@/components/room/DuelCard'
 import { MatchScore } from '@/components/room/MatchScore'
@@ -15,14 +16,15 @@ import { usePlayedSpecial } from '@/hooks/use-played-special'
 import { useRevealStage } from '@/hooks/use-reveal-stage'
 import type { Room } from '@/hooks/use-room'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
-import { augmentNews, groupNews } from '@/lib/augment-texts'
+import { AUGMENT_NAMES, augmentNews, groupNews } from '@/lib/augment-texts'
 import { rulesFor, valueBonus } from '@/lib/augments'
-import { MATCH_GAMES, MATCH_WINS } from '@/lib/game-config'
+import { bonusSources } from '@/lib/bonus-sources'
+import { TARGET_TRICKS, winsNeeded } from '@/lib/game-config'
 import { describeCondition, signedModifier } from '@/lib/card-condition'
 import type { PublicGame } from '@/lib/game-protocol'
-import { statValue, STAT_KEYS, targetReached, TURN_MS, type StatKey } from '@/lib/quartett-engine'
+import { gameRound, statValue, STAT_KEYS, targetReached, TURN_MS, type StatKey } from '@/lib/quartett-engine'
 import { SPECIAL_NAMES, type SpecialRules } from '@/lib/special-texts'
-import { boostedValue, isAllIn, isFlipped, REACT_MS } from '@/lib/specials'
+import { ALL_IN_TRICKS, boostedValue, isAllIn, isFlipped, REACT_MS } from '@/lib/specials'
 import { startingCards, survivalOf, type Survival } from '@/lib/survival'
 import type { Card } from '@/types'
 import { STAT_LABELS } from '@/types/card-stats'
@@ -52,11 +54,14 @@ function cardCount(count: number): string {
 function cardFacts(card: Card, holder: string | null) {
   const condition = describeCondition(card)
   const added = new Date(card.created_at)
-  const gained = STAT_KEYS.filter((stat) => card.game_bonus?.[stat]).map((stat) => `${STAT_LABELS[stat]} ${signedModifier(card.game_bonus![stat])}`)
+  const gained = Object.entries(card.game_bonuses ?? {}).map(([source, bonus]) => ({
+    label: AUGMENT_NAMES[source as keyof typeof card.game_bonuses],
+    value: STAT_KEYS.filter((stat) => bonus[stat] !== 0).map((stat) => `${STAT_LABELS[stat]} ${signedModifier(bonus[stat])}`).join(', '),
+  })).filter(({ value }) => value)
   return [
     ...(holder ? [{ label: 'Gespielt von', value: holder }] : []),
     ...(condition ? [{ label: 'Zustand', value: `${condition.label} · ${condition.description} (${signedModifier(condition.total)} auf alle Werte verteilt)` }] : []),
-    ...(gained.length > 0 ? [{ label: 'In diesem Spiel', value: gained.join(', ') }] : []),
+    ...gained,
     { label: 'Fundort', value: [card.location, card.city].filter(Boolean).join(', ') },
     ...(Number.isNaN(added.getTime()) ? [] : [{ label: 'Im Quartett', value: `seit ${added.toLocaleDateString('de-DE')}` }]),
   ]
@@ -146,7 +151,10 @@ export function GameScreen({ room, onLeave }: { room: Room; onLeave: () => void 
   }
   const myCard = seated ? cardOf(me) : null
   /** What the augments of a player add to the card on the table; a settled trick counts the pile as it was. */
-  const bonusOf = (id: string, stat: StatKey) => valueBonus(match?.augments[id], stat, (settled?.before?.counts ?? game.counts)[id] ?? 0)
+  const pileOf = (id: string) => (settled?.before?.counts ?? game.counts)[id] ?? 0
+  const bonusOf = (id: string, stat: StatKey) => valueBonus(match?.augments[id], stat, pileOf(id))
+  const sourcesOf = (id: string, card: Card | null, stat: StatKey | null) => card
+    ? bonusSources(card, stat, { augments: match?.augments[id], cards: pileOf(id), played: playedBy(id) }) : []
   const valueOf = (id: string, card: Card, stat: StatKey) => boostedValue(statValue(card, stat) + bonusOf(id, stat), stat, playedBy(id))
   const myValue = (card: Card, stat: StatKey) => valueOf(me, card, stat)
   const opponents = game.seats.filter((id) => id !== me)
@@ -180,6 +188,16 @@ export function GameScreen({ room, onLeave }: { room: Room; onLeave: () => void 
     opened.id,
   )
 
+  const hasAugments = !!match && Object.values(match.augments).some((list) => list.length > 0)
+  const roundsLeft = game.roundLimit ? game.roundLimit - gameRound(game) : null
+  /** The picked augments stand at the edge of the arena, next to their player's card. */
+  const renderSide = (id: string, side: 'left' | 'right') => !!match?.augments[id]?.length && (
+    <button type="button" className={`augment-side augment-side--${side}`} aria-haspopup="dialog" onClick={() => setShowMatch(true)}>
+      <AugmentIcons augments={match.augments[id]} />
+      <span className="sr-only">{id === me ? 'Deine Augments' : `Augments von ${name(game, id)}`} erklären</span>
+    </button>
+  )
+  const announced = settled?.stat ?? specials?.announced ?? null
   const renderCard = (id: string, side: 'left' | 'right' | 'center') => inTrick(id) ? (
     <DuelCard
       // A new round deals new cards instead of turning the old ones back.
@@ -188,6 +206,7 @@ export function GameScreen({ room, onLeave }: { room: Room; onLeave: () => void 
       side={side}
       value={compared ? playOf(id)?.value ?? null : null}
       special={show?.playerId === id ? null : playedBy(id)?.special ?? null}
+      sources={sourcesOf(id, cardOf(id), announced)}
       outcome={outcomeOf(id)}
       clash={clash}
       onOpen={openTableCard}
@@ -212,6 +231,7 @@ export function GameScreen({ room, onLeave }: { room: Room; onLeave: () => void 
             <span>· {cards}<span className={duel && !match ? undefined : 'sr-only'}> {cards === 1 ? 'Karte' : 'Karten'}</span></span>
           </span>
           <LifeBar cards={cards} start={startCards} survival={survival} />
+          {!duel && id !== me && <AugmentIcons augments={match?.augments[id]} />}
           {game.targetTricks && <GoalBar tricks={tricksOf(id)} target={game.targetTricks} />}
         </span>
         {id !== me && !!specials?.ready[id]?.length && (
@@ -224,9 +244,8 @@ export function GameScreen({ room, onLeave }: { room: Room; onLeave: () => void 
     )
   }
 
-  const announced = settled?.stat ?? specials?.announced ?? null
   const chooserAway = players.get(game.activeId)?.away || players.get(game.activeId)?.left
-  const lastTrick = (game.targetTricks ? targetReached(game) : game.round >= game.maxRounds)
+  const lastTrick = (game.targetTricks ? targetReached(game) || (!!game.roundLimit && gameRound(game) >= game.roundLimit) : game.round >= game.maxRounds)
     || game.seats.filter((id) => (game.counts[id] ?? 0) > 0).length <= 1
 
   const status = () => {
@@ -247,11 +266,12 @@ export function GameScreen({ room, onLeave }: { room: Room; onLeave: () => void 
       if (!saved && trick.winnerId && trick.winnerId !== me && trick.winnerId === game.activeId && !lastTrick) {
         return `${name(game, trick.winnerId)} bekommt ${gained} und wählt als Nächstes.`
       }
+      const doubled = trick.winnerId && isAllIn(played) ? ` Zählt als ${ALL_IN_TRICKS} Stiche.` : ''
       const result = trick.winnerId === null ? 'Alle gespielten Karten wandern in den Topf.'
         : trick.winnerId === me ? `+${gained} für dich.` : `${name(game, trick.winnerId)} bekommt ${gained}.`
       const next = lastTrick ? 'Das war der letzte Stich!'
         : game.activeId === me ? 'Du wählst als Nächstes.' : `${name(game, game.activeId)} wählt als Nächstes.`
-      return `${saved || result} ${next}`
+      return `${saved || result}${doubled} ${next}`
     }
     if (myTurn && room.seen) return 'Röntgenblick! Du siehst, was die anderen haben.'
     if (game.skippedBy && game.skippedBy !== me) return `${name(game, game.skippedBy)} hat eine Karte nach unten gelegt und wählt\u00a0…`
@@ -287,7 +307,7 @@ export function GameScreen({ room, onLeave }: { room: Room; onLeave: () => void 
     <span className="duel-announce">
       {announced && <span className="play-brush duel-stat-brush">{STAT_LABELS[announced]}</span>}
       {flipped && <span className="duel-effect special--flip">Niedrigster gewinnt</span>}
-      {allIn && <span className="duel-effect special--allin">Um 2 Karten</span>}
+      {allIn && <span className="duel-effect special--allin">2 Karten, {ALL_IN_TRICKS} Stiche</span>}
     </span>
   )
 
@@ -300,7 +320,7 @@ export function GameScreen({ room, onLeave }: { room: Room; onLeave: () => void 
         <header className="play-topbar">
           <button type="button" className="play-icon-button" aria-label="Spiel verlassen" onClick={onLeave}><LogOut aria-hidden="true" /></button>
           {match
-            ? <button type="button" className="duel-mode duel-mode--match" aria-haspopup="dialog" onClick={() => setShowMatch(true)}>Spiel {match.number} von {MATCH_GAMES}<small>Stand und Augments</small></button>
+            ? <button type="button" className="duel-mode duel-mode--match" aria-haspopup="dialog" title="Stand und Augments" onClick={() => setShowMatch(true)}>Spiel {match.number} von {match.bestOf ?? 7}<small className={roundsLeft !== null && roundsLeft < 5 ? 'is-low' : undefined}>{game.roundLimit ? `Runde ${gameRound(game)} / ${game.roundLimit}` : 'Stand und Augments'}</small></button>
             : <span className="duel-mode">{game.targetTricks ? `Ziel: ${game.targetTricks} Stiche` : `Runde ${game.round} / ${game.maxRounds}`}</span>}
           <span className={`duel-pot${pot > 0 ? ' duel-pot--filled' : ''}`}>Topf {pot}</span>
         </header>
@@ -310,18 +330,16 @@ export function GameScreen({ room, onLeave }: { room: Room; onLeave: () => void 
             {(seated ? [me, rival!] : game.seats).map((id, index) => renderPlate(id, index === 1 ? ' duel-plate--right' : ''))}
           </div>
         )}
-        {duel && match && Object.values(match.augments).some((list) => list.length > 0) && (
-          <div className="duel-augments">
-            {(seated ? [me, rival!] : game.seats).map((id) => <span key={id}><AugmentIcons augments={match.augments[id]} /></span>)}
-          </div>
-        )}
 
-        <section className={`duel-arena${duel ? '' : ' duel-arena--table'}${clash ? ' duel-arena--clash' : ''}${winnerSide}`} aria-label="Spielfeld">
+        <section className={`duel-arena${duel ? '' : ' duel-arena--table'}${hasAugments ? ' duel-arena--sided' : ''}${clash ? ' duel-arena--clash' : ''}${winnerSide}`} aria-label="Spielfeld">
           <div className="duel-stage" aria-hidden="true">
             <span className="duel-stage__sun" />
             <span className="duel-stage__floor" />
             <span className="duel-stage__glow" />
           </div>
+          {duel && renderSide((seated ? me : game.seats[0]), 'left')}
+          {duel && renderSide((seated ? rival! : game.seats[1]), 'right')}
+          {!duel && seated && renderSide(me, 'left')}
           <div className="duel-arena__banner">{banner}{statBrush}</div>
           {duel ? (
             <div className="duel-row">
@@ -396,7 +414,7 @@ export function GameScreen({ room, onLeave }: { room: Room; onLeave: () => void 
               const state = `${chosen ? ' is-chosen' : announced ? ' is-dimmed' : ''}${boosted ? ' is-boosted' : ''}${stat === best ? ' is-best' : ''}`
               const shared = { type: 'button' as const, disabled: !myTurn || room.picking || !myCard, onClick: () => room.pick(stat) }
               if (!duel) {
-                return <button key={stat} {...shared} className={`play-stat${state}`}><span>{STAT_LABELS[stat]} <StatModifier card={myCard} stat={stat} bonus={bonusOf(me, stat)} /></span><b>{mine ?? '–'}</b></button>
+                return <button key={stat} {...shared} className={`play-stat${state}`}><span>{STAT_LABELS[stat]} <StatModifier card={myCard} stat={stat} /><BonusSources sources={sourcesOf(me, myCard, stat)} /></span><b>{mine ?? '–'}</b></button>
               }
               return (
                 <button
@@ -407,7 +425,7 @@ export function GameScreen({ room, onLeave }: { room: Room; onLeave: () => void 
                 >
                   <b>{mine ?? '–'}</b>
                   <span className="duel-value__bar duel-value__bar--mine"><i style={{ width: meter(mine) }} /></span>
-                  <span>{STAT_LABELS[stat]}<StatModifier card={myCard} stat={stat} bonus={bonusOf(me, stat)} /></span>
+                  <span>{STAT_LABELS[stat]}<StatModifier card={myCard} stat={stat} /><BonusSources sources={sourcesOf(me, myCard, stat)} /></span>
                   <span className="duel-value__bar"><i style={{ width: meter(rivalValue) }} /></span>
                   <b className={rivalValue !== null ? undefined : 'duel-value__unknown'}>{rivalValue ?? '?'}</b>
                 </button>
@@ -426,11 +444,11 @@ export function GameScreen({ room, onLeave }: { room: Room; onLeave: () => void 
       {match && (
         <Dialog open={showMatch} onOpenChange={setShowMatch}>
           <DialogContent className="play-name-dialog match-sheet">
-            <DialogTitle className="play-name-dialog__title">Spiel {match.number} von {MATCH_GAMES}</DialogTitle>
-            <DialogDescription>Wer zuerst {MATCH_WINS} Spiele gewinnt, gewinnt das Match. {game.targetTricks} Stiche gewinnen ein Spiel.</DialogDescription>
+            <DialogTitle className="play-name-dialog__title">Spiel {match.number} von {match.bestOf ?? 7}</DialogTitle>
+            <DialogDescription>Wer zuerst {winsNeeded(match.bestOf ?? 7)} Spiele gewinnt, gewinnt das Match. {TARGET_TRICKS} Stiche gewinnen ein Spiel{game.roundLimit ? `, nach ${game.roundLimit} Runden die meisten` : ''}.</DialogDescription>
             {game.seats.map((id) => (
               <section key={id}>
-                <h3>{id === me ? 'Du' : name(game, id)}<MatchScore wins={match.wins[id]} /></h3>
+                <h3>{id === me ? 'Du' : name(game, id)}<MatchScore wins={match.wins[id]} bestOf={match.bestOf} /></h3>
                 <AugmentList augments={match.augments[id]} />
               </section>
             ))}

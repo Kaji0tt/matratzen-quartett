@@ -59,6 +59,9 @@ export function isFlipped(played: readonly PlayedSpecial[]): boolean {
   return played.filter((entry) => entry.special === 'flip').length % 2 === 1
 }
 
+/** Tricks that whoever wins an All In gets. */
+export const ALL_IN_TRICKS = 2
+
 export function isAllIn(played: readonly PlayedSpecial[]): boolean {
   return played.some((entry) => entry.special === 'allin')
 }

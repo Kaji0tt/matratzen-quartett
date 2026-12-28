@@ -1,7 +1,7 @@
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { MAX_PLAYERS } from '../../../src/lib/quartett-engine.ts'
 import { getModifierTotal, readCardStatModifiers, type CollectibleCondition } from '../../../src/lib/card-condition.ts'
-import { DECK_SIZE } from '../../../src/lib/game-config.ts'
+import { DECK_SIZE, readRules } from '../../../src/lib/game-config.ts'
 import { ROOM_BROADCAST_EVENT, ROOM_CHANNEL_PREFIX, type GameRequest, type GameResponse, type RewardResponse } from '../../../src/lib/game-protocol.ts'
 import type { Card, Rarity } from '../../../src/types/index.ts'
 import {
@@ -24,11 +24,12 @@ const ROOM_TTL_HOURS = 12
 const REWARD_TTL_HOURS = 7 * 24
 const MAX_WRITE_ATTEMPTS = 4
 
-const ROOM_COLUMNS = 'code,host_id,players,game,notice,version'
+const ROOM_COLUMNS = 'code,host_id,settings,players,game,notice,version'
 
 type RoomRow = {
   code: string
   host_id: string
+  settings: unknown
   players: RoomRecord['players']
   game: RoomRecord['game']
   notice: string | null
@@ -57,13 +58,13 @@ function newCode(): string {
 function toRecord(row: RoomRow): RoomRecord {
   return {
     code: row.code, hostId: row.host_id, players: row.players ?? [],
-    game: row.game, notice: row.notice, version: row.version,
+    game: row.game, notice: row.notice, version: row.version, rules: readRules(row.settings),
   }
 }
 
 function toRow(room: RoomRecord) {
   return {
-    host_id: room.hostId, settings: {}, players: room.players, game: room.game, notice: room.notice,
+    host_id: room.hostId, settings: room.rules, players: room.players, game: room.game, notice: room.notice,
     updated_at: new Date().toISOString(),
   }
 }

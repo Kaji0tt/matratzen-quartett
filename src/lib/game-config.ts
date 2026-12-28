@@ -6,9 +6,29 @@ export const DECK_SIZE = 12
 /** Tricks it takes to win one game. */
 export const TARGET_TRICKS = 16
 
-/** A match is a best of seven: whoever wins four games first wins it, and it never takes more than seven. */
-export const MATCH_GAMES = 7
-export const MATCH_WINS = 4
+/** What the host sets in the lobby. */
+export interface MatchRules {
+  /** Length of a match in games: whoever wins more than half of them first wins it, and it never takes more. */
+  bestOf: number
+  /** After this many rounds a game ends, and most tricks win. */
+  roundLimit: number
+}
+export const BEST_OF_OPTIONS: readonly number[] = [3, 5, 7]
+export const ROUND_LIMIT_OPTIONS: readonly number[] = [20, 30, 40]
+export const DEFAULT_RULES: MatchRules = { bestOf: 7, roundLimit: 30 }
+
+export function winsNeeded(bestOf: number): number {
+  return Math.floor(bestOf / 2) + 1
+}
+
+/** Fills in what is missing or unknown, e.g. in rooms opened before a rule existed. */
+export function readRules(value: unknown, fallback: MatchRules = DEFAULT_RULES): MatchRules {
+  const { bestOf, roundLimit } = (value ?? {}) as Partial<Record<keyof MatchRules, unknown>>
+  return {
+    bestOf: BEST_OF_OPTIONS.find((option) => option === bestOf) ?? fallback.bestOf,
+    roundLimit: ROUND_LIMIT_OPTIONS.find((option) => option === roundLimit) ?? fallback.roundLimit,
+  }
+}
 
 /** Cards a finished match brings. Several winners share the first place. */
 export const MATCH_CARDS = { win: 3, draw: 2, loss: 1 } as const

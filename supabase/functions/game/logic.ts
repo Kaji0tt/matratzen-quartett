@@ -10,7 +10,7 @@ import { AUGMENT_IDS, AUGMENT_MS, type AugmentId } from '../../../src/lib/augmen
 import { REACT_MS, SPECIAL_IDS, type SpecialId } from '../../../src/lib/specials.ts'
 import { rollCardCopy } from '../../../src/lib/card-condition.ts'
 import { buildDeck, cardsPerPlayer, standardDeck } from '../../../src/lib/deck.ts'
-import { cardsForMatch, TARGET_TRICKS } from '../../../src/lib/game-config.ts'
+import { cardsForMatch, DEFAULT_RULES, readRules, TARGET_TRICKS, type MatchRules } from '../../../src/lib/game-config.ts'
 import {
   AWAY_AUGMENT_MS, AWAY_TURN_MS, MAX_MEMBERS, type GameRequest, type GameResponse, type PublicGame, type PublicMatch, type PublicRoom,
 } from '../../../src/lib/game-protocol.ts'
@@ -41,6 +41,8 @@ export interface RoomRecord {
   players: PlayerEntry[]
   game: QuartettState | null
   notice: string | null
+  /** Rules of the next match, set in the lobby. */
+  rules: MatchRules
   version: number
 }
 
@@ -102,6 +104,12 @@ export function parseRequest(body: unknown): GameRequest {
       return { action, code, playerId, token }
     case 'start':
       return { action, code, playerId, token, specials: field(input, 'specials') === true, match: field(input, 'match') === true }
+    case 'rules': {
+      const rules = readRules(field(input, 'rules'))
+      const { bestOf, roundLimit } = (field(input, 'rules') ?? {}) as Partial<MatchRules>
+      if (rules.bestOf !== bestOf || rules.roundLimit !== roundLimit) throw new GameError(400, 'Diese Einstellung gibt es nicht.')
+      return { action, code, playerId, token, rules }
+    }
     case 'augment': {
       const augment = field(input, 'augment')
       const stat = field(input, 'stat')
@@ -175,6 +183,13 @@ export function catchUp(game: QuartettState, players: PlayerEntry[], now: number
 
 // ── Views ────────────────────────────────────────────────────────────
 
+/** A card as it was compared: what it gained or lost through the trick itself only shows the next time. */
+function playedCard(game: QuartettState, cardId: string): Card {
+  const card = game.cards[cardId]
+  const bonuses = game.lastTrick?.before?.bonuses
+  return bonuses ? { ...card, game_bonuses: bonuses[cardId] } : card
+}
+
 export function publicGame(game: QuartettState, players: PlayerEntry[]): PublicGame {
   return {
     phase: game.phase,
@@ -186,10 +201,12 @@ export function publicGame(game: QuartettState, players: PlayerEntry[]): PublicG
     round: game.round,
     maxRounds: game.maxRounds,
     targetTricks: game.targetTricks,
+    roundLimit: game.roundLimit,
+    firstRound: game.firstRound,
     tricks: game.tricks,
     lastTrick: game.lastTrick && {
       ...game.lastTrick,
-      plays: game.lastTrick.plays.map((play) => ({ playerId: play.playerId, card: game.cards[play.cardId], value: play.value })),
+      plays: game.lastTrick.plays.map((play) => ({ playerId: play.playerId, card: playedCard(game, play.cardId), value: play.value })),
     },
     turnEndsAt: turnDeadline(game, players),
     revealEndsAt: game.revealEndsAt,
@@ -220,6 +237,7 @@ export function publicRoom(room: RoomRecord): PublicRoom {
     version: room.version,
     hostId: room.hostId,
     notice: room.notice,
+    rules: room.rules,
     players: room.players.map(({ id, name, joinedAt, away, left }) => ({ id, name, joinedAt, away, left })),
     game: room.game ? publicGame(room.game, room.players) : null,
   }
@@ -280,6 +298,7 @@ export function createRoom(code: string, player: { id: string; name: string; tok
     players: [{ ...player, joinedAt: now, away: false, left: false }],
     game: null,
     notice: null,
+    rules: DEFAULT_RULES,
     version: 1,
   }
 }
@@ -413,6 +432,13 @@ export function applyAction(room: RoomRecord, request: GameRequest, context: App
       set({ game: skipCard(game, playerId) })
       break
     }
+    case 'rules': {
+      if (game) throw new GameError(409, 'Die Regeln lassen sich nur in der Lobby ändern.')
+      if (playerId !== next.hostId && !hostIsGone(next)) throw new GameError(403, 'Nur die Gastgeber:in kann die Regeln ändern.')
+      const { bestOf, roundLimit } = request.rules
+      if (next.rules.bestOf !== bestOf || next.rules.roundLimit !== roundLimit) set({ rules: request.rules })
+      break
+    }
     case 'start': {
       if (game && game.phase !== 'finished') throw new GameError(409, 'Die Runde läuft schon.')
       if (playerId !== next.hostId && !hostIsGone(next)) throw new GameError(403, 'Nur die Gastgeber:in kann starten.')
@@ -423,6 +449,7 @@ export function applyAction(room: RoomRecord, request: GameRequest, context: App
       game = createGame(seats.map(({ id, name }) => ({ id, name })), [], {
         hands: dealHands(seats.map(({ id }) => id), context.deck, context.playerDecks ?? {}, random),
         targetTricks: TARGET_TRICKS,
+        ...next.rules,
         specials: request.specials,
         match: request.match,
         now,

@@ -1,7 +1,9 @@
 import type { CSSProperties } from 'react'
 import { CardFoil } from '@/components/cards/CardFoil'
 import { MattressArt } from '@/components/room/play-art'
+import { BonusSources } from '@/components/room/BonusSources'
 import { SpecialEmblem } from '@/components/room/SpecialEmblem'
+import type { BonusSource } from '@/lib/bonus-sources'
 import { describeCondition, signedModifier } from '@/lib/card-condition'
 import type { SpecialId } from '@/lib/specials'
 import { getRarityLabel } from '@/lib/utils'
@@ -10,7 +12,7 @@ import type { Card } from '@/types'
 export type DuelOutcome = 'win' | 'lose' | 'tie' | null
 
 /** One card in the arena. Without `card` it lies face down. */
-export function DuelCard({ card, side, value, outcome = null, clash = false, mood = null, special = null, onOpen }: {
+export function DuelCard({ card, side, value, outcome = null, clash = false, mood = null, special = null, sources = [], onOpen }: {
   card: Card | null
   side: 'left' | 'right' | 'center'
   /** The compared value, shown once the cards collide. */
@@ -21,6 +23,8 @@ export function DuelCard({ card, side, value, outcome = null, clash = false, moo
   mood?: 'ready' | 'thinking' | null
   /** The Special Action played with this card. */
   special?: SpecialId | null
+  /** What augments and Special Actions add to the card. */
+  sources?: readonly BonusSource[]
   onOpen?: (card: Card) => void
 }) {
   const condition = card && describeCondition(card)
@@ -43,6 +47,7 @@ export function DuelCard({ card, side, value, outcome = null, clash = false, moo
                     style={card.image_url ? undefined : { objectPosition: '50% 78%' } satisfies CSSProperties}
                   />
                   <CardFoil rarity={card.rarity} />
+                  <BonusSources sources={sources} />
                 </span>
                 <span className="duel-card__foot">
                   <span>{getRarityLabel(card.rarity)}</span>

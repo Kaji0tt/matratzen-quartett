@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Loader2, Users } from 'lucide-react'
+import { AugmentScreen } from '@/components/room/AugmentScreen'
 import { GameScreen } from '@/components/room/GameScreen'
 import { JoinScreen } from '@/components/room/JoinScreen'
 import { LobbyScreen } from '@/components/room/LobbyScreen'
@@ -108,5 +109,6 @@ function RoomView({ code }: { code: string }) {
 
   if (!room.game) return <LobbyScreen room={room} code={code} onRename={rename} onLeave={leave} />
   if (room.game.phase === 'finished') return <ResultScreen room={room} onLeave={leave} />
+  if (room.game.phase === 'augment' && room.game.match) return <AugmentScreen room={room} match={room.game.match} onLeave={leave} />
   return <GameScreen room={room} onLeave={leave} />
 }

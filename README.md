@@ -24,6 +24,7 @@ Ein Community-basiertes Multiplayer-Sammelkarten- und Quartettspiel. Fotografier
 - **🃏 Karten-Sammlung** – Vier Seltenheitsstufen (Gewöhnlich, Selten, Episch, Legendär) mit einzigartigen VFX
 - **🎴 Neue Karten nach jeder Partie** – Drei für den Sieg, sonst eine; verdeckt freigeschaltet und zum Aufdecken angetippt
 - **🧩 Erweiterbares Deck** – Das Standarddeck wächst um die eigenen Karten, anpassbar direkt in der Lobby
+- **🏆 Best of 7 mit Augments** – Nach jedem Spiel wählt man einen von drei dauerhaften Vorteilen
 - **⚡ Special Actions** – Fünf Aktionen, die man durch den Spielverlauf freischaltet
 - **🛡️ Admin-Panel** – Karten-Review, Community-Reports, User-Management
 - **🌙 Dark Mode** – Gaming-Look, Mobile First
@@ -39,7 +40,25 @@ Alle Unterseiten haben einen einheitlichen, vollständig runden Zurückknopf im 
 
 **Karten pro Partie.** Jede zu Ende gespielte Partie gegen echte Menschen bringt allen, die bis zum Schluss dabei waren, neue Karten: drei für den Sieg, je zwei bei geteiltem ersten Platz, sonst eine (`MATCH_CARDS` in `src/lib/game-config.ts`). Am Spielende schreibt die Edge Function `game` je Person eine Zeile in `game_rewards`; die Aktion `reward` löst sie auf ein Konto ein (`credit_game_reward`), wiederholte Anfragen liefern dieselbe Karte. Gewürfelt wird die Seltenheit mit 78 / 17 / 4 / 1 % (gewöhnlich / selten / episch / legendär). Karten des Standarddecks fallen nie, noch fehlende Motive zuerst; Doppelte gibt es erst bei vollständiger Sammlung (`private.grant_match_card`). Die Karte gehört sofort zum Konto, das Aufdecken (`UnlockOverlay`, `unlock-store`) ist nur die Show und lässt sich später nachholen. Gäste decken ihre Karten ohne Konto auf: Die Aktion `guest-reward` würfelt sie einmal und speichert sie bei der Partie (`open_guest_reward`), der Browser behält sie im lokalen Speicher (`pending-rewards.ts`) und zeigt sie in der Sammlung. Nach dem Aufdecken weist die App darauf hin, dass sie nur in diesem Browser liegen. Bei der Anmeldung gehen genau diese Exemplare ins Konto über. Ins Deck lassen sich eigene Karten nur mit Konto nehmen. Nicht aufgedeckte Partien verfallen nach 7 Tagen, aufgedeckte Karten nicht.
 
-**Zielstiche.** Wer zuerst die vereinbarte Zahl an Stichen gewinnt, gewinnt die Partie. Die Gastgeber:in wählt in der Lobby 8, 16 oder 24 (`TARGET_TRICKS`, Standard 16); alle am Tisch sehen die Wahl, und sie bleibt bei einer Revanche. Hat vorher nur noch eine Person Karten, gewinnt sie sofort. Ein Rundenlimit gibt es nicht mehr. In der Rangliste zählen erst die Stiche, dann die Karten. Gespeichert wird das Ziel in `game_rooms.settings`, eine Migration ist nicht nötig; die Edge Function `game` muss neu bereitgestellt werden. Bereits laufende Partien enden nach den alten Regeln.
+**Match.** Gespielt wird Best of 7 (`MATCH_GAMES`, `MATCH_WINS` in `src/lib/game-config.ts`): 16 gewonnene Stiche (`TARGET_TRICKS`) gewinnen ein Spiel, vier Spiele das Match. Hat vorher nur noch eine Person Karten, gewinnt sie das Spiel sofort. Nach sieben Spielen ist auch zu dritt oder viert Schluss; dann zählen erst die Siege, danach alle Stiche des Matches. Ein unentschiedenes Spiel bringt niemandem einen Sieg. Zwischen den Spielen bekommen alle ihre eigenen Karten neu gemischt, freigeschaltete Special Actions und Punkte aus Augments verfallen, und wer am schlechtesten abgeschnitten hat, beginnt. Ist nach einem Spiel nur noch eine Person da, gewinnt sie das Match. Karten gibt es einmal am Ende des Matches.
+
+**Augments** (`src/lib/augments.ts`, Texte in `augment-texts.ts`). Nach jedem Spiel wählen alle eines von drei zufälligen Augments (Phase `augment`, 45 Sekunden, sonst entscheidet der Zufall). Sie gelten für den Rest des Matches, sind für alle sichtbar und stapelbar:
+
+| Augment | Wirkung |
+|---|---|
+| Neu bezogen | Gewonnene Karten, auch aus dem Topf, bekommen 10 zufällig verteilte Punkte. |
+| Stammplatz | Ein Wert nach Wahl zählt immer +5. |
+| Letztes Laken | Mit höchstens 3 Karten zählen alle Werte +15. |
+| Röntgenblick | Wer dran ist, sieht mit 10 % Chance die Karten der anderen. |
+| Leichtgewicht | Matratze wenden zählt Niederlagen ab 5 Punkten weniger Abstand, mindestens 5. |
+| Sperrmüll-Abo | Ein Sperrmüll mehr pro Spiel, mit +30. |
+| Memory-Schaum | Rettet der Schutzschild eine Karte, bekommt ihr gespielter Wert +10. |
+| Black Friday | Schöner Schuss braucht eine Niederlage weniger, mindestens 2. |
+| Bettwanzen | Karten, die einem jemand direkt abnimmt, verlieren 10 zufällig verteilte Punkte. |
+| Seitenschläfer | Wer dran ist, darf mit 10 % Chance die eigene Karte nach unten legen, einmal pro Zug. |
+| Decke klauen | Gleichstände und Niederlagen mit höchstens 3 Punkten Abstand werden gewonnen, je weiterem Stapel 1 Punkt mehr. |
+
+Der Zufall eines Matches kommt aus einem Startwert, der nur auf dem Server liegt (`seededRandom`). So liefert eine verspätete Anfrage immer dasselbe Ergebnis. Ein Match startet nur, wenn der startende Browser es kennt (`match` bei `start`); laufende Spiele enden nach den alten Regeln. Eine Migration ist nicht nötig, aber die Edge Function `game` muss neu bereitgestellt werden: Vorher läuft weiter ein einzelnes Spiel. Test: `node --test tests/match.test.mjs`.
 
 **Das Deck.** Alle spielen mit dem Standarddeck: den 12 ältesten freigegebenen gewöhnlichen Karten. Eigene Karten (0 bis 12) ersetzen darin die jeweils schwächsten Standardkarten. Bearbeitet wird es per Tipp auf das Deck in der Lobby oder über die Sammlung (`/decks`); jede Änderung speichert sofort über `save_deck`. Zu dritt spielen 8 Karten je Person, zu viert 6, die eigenen zuerst. Die gemeinsamen Regeln stehen in `src/lib/deck.ts`, ausgeteilt wird in `dealHands`; `private.standard_deck` in der Datenbank muss dieselbe Auswahl treffen.
 
@@ -72,7 +91,7 @@ Special Actions (`src/lib/specials.ts`, Texte in `special-texts.ts`) schaltet ma
 |---|---|---|
 | Schutzschild | Selbst 3-mal hintereinander denselben Wert ansagen; Ansagen der anderen dazwischen stören nicht | Bei einer Niederlage bleibt die gespielte Karte. |
 | Matratze wenden | 3 Stiche mit mindestens 25 Punkten Abstand zum Gewinnerwert verlieren, nicht zwingend hintereinander (`WIDE_GAP`) | Der niedrigste Wert gewinnt; zweimal Wenden hebt sich auf. |
-| Sperrmüll | 3 Stiche hintereinander verlieren | Ein Wert +30. Der zweite eigene Sperrmüll der Partie bringt +20, der dritte +10; danach ist er für diese Person verbraucht (`JUNK_BONUS`). Die Zahl am Symbol zeigt, wie viele noch übrig sind. |
+| Sperrmüll | 3 Stiche hintereinander verlieren | Ein Wert +30. Der zweite eigene Sperrmüll des Spiels bringt +20, der dritte +10; danach ist er für diese Person verbraucht (`JUNK_BONUS`). Die Zahl am Symbol zeigt, wie viele noch übrig sind. |
 | All In | 3 Stiche hintereinander gewinnen | Auch die nächste Karte aller Beteiligten steht auf dem Spiel. |
 | Schöner Schuss | 5 Stiche hintereinander verlieren | Alle Werte der eigenen Karte zählen doppelt. |
 

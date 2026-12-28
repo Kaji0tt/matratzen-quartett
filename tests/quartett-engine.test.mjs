@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { advance, autoPlay, bestStat, createGame, playTrick, QuartettMoveError, rankPlayers, statValue, winners } from '../src/lib/quartett-engine.ts'
+import { advance, autoPlay, createGame, playTrick, QuartettMoveError, rankPlayers, statValue, winners } from '../src/lib/quartett-engine.ts'
 
 function card(id, stats) {
   return {
@@ -91,7 +91,6 @@ test('the round limit ends the game and ranks by cards, then tricks', () => {
 
 test('auto play uses the strongest stat of the active card', () => {
   const strong = card('1', { flecken: 97 })
-  assert.equal(bestStat(strong), 'flecken')
   const state = game([strong, card('2'), card('3'), card('4')])
   const after = autoPlay(state, { now: 3000 })
   assert.equal(after.lastTrick.stat, 'flecken')

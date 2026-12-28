@@ -37,14 +37,14 @@ export interface UnlockedSpecial {
   special: SpecialId
 }
 
-/** What a player's next Sperrmüll adds; 0 when they have used it up. */
-export function junkBonus(used: number): number {
-  return JUNK_BONUS[used] ?? 0
+/** What a player's next Sperrmüll adds; 0 when they have used it up. Augments can bring more of them. */
+export function junkBonus(used: number, bonuses: readonly number[] = JUNK_BONUS): number {
+  return bonuses[used] ?? 0
 }
 
 /** How many Sperrmüll a player can still play in this game. */
-export function junkLeft(used: number): number {
-  return Math.max(0, JUNK_BONUS.length - used)
+export function junkLeft(used: number, bonuses: readonly number[] = JUNK_BONUS): number {
+  return Math.max(0, bonuses.length - used)
 }
 
 /** A card's value once its player's Special Action is applied. */

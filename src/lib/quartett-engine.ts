@@ -67,7 +67,10 @@ export interface QuartettState {
   pot: string[]
   activeId: string
   round: number
+  /** Only limits games without `targetTricks`, i.e. those started before targets existed. */
   maxRounds: number
+  /** Whoever wins this many tricks first wins the game. */
+  targetTricks?: number
   tricks: Record<string, number>
   lastTrick: TrickResult | null
   /** Epoch ms at which the active player's turn is auto-played. */
@@ -128,8 +131,9 @@ export function statValue(card: Card, stat: StatKey): number {
 export function createGame(
   players: QuartettPlayer[],
   deck: Card[],
-  { maxRounds = 30, specials = false, now = 0, random = Math.random, startingPlayerId, hands }: {
+  { maxRounds = 30, targetTricks, specials = false, now = 0, random = Math.random, startingPlayerId, hands }: {
     maxRounds?: number
+    targetTricks?: number
     specials?: boolean
     now?: number
     random?: Random
@@ -166,6 +170,7 @@ export function createGame(
     activeId: startingPlayerId && seats.includes(startingPlayerId) ? startingPlayerId : seats[0],
     round: 1,
     maxRounds,
+    ...(targetTricks ? { targetTricks } : {}),
     tricks: Object.fromEntries(seats.map((id) => [id, 0])),
     lastTrick: null,
     turnEndsAt: now + TURN_MS,
@@ -195,8 +200,20 @@ export function bestStat(card: Card): StatKey {
   return STAT_KEYS.reduce((best, stat) => statValue(card, stat) > statValue(card, best) ? stat : best, STAT_KEYS[0])
 }
 
-/** What decides the ranking, most important first: cards, then tricks. */
+/** Somebody has won as many tricks as the game was set to. */
+export function targetReached({ targetTricks, tricks }: Pick<QuartettState, 'targetTricks' | 'tricks'>): boolean {
+  return !!targetTricks && Object.values(tricks).some((count) => count >= targetTricks)
+}
+
+/**
+ * What decides the ranking, most important first. With a target: tricks, then cards; if nobody got there,
+ * the last player holding cards comes first. Without one: cards, then tricks.
+ */
 function rankKey(state: QuartettState, id: string): number[] {
+  if (state.targetTricks) {
+    const survived = !targetReached(state) && state.piles[id].length > 0
+    return [survived ? 1 : 0, state.tricks[id], state.piles[id].length]
+  }
   return [state.piles[id].length, state.tricks[id]]
 }
 
@@ -210,7 +227,7 @@ export function rankPlayers(state: QuartettState): string[] {
     compareKeys(rankKey(state, a), rankKey(state, b)) || state.seats.indexOf(a) - state.seats.indexOf(b))
 }
 
-/** Players who share first place (more than one only after a round-limit draw). */
+/** Players who share first place (more than one only after a draw). */
 export function winners(state: QuartettState): string[] {
   if (state.phase !== 'finished' || state.ranking.length === 0) return []
   const first = rankKey(state, state.ranking[0])
@@ -454,7 +471,8 @@ export function playTrick(
 
 /** No further trick will follow the one that was just played. */
 function isDecided(state: QuartettState): boolean {
-  return alivePlayers(state).length <= 1 || state.round >= state.maxRounds
+  if (alivePlayers(state).length <= 1) return true
+  return state.targetTricks ? targetReached(state) : state.round >= state.maxRounds
 }
 
 /** Ends the reveal: either the next round starts or the game is over. */

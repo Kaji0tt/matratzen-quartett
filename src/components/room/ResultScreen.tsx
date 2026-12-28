@@ -29,9 +29,19 @@ export function ResultScreen({ room, onLeave }: { room: Room; onLeave: () => voi
   const cards = (id: string) => game.counts[id] ?? 0
   const tricks = (id: string) => game.tricks[id] ?? 0
 
+  const target = game.targetTricks
+  /** Won because everyone else ran out of cards before anybody reached the target. */
+  const lastStanding = !!target && !shared && tricks(top[0]) < target
+  const score = (id: string) => {
+    const won = `${tricks(id)}${target ? ` / ${target}` : ''} ${!target && tricks(id) === 1 ? 'Stich' : 'Stiche'}`
+    return target ? `${won} · ${cards(id)} ${cards(id) === 1 ? 'Karte' : 'Karten'}` : `${cards(id)} Karten · ${won}`
+  }
+
   const title = shared ? 'Unentschieden!' : iWon ? 'Du gewinnst!' : `${name(top[0])} gewinnt!`
   const lead = shared
     ? `${top.map(name).join(' und ')} liegen gleichauf.`
+    : lastStanding
+      ? `${iWon ? 'Du hast' : `${name(top[0])} hat`} als Einzige:r noch Karten.`
     : iWon
       ? others.length ? `${others.join(' und ')} ${others.length === 1 ? 'hat' : 'haben'} das Nachsehen.` : 'Starker Stapel.'
       : `Du holst ${tricks(me)} ${tricks(me) === 1 ? 'Stich' : 'Stiche'}. Revanche?`
@@ -74,7 +84,7 @@ export function ResultScreen({ room, onLeave }: { room: Room; onLeave: () => voi
             <PlayerAvatar id={id} name={game.names[id] ?? '?'} small />
             <span className="play-ranking__name">{name(id)}</span>
             <span className="play-ranking__score">
-              {cards(id)} Karten · {tricks(id)} {tricks(id) === 1 ? 'Stich' : 'Stiche'}
+              {score(id)}
             </span>
           </li>
         ))}

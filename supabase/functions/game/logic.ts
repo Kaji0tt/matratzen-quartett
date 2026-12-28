@@ -9,7 +9,7 @@ import {
 import { REACT_MS, SPECIAL_IDS, type SpecialId } from '../../../src/lib/specials.ts'
 import { rollCardCopy } from '../../../src/lib/card-condition.ts'
 import { buildDeck, cardsPerPlayer, standardDeck } from '../../../src/lib/deck.ts'
-import { cardsForMatch, MAX_ROUNDS } from '../../../src/lib/game-config.ts'
+import { cardsForMatch, DEFAULT_TARGET_TRICKS, isTargetTricks, type TargetTricks } from '../../../src/lib/game-config.ts'
 import {
   AWAY_TURN_MS, MAX_MEMBERS, type GameRequest, type GameResponse, type PublicGame, type PublicRoom,
 } from '../../../src/lib/game-protocol.ts'
@@ -40,6 +40,8 @@ export interface RoomRecord {
   players: PlayerEntry[]
   game: QuartettState | null
   notice: string | null
+  /** Tricks it takes to win the next game. */
+  targetTricks: TargetTricks
   version: number
 }
 
@@ -101,6 +103,11 @@ export function parseRequest(body: unknown): GameRequest {
       return { action, code, playerId, token }
     case 'start':
       return { action, code, playerId, token, specials: field(input, 'specials') === true }
+    case 'target': {
+      const targetTricks = field(input, 'targetTricks')
+      if (!isTargetTricks(targetTricks)) throw new GameError(400, 'Diese Anzahl Stiche gibt es nicht.')
+      return { action, code, playerId, token, targetTricks }
+    }
     case 'special': {
       const special = field(input, 'special')
       const stat = field(input, 'stat')
@@ -164,6 +171,7 @@ export function publicGame(game: QuartettState, players: PlayerEntry[]): PublicG
     activeId: game.activeId,
     round: game.round,
     maxRounds: game.maxRounds,
+    targetTricks: game.targetTricks,
     tricks: game.tricks,
     lastTrick: game.lastTrick && {
       ...game.lastTrick,
@@ -191,6 +199,7 @@ export function publicRoom(room: RoomRecord): PublicRoom {
     version: room.version,
     hostId: room.hostId,
     notice: room.notice,
+    targetTricks: room.targetTricks,
     players: room.players.map(({ id, name, joinedAt, away, left }) => ({ id, name, joinedAt, away, left })),
     game: room.game ? publicGame(room.game, room.players) : null,
   }
@@ -249,6 +258,7 @@ export function createRoom(code: string, player: { id: string; name: string; tok
     players: [{ ...player, joinedAt: now, away: false, left: false }],
     game: null,
     notice: null,
+    targetTricks: DEFAULT_TARGET_TRICKS,
     version: 1,
   }
 }
@@ -364,6 +374,12 @@ export function applyAction(room: RoomRecord, request: GameRequest, context: App
       next = withHost(next)
       break
     }
+    case 'target': {
+      if (game) throw new GameError(409, 'Das Ziel lässt sich nur in der Lobby ändern.')
+      if (playerId !== next.hostId && !hostIsGone(next)) throw new GameError(403, 'Nur die Gastgeber:in kann das Ziel ändern.')
+      if (next.targetTricks !== request.targetTricks) set({ targetTricks: request.targetTricks })
+      break
+    }
     case 'start': {
       if (game && game.phase !== 'finished') throw new GameError(409, 'Die Runde läuft schon.')
       if (playerId !== next.hostId && !hostIsGone(next)) throw new GameError(403, 'Nur die Gastgeber:in kann starten.')
@@ -373,7 +389,7 @@ export function applyAction(room: RoomRecord, request: GameRequest, context: App
       const random = context.random ?? Math.random
       game = createGame(seats.map(({ id, name }) => ({ id, name })), [], {
         hands: dealHands(seats.map(({ id }) => id), context.deck, context.playerDecks ?? {}, random),
-        maxRounds: MAX_ROUNDS,
+        targetTricks: next.targetTricks,
         specials: request.specials,
         now,
         random,

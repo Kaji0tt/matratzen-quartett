@@ -6,6 +6,7 @@ import { DeckPanel } from '@/components/deck/DeckPanel'
 import { PlayerAvatar } from '@/components/room/play-art'
 import { PlayScreen } from '@/components/room/PlayScreen'
 import { UnlockButton } from '@/components/unlock/UnlockButton'
+import { TargetPicker } from '@/components/room/TargetPicker'
 import { copyText, shareOrCopy } from '@/lib/share'
 import type { Room } from '@/hooks/use-room'
 import { useDeck } from '@/hooks/use-deck'
@@ -29,7 +30,7 @@ export function LobbyScreen({ room, code, onRename, onLeave }: {
   // The server lets anyone start when the host has left or closed their tab.
   const hostGone = !room.isHost && (!room.host || room.host.away)
   const mayStart = room.isHost || hostGone
-  const canStart = mayStart && room.seated.length >= MIN_PLAYERS && !room.starting
+  const canStart = mayStart && room.seated.length >= MIN_PLAYERS && !room.starting && !room.settingTarget
 
   useEffect(() => {
     if (!copied) return
@@ -137,6 +138,10 @@ export function LobbyScreen({ room, code, onRename, onLeave }: {
           <p className="play-waiting">Warteliste: {room.waiting.map((member) => member.name).join(', ')} – dabei, sobald ein Platz frei wird.</p>
         )}
       </section>
+
+      {room.room?.targetTricks && (
+        <TargetPicker value={room.room.targetTricks} editable={mayStart} busy={room.settingTarget || room.starting} onChange={(target) => void room.setTarget(target)} />
+      )}
 
       <div className="play-section">
         <UnlockButton />

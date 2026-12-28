@@ -15,6 +15,7 @@ export function JoinScreen({ room, code, name, onNameChange, onJoin }: {
   const hostName = room.host?.name
   const free = Math.max(0, MAX_PLAYERS - room.members.length)
   const running = !!room.game && room.game.phase !== 'finished'
+  const target = room.room?.targetTricks
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
@@ -66,7 +67,7 @@ export function JoinScreen({ room, code, name, onNameChange, onJoin }: {
         <ol>
           <li><b>1</b>Jede Karte ist eine echte, auf der Straße gefundene Matratze.</li>
           <li><b>2</b>Wer dran ist, wählt einen Wert. Der höchste holt den Stich.</li>
-          <li><b>3</b>Wer am Ende alle Karten hat, gewinnt.</li>
+          <li><b>3</b>Wer zuerst {target ? `${target} Stiche` : 'genug Stiche'} hat, gewinnt.</li>
         </ol>
       </section>
     </PlayScreen>

@@ -1,7 +1,7 @@
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { MAX_PLAYERS } from '../../../src/lib/quartett-engine.ts'
 import { getModifierTotal, readCardStatModifiers, type CollectibleCondition } from '../../../src/lib/card-condition.ts'
-import { DECK_SIZE } from '../../../src/lib/game-config.ts'
+import { DECK_SIZE, DEFAULT_TARGET_TRICKS, isTargetTricks } from '../../../src/lib/game-config.ts'
 import { ROOM_BROADCAST_EVENT, ROOM_CHANNEL_PREFIX, type GameRequest, type GameResponse, type RewardResponse } from '../../../src/lib/game-protocol.ts'
 import type { Card, Rarity } from '../../../src/types/index.ts'
 import {
@@ -24,9 +24,13 @@ const ROOM_TTL_HOURS = 12
 const REWARD_TTL_HOURS = 7 * 24
 const MAX_WRITE_ATTEMPTS = 4
 
+const ROOM_COLUMNS = 'code,host_id,settings,players,game,notice,version'
+
 type RoomRow = {
   code: string
   host_id: string
+  /** Rooms opened before targets existed hold other keys here. */
+  settings: { targetTricks?: unknown } | null
   players: RoomRecord['players']
   game: RoomRecord['game']
   notice: string | null
@@ -53,15 +57,17 @@ function newCode(): string {
 }
 
 function toRecord(row: RoomRow): RoomRecord {
+  const targetTricks = row.settings?.targetTricks
   return {
     code: row.code, hostId: row.host_id, players: row.players ?? [],
     game: row.game, notice: row.notice, version: row.version,
+    targetTricks: isTargetTricks(targetTricks) ? targetTricks : DEFAULT_TARGET_TRICKS,
   }
 }
 
 function toRow(room: RoomRecord) {
   return {
-    host_id: room.hostId, players: room.players, game: room.game, notice: room.notice,
+    host_id: room.hostId, settings: { targetTricks: room.targetTricks }, players: room.players, game: room.game, notice: room.notice,
     updated_at: new Date().toISOString(),
   }
 }
@@ -168,7 +174,7 @@ async function creditReward(admin: SupabaseClient, request: Extract<GameRequest,
   const userId = await accountOf(admin, authorization)
   if (!userId) throw new GameError(401, 'Melde dich an, um deine Karte zu bekommen.')
 
-  const { data: row, error: roomError } = await admin.from('game_rooms').select('code,host_id,players,game,notice,version').eq('code', request.code).maybeSingle()
+  const { data: row, error: roomError } = await admin.from('game_rooms').select(ROOM_COLUMNS).eq('code', request.code).maybeSingle()
   if (roomError) throw roomError
   if (row && (row as RoomRow).game?.id === request.gameId) await recordRewards(admin, toRecord(row as RoomRow))
 
@@ -231,7 +237,7 @@ Deno.serve(async (req: Request) => {
     let deck: Card[] | undefined
 
     for (let attempt = 0; attempt < MAX_WRITE_ATTEMPTS; attempt += 1) {
-      const { data, error } = await admin.from('game_rooms').select('code,host_id,players,game,notice,version').eq('code', request.code).maybeSingle()
+      const { data, error } = await admin.from('game_rooms').select(ROOM_COLUMNS).eq('code', request.code).maybeSingle()
       if (error) throw error
       if (!data) throw new GameError(404, 'Diesen Raum gibt es nicht mehr.')
       const current = toRecord(data as RoomRow)

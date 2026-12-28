@@ -3,6 +3,7 @@
  * Shared by both sides; relative imports only so Deno can load it.
  */
 import type { Card } from '../types/index.ts'
+import type { TargetTricks } from './game-config.ts'
 import type { SpecialProgress, StatKey, TrickResult } from './quartett-engine.ts'
 import type { PlayedSpecial, SpecialId } from './specials.ts'
 
@@ -20,6 +21,8 @@ export type GameRequest =
   | { action: 'sync' | 'leave' | 'away' | 'rematch'; code: string; playerId: string; token: string }
   /** `specials` says that this browser can show Special Actions; older tabs do not send it. */
   | { action: 'start'; code: string; playerId: string; token: string; specials?: boolean }
+  /** Lobby: how many tricks win the next game. Host only. */
+  | { action: 'target'; code: string; playerId: string; token: string; targetTricks: TargetTricks }
   /** Plays an unlocked Special Action. `stat` only for Sperrmüll before a value is announced. */
   | { action: 'special'; code: string; playerId: string; token: string; special: SpecialId; stat?: StatKey; round: number }
   /** Reaction window: go on without a Special Action. */
@@ -73,6 +76,8 @@ export interface PublicGame {
   activeId: string
   round: number
   maxRounds: number
+  /** Tricks it takes to win. Missing in games started before targets existed. */
+  targetTricks?: number
   tricks: Record<string, number>
   lastTrick: PublicTrick | null
   turnEndsAt: number | null
@@ -90,6 +95,8 @@ export interface PublicRoom {
   version: number
   hostId: string
   notice: string | null
+  /** Tricks it takes to win the next game. Missing on a server without targets. */
+  targetTricks?: TargetTricks
   players: PublicPlayer[]
   game: PublicGame | null
 }

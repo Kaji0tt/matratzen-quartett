@@ -29,7 +29,7 @@ export function augmentEffect(id: AugmentId, stacks = 1): string {
     case 'blackfriday': return `Schöner Schuss ist schon nach ${rulesFor(many).shotGoal} Niederlagen in Folge bereit.`
     case 'bugs': return `Karten, die dir jemand abnimmt, verlieren ${BUGS_POINTS * stacks} zufällig verteilte Punkte.`
     case 'sidesleeper': return `Bist du dran, darfst du mit ${percent(stacks)} Chance deine Karte nach unten legen.`
-    case 'blanket': return `Fehlen dir höchstens ${blanketReach(many)} Punkte, gewinnst du den Stich trotzdem. Gleichstände auch.`
+    case 'blanket': return `${stacks === 1 ? 'Fehlt dir höchstens 1 Punkt' : `Fehlen dir höchstens ${blanketReach(many)} Punkte`}, gewinnst du den Stich trotzdem. Gleichstände auch.`
   }
 }
 

@@ -96,7 +96,7 @@ test('Memory-Schaum: a saved card gets better on the played value', () => {
   assert.equal(state.piles.a.at(-1), saved)
 })
 
-test('Decke klauen: up to three points behind still wins, also when the lowest value counts', () => {
+test('Decke klauen: whoever is close enough behind still wins, also when the lowest value counts', () => {
   const plays = (...values) => values.map((value, index) => ({ playerId: 'abc'[index], cardId: '', value }))
   const reach = (owners) => (id) => owners[id] ?? 0
   assert.equal(trickWinner(plays(50, 47), false, reach({ b: 3 })), 'b')
@@ -106,8 +106,8 @@ test('Decke klauen: up to three points behind still wins, also when the lowest v
   assert.equal(trickWinner(plays(50, 50), false, reach({ a: 3, b: 3 })), null)
   assert.equal(trickWinner(plays(47, 50), true, reach({ b: 3 })), 'b')
   assert.equal(trickWinner(plays(50, 48, 49), false, reach({ b: 3, c: 3 })), 'c')
-  assert.deepEqual([0, 1, 2, 3].map((count) => blanketReach(many({ id: 'blanket' }, count))), [0, 3, 4, 5])
-  const state = playTrick(own(game({ a: cards(50, 50), b: cards(48, 48) }), { b: ['blanket'] }), 'a', 'komfort')
+  assert.deepEqual([0, 1, 2, 3].map((count) => blanketReach(many({ id: 'blanket' }, count))), [0, 1, 2, 3])
+  const state = playTrick(own(game({ a: cards(50, 50), b: cards(49, 49) }), { b: ['blanket'] }), 'a', 'komfort')
   assert.deepEqual([state.lastTrick.winnerId, state.lastTrick.augments], ['b', [{ playerId: 'b', augment: 'blanket' }]])
 })
 

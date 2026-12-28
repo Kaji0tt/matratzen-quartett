@@ -56,7 +56,7 @@ Alle Unterseiten haben einen einheitlichen, vollständig runden Zurückknopf im 
 | Black Friday | Schöner Schuss braucht eine Niederlage weniger, mindestens 2. |
 | Bettwanzen | Karten, die einem jemand direkt abnimmt, verlieren 10 zufällig verteilte Punkte. |
 | Seitenschläfer | Wer dran ist, darf mit 10 % Chance die eigene Karte nach unten legen, einmal pro Zug. |
-| Decke klauen | Gleichstände und Niederlagen mit höchstens 3 Punkten Abstand werden gewonnen, je weiterem Stapel 1 Punkt mehr. |
+| Decke klauen | Gleichstände und Niederlagen mit 1 Punkt Abstand werden gewonnen, jeder Stapel erhöht den Abstand um 1. |
 
 Der Zufall eines Matches kommt aus einem Startwert, der nur auf dem Server liegt (`seededRandom`). So liefert eine verspätete Anfrage immer dasselbe Ergebnis. Ein Match startet nur, wenn der startende Browser es kennt (`match` bei `start`); laufende Spiele enden nach den alten Regeln. Eine Migration ist nicht nötig, aber die Edge Function `game` muss neu bereitgestellt werden: Vorher läuft weiter ein einzelnes Spiel. Test: `node --test tests/match.test.mjs`.
 

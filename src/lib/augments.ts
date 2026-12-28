@@ -38,9 +38,7 @@ export const MIN_WIDE_GAP = 5
 export const MEMORY_BONUS = 10
 export const MIN_SHOT_GOAL = 2
 export const BUGS_POINTS = 10
-export const BLANKET_REACH = 3
-/** Every further Decke klauen; three points are strong already. */
-export const BLANKET_STEP = 1
+export const BLANKET_REACH = 1
 
 export function stacksOf(augments: readonly PickedAugment[] | undefined, id: AugmentId): number {
   return (augments ?? []).filter((augment) => augment.id === id).length
@@ -86,8 +84,7 @@ export function luckChance(augments: readonly PickedAugment[] | undefined, id: '
 
 /** How far behind the best value Decke klauen still wins. */
 export function blanketReach(augments?: readonly PickedAugment[]): number {
-  const stacks = stacksOf(augments, 'blanket')
-  return stacks > 0 ? BLANKET_REACH + (stacks - 1) * BLANKET_STEP : 0
+  return stacksOf(augments, 'blanket') * BLANKET_REACH
 }
 
 /** Repeatable randomness: the same seed always gives the same numbers, so late requests replay a match exactly. */

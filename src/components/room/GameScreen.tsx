@@ -19,7 +19,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { AUGMENT_NAMES, augmentNews, groupNews } from '@/lib/augment-texts'
 import { rulesFor, valueBonus } from '@/lib/augments'
 import { bonusSources } from '@/lib/bonus-sources'
-import { TARGET_TRICKS, winsNeeded } from '@/lib/game-config'
+import { winsNeeded } from '@/lib/game-config'
 import { describeCondition, signedModifier } from '@/lib/card-condition'
 import type { PublicGame } from '@/lib/game-protocol'
 import { gameRound, statValue, STAT_KEYS, targetReached, TURN_MS, type StatKey } from '@/lib/quartett-engine'
@@ -445,7 +445,7 @@ export function GameScreen({ room, onLeave }: { room: Room; onLeave: () => void 
         <Dialog open={showMatch} onOpenChange={setShowMatch}>
           <DialogContent className="play-name-dialog match-sheet">
             <DialogTitle className="play-name-dialog__title">Spiel {match.number} von {match.bestOf ?? 7}</DialogTitle>
-            <DialogDescription>Wer zuerst {winsNeeded(match.bestOf ?? 7)} Spiele gewinnt, gewinnt das Match. {TARGET_TRICKS} Stiche gewinnen ein Spiel{game.roundLimit ? `, nach ${game.roundLimit} Runden die meisten` : ''}.</DialogDescription>
+            <DialogDescription>Wer zuerst {winsNeeded(match.bestOf ?? 7)} Spiele gewinnt, gewinnt das Match. {game.targetTricks} Stiche gewinnen ein Spiel{game.roundLimit ? `, nach ${game.roundLimit} Runden die meisten` : ''}.</DialogDescription>
             {game.seats.map((id) => (
               <section key={id}>
                 <h3>{id === me ? 'Du' : name(game, id)}<MatchScore wins={match.wins[id]} bestOf={match.bestOf} /></h3>

@@ -190,7 +190,7 @@ test('the removed actions are gone', () => {
   for (const action of ['settings', 'lineup', 'lay']) assert.throws(() => parseRequest({ ...base, action }), GameError)
 })
 
-test('every game goes to 16 tricks; only browsers that know matches start one', () => {
+test('a game goes to 16 tricks by default; only browsers that know matches start one', () => {
   const base = { code: 'MQ7K2', playerId: HOST.id, token: HOST.token }
   assert.throws(() => parseRequest({ ...base, action: 'target', targetTricks: 8 }), GameError)
   assert.equal(parseRequest({ ...base, action: 'start' }).match, false)

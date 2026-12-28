@@ -270,18 +270,18 @@ test('server: only the lucky player sees the other card', () => {
 
 test('server: the host sets the rules in the lobby; they stay for the rematch', () => {
   const base = { code: 'MQ7K2', playerId: HOST.id, token: HOST.token, action: 'rules' }
-  const rules = { bestOf: 3, roundLimit: 20 }
+  const rules = { bestOf: 3, targetTricks: 8, roundLimit: 20 }
   assert.deepEqual(parseRequest({ ...base, rules }).rules, rules)
-  for (const wrong of [undefined, { bestOf: 4, roundLimit: 20 }, { bestOf: 3 }]) assert.throws(() => parseRequest({ ...base, rules: wrong }), GameError)
+  for (const wrong of [undefined, { ...rules, bestOf: 4 }, { ...rules, targetTricks: 4 }, { bestOf: 3 }]) assert.throws(() => parseRequest({ ...base, rules: wrong }), GameError)
   let current = createRoom('MQ7K2', { id: HOST.id, name: 'Ana', tokenHash: HOST.hash }, 0)
   current = act(current, GUEST, { action: 'join', name: 'Ben' }).room
-  assert.deepEqual(publicRoom(current).rules, { bestOf: 7, roundLimit: 30 })
+  assert.deepEqual(publicRoom(current).rules, { bestOf: 7, targetTricks: 16, roundLimit: 30 })
   assert.throws(() => act(current, GUEST, { action: 'rules', rules }), GameError)
   current = act(current, HOST, { action: 'rules', rules }).room
   current = act(current, HOST, { action: 'start', specials: true, match: true }).room
-  assert.deepEqual([current.game.match.bestOf, publicRoom(current).game.roundLimit], [3, 20])
+  assert.deepEqual([current.game.match.bestOf, publicRoom(current).game.targetTricks, publicRoom(current).game.roundLimit], [3, 8, 20])
   assert.throws(() => act(current, HOST, { action: 'rules', rules }), GameError)
   const finished = { ...current, game: { ...current.game, phase: 'finished' } }
   assert.deepEqual(act(finished, HOST, { action: 'rematch' }).room.rules, rules)
-  assert.deepEqual(readRules({ targetTricks: 8 }), { bestOf: 7, roundLimit: 30 }, 'rooms from before')
+  assert.deepEqual(readRules({ bestOf: 5 }), { bestOf: 5, targetTricks: 16, roundLimit: 30 }, 'rooms from before')
 })

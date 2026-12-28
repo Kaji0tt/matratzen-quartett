@@ -1,5 +1,7 @@
 # Matratzen Quartett – Product Requirement Document (PRD)
 
+> **Stand 28.12.2026:** Booster, Münzen, Handel, Ranglisten, Elo und Achievements sind gestrichen. Es gilt der Core Gameloop aus der [README](./README.md#core-gameloop); die Abschnitte dazu unten sind nur noch Historie.
+
 **Version:** 1.0  
 **Status:** Implementation  
 **Stack:** React · TypeScript · Tailwind CSS · shadcn/ui · Framer Motion · Supabase · PostgreSQL

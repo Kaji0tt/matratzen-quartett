@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { DEFAULT_STATS, STAT_FIELDS, STAT_LABELS, readStats } from '../src/types/card-stats.ts'
-import { migrateDemoCards } from '../src/lib/demo-card-migration.ts'
 import { AI_SCHEMA, STAT_KEYS, parseAIResult, reviewUpdate, validStats } from '../supabase/functions/review-submission/validation.ts'
 import { reviewPrompt } from '../supabase/functions/review-submission/prompt.ts'
 
@@ -92,69 +91,4 @@ test('prompt distinguishes object and setting and only requests language correct
   assert.ok(prompt.includes('vorläufig 50'))
   assert.ok(prompt.includes('Witterung und Flecken getrennt begründen'))
   assert.ok(!prompt.includes('Format:'))
-})
-
-test('legacy demo migration preserves ownership, progress, weather and existing attributes', () => {
-  const old = {
-    coins: 777, wins: 4, boosterRequests: { purchase: ['card-id'] },
-    cards: [{ id: 'card-id', stats: { alter: 90, flecken: 75, witterung: 80, geruch: 95, kontaminierung: 90 },
-      attributes: [{ key: 'Original', value: 'Bleibt bestehen' }], description: 'Mein Text' }],
-  }
-  const migrated = migrateDemoCards(old)
-  assert.equal(migrated.coins, old.coins)
-  assert.equal(migrated.wins, old.wins)
-  assert.deepEqual(migrated.boosterRequests, old.boosterRequests)
-  assert.deepEqual(migrated.cards[0].stats, { witterung: 80, flecken: 75, ambiente: 50, komfort: 50, charakter: 50 })
-  assert.equal(migrated.cards[0].description, 'Mein Text')
-  assert.deepEqual(migrated.cards[0].attributes[0], old.cards[0].attributes[0])
-  assert.equal(migrated.cards[0].attributes[1].key, 'Werteprüfung')
-  assert.equal(old.cards[0].stats.geruch, 95)
-})
-
-test('demo migration keeps new stats and rejects invalid persisted data explicitly', () => {
-  const card = {
-    id: 'new', stats: DEFAULT_STATS, collectible_condition: 'good',
-    stat_modifiers: { witterung: 0, flecken: 0, ambiente: 0, komfort: 0, charakter: 0 },
-  }
-  assert.deepEqual(migrateDemoCards({ cards: [card] }).cards, [card])
-  for (const value of [null, {}, { cards: [null] }, { cards: [{ stats: { witterung: -1 } }] },
-    { cards: [{ stats: { witterung: 10, flecken: 101 } }] }]) {
-    assert.throws(() => migrateDemoCards(value), /ungültig/)
-  }
-})
-
-test('demo migration merges uncommon into common without changing cards or progress', () => {
-  const legacyCard = {
-    id: 'old', rarity: 'uncommon', stats: DEFAULT_STATS, description: 'Mein Text', attributes: [],
-    collectible_condition: 'good',
-    stat_modifiers: { witterung: 0, flecken: 0, ambiente: 0, komfort: 0, charakter: 0 },
-  }
-  const state = { coins: 777, wins: 4, cards: [legacyCard], boosterRequests: { purchase: ['old'] } }
-  const migrated = migrateDemoCards(state)
-  assert.deepEqual(migrated, { ...state, cards: [{ ...legacyCard, rarity: 'common' }] })
-  assert.equal(state.cards[0].rarity, 'uncommon')
-  assert.deepEqual(migrateDemoCards(migrated), migrated)
-})
-
-test('demo migration can upgrade both legacy attributes and legacy rarity at once', () => {
-  const migrated = migrateDemoCards({
-    cards: [{ id: 'old', rarity: 'uncommon', stats: { alter: 90, flecken: 80, witterung: 75, geruch: 70, kontaminierung: 60 } }],
-  })
-  assert.equal(migrated.cards[0].rarity, 'common')
-  assert.deepEqual(migrated.cards[0].stats, { witterung: 75, flecken: 80, ambiente: 50, komfort: 50, charakter: 50 })
-  assert.equal(migrated.cards[0].attributes[0].key, 'Werteprüfung')
-})
-
-test('replacing format preserves other axes and never converts size into stains', () => {
-  const card = {
-    id: 'format-card', rarity: 'rare',
-    stats: { witterung: 15, ambiente: 75, komfort: 80, format: 99, charakter: 40 },
-    attributes: [{ key: 'Werteprüfung', value: 'Alter Hinweis' }, { key: 'Original', value: 'Bleibt' }],
-  }
-  const migrated = migrateDemoCards({ coins: 777, cards: [card] })
-  assert.deepEqual(migrated.cards[0].stats, { witterung: 15, flecken: 50, ambiente: 75, komfort: 80, charakter: 40 })
-  assert.equal(migrated.cards[0].rarity, 'rare')
-  assert.equal(migrated.cards[0].attributes.filter(({ key }) => key === 'Werteprüfung').length, 1)
-  assert.equal(card.stats.format, 99)
-  assert.deepEqual(migrateDemoCards(migrated), migrated)
 })

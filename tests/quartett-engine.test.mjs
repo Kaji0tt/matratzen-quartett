@@ -1,9 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import {
-  advance, announceStat, autoPlay, bestStat, createGame, handCards, LAY_MS, layCard, missingLayers, playTrick,
-  QuartettMoveError, rankPlayers, statValue, winners,
-} from '../src/lib/quartett-engine.ts'
+import { advance, autoPlay, bestStat, createGame, playTrick, QuartettMoveError, rankPlayers, statValue, winners } from '../src/lib/quartett-engine.ts'
 
 function card(id, stats) {
   return {
@@ -113,36 +110,6 @@ test('a player who runs out of cards hands the turn to the next player', () => {
   assert.equal(after.piles.a.length, 1)
 })
 
-test('sprint: the first player to reach the trick target wins at once', () => {
-  // a holds every strong card, so a wins each trick; 2 tricks is the target.
-  const deck = Array.from({ length: 12 }, (_, index) => card(String(index + 1), { komfort: index % 2 === 0 ? 90 : 10 }))
-  const state = game(deck, { targetTricks: 2 })
-  const first = advance(playTrick(state, 'a', 'komfort'))
-  assert.equal(first.phase, 'playing')
-  const done = advance(playTrick(first, 'a', 'komfort'))
-  assert.equal(done.phase, 'finished')
-  assert.equal(done.tricks.a, 2)
-  assert.deepEqual(winners(done), ['a'])
-  assert.ok(done.piles.b.length > 0, 'b still had cards – the target ended the game, not the deck')
-})
-
-test('sprint ranks by tricks before cards, classic by cards before tricks', () => {
-  const deck = ['1', '2', '3', '4'].map((id) => card(id))
-  // a: fewer cards, more tricks. b: more cards, fewer tricks.
-  const standings = { phase: 'finished', piles: { a: ['1'], b: ['2', '3', '4'] }, tricks: { a: 3, b: 1 } }
-  const sprint = { ...game(deck, { targetTricks: 8 }), ...standings }
-  const classic = { ...game(deck), ...standings }
-  assert.deepEqual(rankPlayers(sprint), ['a', 'b'])
-  assert.deepEqual(rankPlayers(classic), ['b', 'a'])
-})
-
-test('sprint: whoever takes every card still wins before the target is reached', () => {
-  const state = game([card('1', { charakter: 99 }), card('2', { charakter: 1 }), card('3', { charakter: 99 }), card('4', { charakter: 1 })], { targetTricks: 8 })
-  const done = advance(playTrick(advance(playTrick(state, 'a', 'charakter')), 'a', 'charakter'))
-  assert.equal(done.phase, 'finished')
-  assert.deepEqual(winners(done), ['a'])
-})
-
 test('the condition of a card changes its values, but never below zero', () => {
   const modifiers = { witterung: 3, flecken: -5, ambiente: 0, komfort: 5, charakter: -5 }
   const worn = { ...card('1', { flecken: 2, komfort: 100 }), stat_modifiers: modifiers }
@@ -153,63 +120,7 @@ test('the condition of a card changes its values, but never below zero', () => {
   assert.equal(playTrick(state, 'a', 'komfort').lastTrick.winnerId, 'a')
 })
 
-const handDeck = (count, stats = () => ({})) => Array.from({ length: count }, (_, index) => card(`${index + 1}`, stats(index + 1)))
-
-test('hand mode: announce, lay secretly, then the best laid card wins', () => {
-  // a: 1 3 5 7 · b: 2 4 6 8, komfort = card number × 10
-  const start = game(handDeck(8, (n) => ({ komfort: n * 10 })), { handMode: true })
-  assert.equal(start.maxRounds, 4)
-  assert.throws(() => playTrick(start, 'a', 'komfort'), QuartettMoveError)
-  assert.throws(() => layCard(start, 'a', '1'), QuartettMoveError)
-  assert.throws(() => announceStat(start, 'b', 'komfort'), QuartettMoveError)
-
-  const announced = announceStat(start, 'a', 'komfort', { now: 2000 })
-  assert.equal(announced.phase, 'laying')
-  assert.equal(announced.turnEndsAt, 2000 + LAY_MS)
-  assert.throws(() => layCard(announced, 'a', '7'), QuartettMoveError, 'the fourth card is not on the hand yet')
-  assert.throws(() => layCard(announced, 'a', '2'), QuartettMoveError)
-
-  const one = layCard(announced, 'a', '3')
-  assert.deepEqual(missingLayers(one), ['b'])
-  assert.throws(() => layCard(one, 'a', '5'), QuartettMoveError)
-  const done = layCard(one, 'b', '2', { now: 3000 })
-  assert.equal(done.phase, 'reveal')
-  assert.equal(done.lastTrick.winnerId, 'a')
-  assert.deepEqual(done.piles, { a: ['1', '7', '5'], b: ['8', '4', '6'] })
-  assert.deepEqual(done.handMode.won, { a: 2, b: 0 })
-  assert.equal(advance(done, { now: 4000 }).handMode.stat, null)
-})
-
-test('hand mode: a tie fills the pot and keeps the chooser; the game ends with empty hands', () => {
-  let state = game(handDeck(4), { handMode: true })
-  state = layCard(layCard(announceStat(state, 'a', 'komfort'), 'a', '1'), 'b', '2')
-  assert.equal(state.lastTrick.winnerId, null)
-  assert.equal(state.pot.length, 2)
-  assert.equal(state.activeId, 'a')
-  state = { ...advance(state), cards: { ...state.cards, 4: card('4', { witterung: 60 }) } }
-  state = advance(autoPlay(autoPlay(state)))
-  assert.equal(state.phase, 'finished')
-  assert.deepEqual(state.handMode.won, { a: 0, b: 4 }, 'the pot goes to the next winner')
-  assert.deepEqual(state.ranking, ['b', 'a'])
-})
-
-test('hand mode: every simulated game ends, loses no card and ranks by captured cards', () => {
-  let seed = 7
-  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
-  for (let run = 0; run < 300; run += 1) {
-    const seats = ['a', 'b', 'c', 'd'].slice(0, 2 + run % 3).map((id) => ({ id, name: id }))
-    const deck = handDeck(24, () => ({ witterung: Math.floor(random() * 101), komfort: Math.floor(random() * 4) }))
-    let state = createGame(seats, deck, { handMode: true, maxRounds: 40, random })
-    let steps = 0
-    while (state.phase !== 'finished') {
-      assert.ok((steps += 1) < 60)
-      if (state.phase === 'reveal') state = advance(state)
-      else if (state.phase === 'playing') state = announceStat(state, state.activeId, random() < 0.5 ? 'komfort' : 'witterung')
-      else for (const id of missingLayers(state)) state = layCard(state, id, handCards(state, id)[0].id)
-    }
-    const won = Object.values(state.handMode.won)
-    assert.equal(won.reduce((sum, n) => sum + n, 0) + state.pot.length, 24)
-    assert.equal(state.handMode.won[state.ranking[0]], Math.max(...won))
-    assert.ok(winners(state).includes(state.ranking[0]))
-  }
+test('cards count before tricks in the ranking', () => {
+  const state = { ...game(['1', '2', '3', '4'].map((id) => card(id))), phase: 'finished', piles: { a: ['1'], b: ['2', '3', '4'] }, tricks: { a: 3, b: 1 } }
+  assert.deepEqual(rankPlayers(state), ['b', 'a'])
 })

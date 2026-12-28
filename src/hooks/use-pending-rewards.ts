@@ -1,12 +1,12 @@
 import { useEffect } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { toast } from '@/hooks/use-toast'
+import { catalogueKey } from '@/lib/catalogue'
 import { claimReward, GameApiError } from '@/lib/game-api'
 import { readPendingRewards, removePendingReward } from '@/lib/pending-rewards'
-import { formatCurrency } from '@/lib/rewards'
 import { useAuthStore } from '@/store/auth-store'
+import { useUnlockStore } from '@/store/unlock-store'
 
-/** After signing in, credits the games this browser finished as a guest. */
+/** After signing in, hands out the cards for games this browser finished as a guest and opens them. */
 export function usePendingRewards() {
   const userId = useAuthStore((state) => state.profile?.id)
   const signedIn = useAuthStore((state) => !!state.user && !state.isLoading)
@@ -16,24 +16,24 @@ export function usePendingRewards() {
     if (!signedIn || !userId) return
     let active = true
     const claimAll = async () => {
-      let total = 0
+      let received = 0
       for (const { code, gameId } of readPendingRewards()) {
         if (!active) return
         try {
-          const { amount, coins } = await claimReward(code, gameId)
+          const { card } = await claimReward(code, gameId)
           removePendingReward(gameId)
-          total += amount
-          const { profile, setProfile } = useAuthStore.getState()
-          if (profile && profile.id === userId) setProfile({ ...profile, coins })
+          if (!card) continue
+          useUnlockStore.getState().add({ gameId, userId, card })
+          received += 1
         } catch (error) {
           // 409: expired or already taken by another account. Anything else is tried again next time.
           if (error instanceof GameApiError && error.status === 409) removePendingReward(gameId)
-          else console.error('Belohnung', error)
+          else console.error('Karte', error)
         }
       }
-      if (total === 0) return
-      void queryClient.invalidateQueries({ queryKey: ['booster-balance', userId] })
-      toast({ title: `${formatCurrency(total)} gutgeschrieben`, description: 'Deine Belohnung aus den Spielen als Gast.' })
+      if (received === 0) return
+      void queryClient.invalidateQueries({ queryKey: catalogueKey(userId) })
+      if (active) useUnlockStore.getState().show(userId)
     }
     void claimAll()
     return () => { active = false }

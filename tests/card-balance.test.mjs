@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { DEMO_CARDS } from '../src/lib/demo-cards.ts'
 import { fitStats, STAT_BANDS, statsFit } from '../src/lib/card-balance.ts'
 
 const stats = (...values) => Object.fromEntries(['witterung', 'flecken', 'ambiente', 'komfort', 'charakter'].map((key, index) => [key, values[index]]))
@@ -29,8 +28,4 @@ test('values that already fit stay as they are', () => {
 test('with the best condition common stays at 75, epic below 100', () => {
   assert.equal(STAT_BANDS.common.peak[1] + 5, 75)
   assert.ok(STAT_BANDS.epic.peak[1] + 5 < 100)
-})
-
-test('demo cards follow the same ranges', () => {
-  for (const card of DEMO_CARDS) assert.ok(statsFit(card.stats, card.rarity), card.name)
 })

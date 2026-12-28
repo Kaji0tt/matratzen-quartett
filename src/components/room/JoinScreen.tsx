@@ -3,7 +3,6 @@ import { ArrowRight, Crown } from 'lucide-react'
 import { MattressArt, MiniCard, NameField, PlayerAvatar } from '@/components/room/play-art'
 import { PlayScreen } from '@/components/room/PlayScreen'
 import type { Room } from '@/hooks/use-room'
-import { MODES } from '@/lib/game-config'
 import { MAX_PLAYERS } from '@/lib/quartett-engine'
 
 export function JoinScreen({ room, code, name, onNameChange, onJoin }: {
@@ -16,7 +15,6 @@ export function JoinScreen({ room, code, name, onNameChange, onJoin }: {
   const hostName = room.host?.name
   const free = Math.max(0, MAX_PLAYERS - room.members.length)
   const running = !!room.game && room.game.phase !== 'finished'
-  const mode = room.room?.settings.mode
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
@@ -67,17 +65,8 @@ export function JoinScreen({ room, code, name, onNameChange, onJoin }: {
         <h2 id="join-rules">So geht's</h2>
         <ol>
           <li><b>1</b>Jede Karte ist eine echte, auf der Straße gefundene Matratze.</li>
-          {mode === 'hand' ? (
-            <>
-              <li><b>2</b>Wer dran ist, sagt einen Wert an. Dann legen alle verdeckt eine von drei Handkarten.</li>
-              <li><b>3</b>Der höchste Wert gewinnt die Karten. Wer am Ende die meisten hat, siegt.</li>
-            </>
-          ) : (
-            <>
-              <li><b>2</b>Wer dran ist, wählt einen Wert. Der höchste holt den Stich.</li>
-              <li><b>3</b>{mode === 'sprint' ? `Wer zuerst ${MODES.sprint.targetTricks} Stiche holt, gewinnt.` : 'Wer am Ende alle Karten hat, gewinnt.'}</li>
-            </>
-          )}
+          <li><b>2</b>Wer dran ist, wählt einen Wert. Der höchste holt den Stich.</li>
+          <li><b>3</b>Wer am Ende alle Karten hat, gewinnt.</li>
         </ol>
       </section>
     </PlayScreen>

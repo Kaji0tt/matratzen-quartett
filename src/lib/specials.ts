@@ -10,8 +10,6 @@ export const SPECIAL_IDS: readonly SpecialId[] = ['shield', 'flip', 'junk', 'all
 
 /** How often the condition has to be met, in a row except for `flip`. */
 export const SPECIAL_GOALS: Record<SpecialId, number> = { shield: 3, flip: 3, junk: 3, allin: 3, shot: 5 }
-/** Hand mode has only six to twelve tricks, five lost ones in a row would come too late. */
-export const HAND_SHOT_GOAL = 3
 /** "Matratze wenden" counts tricks lost by at least this much to the winning value; they need not be in a row. */
 export const WIDE_GAP = 25
 /** Bonus of a player's first, second and third "Sperrmüll" of a game. Then it is used up for them. */
@@ -37,10 +35,6 @@ export interface PlayedSpecial {
 export interface UnlockedSpecial {
   playerId: string
   special: SpecialId
-}
-
-export function specialGoal(special: SpecialId, handMode: boolean): number {
-  return special === 'shot' && handMode ? HAND_SHOT_GOAL : SPECIAL_GOALS[special]
 }
 
 /** What a player's next Sperrmüll adds; 0 when they have used it up. */

@@ -4,13 +4,12 @@ import type { Rarity } from '@/types'
 const SPARK_COUNT: Record<Rarity, number> = { common: 8, rare: 14, epic: 22, legendary: 34 }
 const GOLDEN_ANGLE = 2.39996
 
-/** Particles thrown from the middle of the parent. `upward` limits them to the upper half. */
-export function Sparks({ rarity, upward = false }: { rarity: Rarity; upward?: boolean }) {
+/** Particles thrown from the middle of the parent. */
+export function Sparks({ rarity }: { rarity: Rarity }) {
   return (
-    <span className="booster-sparks">
+    <span className="unlock-sparks">
       {Array.from({ length: SPARK_COUNT[rarity] }, (_, index) => {
-        const turn = index * GOLDEN_ANGLE
-        const angle = upward ? -Math.PI * (.12 + .76 * (turn % 1)) : turn
+        const angle = index * GOLDEN_ANGLE
         const reach = 80 + index * 37 % 70
         return (
           <i key={index} style={{

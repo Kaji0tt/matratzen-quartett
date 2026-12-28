@@ -5,7 +5,8 @@ import { PlayerAvatar } from '@/components/room/play-art'
 import { PlayScreen } from '@/components/room/PlayScreen'
 import { shareOrCopy } from '@/lib/share'
 import { UnlockButton } from '@/components/unlock/UnlockButton'
-import { useMatchCard } from '@/hooks/use-match-card'
+import { useMatchCards } from '@/hooks/use-match-cards'
+import { MATCH_CARDS } from '@/lib/game-config'
 import type { Room } from '@/hooks/use-room'
 import { toast } from '@/hooks/use-toast'
 import { useAuthStore } from '@/store/auth-store'
@@ -16,9 +17,10 @@ export function ResultScreen({ room, onLeave }: { room: Room; onLeave: () => voi
   const user = useAuthStore((state) => state.user)
   const [hideAccountOffer, setHideAccountOffer] = useState(false)
   const me = room.me
-  const matchCard = useMatchCard(room.room!.code, game, me)
+  const matchCards = useMatchCards(room.room!.code, game, me)
   const unopened = useUnlockStore((state) => state.waiting.some((unlock) => unlock.gameId === game.id))
-  const waiting = matchCard?.state === 'guest' ? matchCard.waiting : 0
+  const several = !!matchCards && matchCards.count > 1
+  const waiting = matchCards?.state === 'guest' ? matchCards.waiting : 0
   const top = game.winners
   const iWon = top.includes(me)
   const shared = top.length > 1
@@ -56,11 +58,12 @@ export function ResultScreen({ room, onLeave }: { room: Room; onLeave: () => voi
       <p className="play-result__lead">{lead}</p>
 
       <UnlockButton large />
-      {matchCard && !unopened && matchCard.state !== 'guest' && (
+      {matchCards && !unopened && matchCards.state !== 'guest' && (
         <p className="play-reward" role="status">
-          {matchCard.state === 'failed'
-            ? <>Deine Karte fehlt noch <button type="button" onClick={matchCard.retry}>Nochmal versuchen</button></>
-            : matchCard.state === 'pending' ? 'Deine Karte wird geholt …' : <><Check aria-hidden="true" />Deine Karte ist in der Sammlung</>}
+          {matchCards.state === 'failed'
+            ? <>{several ? 'Deine Karten fehlen' : 'Deine Karte fehlt'} noch <button type="button" onClick={matchCards.retry}>Nochmal versuchen</button></>
+            : matchCards.state === 'pending' ? several ? 'Deine Karten werden geholt …' : 'Deine Karte wird geholt …'
+              : <><Check aria-hidden="true" />{several ? 'Deine Karten sind' : 'Deine Karte ist'} in der Sammlung</>}
         </p>
       )}
 
@@ -93,7 +96,7 @@ export function ResultScreen({ room, onLeave }: { room: Room; onLeave: () => voi
             <span className="play-keep__icon" aria-hidden="true"><Gift /></span>
             <div>
               <h2 id="keep-cards">{waiting > 1 ? `${waiting} Karten warten auf dich` : waiting === 1 ? 'Deine Karte wartet auf dich' : 'Hol dir deine eigenen Karten'}</h2>
-              <p>Jede Partie schaltet eine Karte für dein Deck frei. {waiting > 0 ? 'Leg ein Konto an, um sie aufzudecken und zu behalten.' : 'Behalten kannst du sie mit einem Konto.'}</p>
+              <p>Ein Sieg bringt {MATCH_CARDS.win} Karten, jede andere Partie eine. {waiting > 0 ? 'Leg ein Konto an, um sie aufzudecken und zu behalten.' : 'Behalten kannst du sie mit einem Konto.'}</p>
             </div>
           </div>
           <div className="play-keep__actions">

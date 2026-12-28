@@ -16,9 +16,9 @@ export function DeckPanel({ deck, players, onOpen }: {
   const title = own.length === 0 ? 'Standarddeck'
     : standard.length === 0 ? 'Nur eigene Karten'
       : `Standarddeck + ${own.length} eigene`
-  const hint = !deck.signedIn ? 'Mit Konto bringt dir jede Partie eine Karte fürs Deck.'
+  const hint = !deck.signedIn ? 'Mit Konto: 3 Karten pro Sieg, sonst eine pro Partie.'
     : spare > 0 ? `${spare === 1 ? 'Eine eigene Karte wartet' : `${spare} eigene Karten warten`} auf den Einsatz.`
-      : deck.owned.length === 0 ? 'Jede Partie bringt eine Karte, die dein Deck erweitert.'
+      : deck.owned.length === 0 ? 'Ein Sieg bringt 3 Karten, jede andere Partie eine.'
         : count < DECK_SIZE ? `Es spielen ${count} Karten mit, deine eigenen zuerst.`
           : 'Jede Partie bringt eine neue Karte dafür.'
 

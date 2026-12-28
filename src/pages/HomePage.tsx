@@ -86,7 +86,7 @@ export function HomePage() {
           </Link>
 
           <div className="play-tiles">
-            <Link to="/collection" className="play-tile play-tile--collection" aria-label="Sammlung ansehen: Jede Partie bringt eine Karte">
+            <Link to="/collection" className="play-tile play-tile--collection" aria-label="Sammlung ansehen: Ein Sieg bringt drei Karten">
               <span className="play-tile__fan" aria-hidden="true">
                 <MiniCard rarity="rare" plain><span className="play-mini-card__art"><MattressArt /></span></MiniCard>
                 <MiniCard rarity="epic" plain><span className="play-mini-card__art"><MattressArt /></span></MiniCard>
@@ -94,7 +94,7 @@ export function HomePage() {
               </span>
               <span className="play-submit__copy" aria-hidden="true">
                 <span className="play-brush play-brush--blue">SAMMLUNG</span>
-                <span className="play-marker-title">Jede Partie<br /><span>eine Karte.</span></span>
+                <span className="play-marker-title">Ein Sieg.<br /><span>Drei Karten.</span></span>
               </span>
             </Link>
           </div>

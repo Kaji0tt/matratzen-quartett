@@ -11,7 +11,7 @@ import { copyText, shareOrCopy } from '@/lib/share'
 import type { Room } from '@/hooks/use-room'
 import { useDeck } from '@/hooks/use-deck'
 import { toast } from '@/hooks/use-toast'
-import { DEFAULT_RULES } from '@/lib/game-config'
+import { readRules } from '@/lib/game-config'
 import { MAX_PLAYERS, MIN_PLAYERS } from '@/lib/quartett-engine'
 import { cleanPlayerName, inviteUrl, MAX_NAME_LENGTH } from '@/lib/room'
 
@@ -141,7 +141,7 @@ export function LobbyScreen({ room, code, onRename, onLeave }: {
       </section>
 
       <RulesPicker
-        rules={room.room?.rules ?? DEFAULT_RULES}
+        rules={readRules(room.room?.rules)}
         editable={mayStart && !!room.room?.rules}
         busy={room.settingRules || room.starting}
         onChange={(rules) => void room.setRules(rules)}

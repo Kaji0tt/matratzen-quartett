@@ -10,7 +10,7 @@ import { AUGMENT_IDS, AUGMENT_MS, type AugmentId } from '../../../src/lib/augmen
 import { REACT_MS, SPECIAL_IDS, type SpecialId } from '../../../src/lib/specials.ts'
 import { rollCardCopy } from '../../../src/lib/card-condition.ts'
 import { buildDeck, cardsPerPlayer, standardDeck } from '../../../src/lib/deck.ts'
-import { cardsForMatch, DEFAULT_RULES, readRules, TARGET_TRICKS, type MatchRules } from '../../../src/lib/game-config.ts'
+import { cardsForMatch, DEFAULT_RULES, readRules, type MatchRules } from '../../../src/lib/game-config.ts'
 import {
   AWAY_AUGMENT_MS, AWAY_TURN_MS, MAX_MEMBERS, type GameRequest, type GameResponse, type PublicGame, type PublicMatch, type PublicRoom,
 } from '../../../src/lib/game-protocol.ts'
@@ -106,8 +106,8 @@ export function parseRequest(body: unknown): GameRequest {
       return { action, code, playerId, token, specials: field(input, 'specials') === true, match: field(input, 'match') === true }
     case 'rules': {
       const rules = readRules(field(input, 'rules'))
-      const { bestOf, roundLimit } = (field(input, 'rules') ?? {}) as Partial<MatchRules>
-      if (rules.bestOf !== bestOf || rules.roundLimit !== roundLimit) throw new GameError(400, 'Diese Einstellung gibt es nicht.')
+      const { bestOf, targetTricks, roundLimit } = (field(input, 'rules') ?? {}) as Partial<MatchRules>
+      if (rules.bestOf !== bestOf || rules.targetTricks !== targetTricks || rules.roundLimit !== roundLimit) throw new GameError(400, 'Diese Einstellung gibt es nicht.')
       return { action, code, playerId, token, rules }
     }
     case 'augment': {
@@ -435,8 +435,8 @@ export function applyAction(room: RoomRecord, request: GameRequest, context: App
     case 'rules': {
       if (game) throw new GameError(409, 'Die Regeln lassen sich nur in der Lobby ändern.')
       if (playerId !== next.hostId && !hostIsGone(next)) throw new GameError(403, 'Nur die Gastgeber:in kann die Regeln ändern.')
-      const { bestOf, roundLimit } = request.rules
-      if (next.rules.bestOf !== bestOf || next.rules.roundLimit !== roundLimit) set({ rules: request.rules })
+      const { bestOf, targetTricks, roundLimit } = request.rules
+      if (next.rules.bestOf !== bestOf || next.rules.targetTricks !== targetTricks || next.rules.roundLimit !== roundLimit) set({ rules: request.rules })
       break
     }
     case 'start': {
@@ -448,7 +448,6 @@ export function applyAction(room: RoomRecord, request: GameRequest, context: App
       const random = context.random ?? Math.random
       game = createGame(seats.map(({ id, name }) => ({ id, name })), [], {
         hands: dealHands(seats.map(({ id }) => id), context.deck, context.playerDecks ?? {}, random),
-        targetTricks: TARGET_TRICKS,
         ...next.rules,
         specials: request.specials,
         match: request.match,

@@ -1,4 +1,4 @@
-import { BEST_OF_OPTIONS, ROUND_LIMIT_OPTIONS, TARGET_TRICKS, winsNeeded, type MatchRules } from '@/lib/game-config'
+import { BEST_OF_OPTIONS, ROUND_LIMIT_OPTIONS, TARGET_TRICKS_OPTIONS, winsNeeded, type MatchRules } from '@/lib/game-config'
 
 function Options({ label, options, value, disabled, onChange }: {
   label: string
@@ -24,16 +24,17 @@ export function RulesPicker({ rules, editable, busy, onChange }: {
   busy: boolean
   onChange: (rules: MatchRules) => void
 }) {
-  const { bestOf, roundLimit } = rules
+  const { bestOf, targetTricks, roundLimit } = rules
   return (
     <section className="play-section" aria-labelledby="lobby-format">
       <div className="play-section__head">
         <h2 id="lobby-format">Best of {bestOf}</h2>
-        <span>{winsNeeded(bestOf)} Siege, je {TARGET_TRICKS} Stiche</span>
+        <span>{winsNeeded(bestOf)} Siege, je {targetTricks} Stiche</span>
       </div>
       {editable && (
         <>
           <Options label="Spiele" options={BEST_OF_OPTIONS} value={bestOf} disabled={busy} onChange={(value) => onChange({ ...rules, bestOf: value })} />
+          <Options label="Stiche je Spiel" options={TARGET_TRICKS_OPTIONS} value={targetTricks} disabled={busy} onChange={(value) => onChange({ ...rules, targetTricks: value })} />
           <Options label="Runden je Spiel" options={ROUND_LIMIT_OPTIONS} value={roundLimit} disabled={busy} onChange={(value) => onChange({ ...rules, roundLimit: value })} />
         </>
       )}

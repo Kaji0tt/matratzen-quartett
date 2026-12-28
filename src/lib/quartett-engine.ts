@@ -125,7 +125,7 @@ export interface QuartettState {
   /** Missing in single games. */
   match?: MatchState | null
   /** Seitenschläfer: who put a card back in which round. */
-  skipped?: { playerId: string; round: number } | null
+  skipped?: { round: number; playerIds?: string[] } | null
 }
 
 /** Current streaks of one player. */
@@ -726,25 +726,30 @@ function startNextGame(state: QuartettState, now: number): QuartettState {
   }
 }
 
-/** Röntgenblick: the others' top cards, if the player on turn is lucky in this round. */
+/** Röntgenblick: the others' top cards, if the player is lucky in this round. It does not matter who is on turn. */
 export function seenCards(state: QuartettState, playerId: string): Record<string, Card> | null {
-  if (!state.match || playerId !== state.activeId || (state.phase !== 'playing' && state.phase !== 'reacting')) return null
+  if (!state.match || !topCard(state, playerId) || (state.phase !== 'playing' && state.phase !== 'reacting')) return null
   if (matchRandom(state, `xray:${playerId}`)() >= luckChance(augmentsOf(state, playerId), 'xray')) return null
   return Object.fromEntries(alivePlayers(state).filter((id) => id !== playerId).map((id) => [id, topCard(state, id)!]))
 }
 
-/** Seitenschläfer: the player on turn may put their card back, if they are lucky in this round. */
+/** Seitenschläfer: who has put a card back in this round. */
+export function skippers({ skipped, round }: Pick<QuartettState, 'skipped' | 'round'>): string[] {
+  return skipped?.round === round ? skipped.playerIds ?? [] : []
+}
+
+/** Seitenschläfer: until a value is announced, everyone who is lucky in this round may put their card back once. */
 export function maySkip(state: QuartettState, playerId: string): boolean {
-  return !!state.match && state.phase === 'playing' && playerId === state.activeId && state.piles[playerId].length > 1
-    && state.skipped?.round !== state.round
+  return !!state.match && state.phase === 'playing' && state.piles[playerId]?.length > 1
+    && !skippers(state).includes(playerId)
     && matchRandom(state, `skip:${playerId}`)() < luckChance(augmentsOf(state, playerId), 'sidesleeper')
 }
 
-/** Puts the top card under the pile. The turn goes on with the next one. */
+/** Puts the top card under the pile. The round goes on with the next one. */
 export function skipCard(state: QuartettState, playerId: string): QuartettState {
   if (!maySkip(state, playerId)) throw new QuartettMoveError('Gerade kannst du keine Karte überspringen.')
   const [top, ...rest] = state.piles[playerId]
-  return { ...state, piles: { ...state.piles, [playerId]: [...rest, top] }, skipped: { playerId, round: state.round } }
+  return { ...state, piles: { ...state.piles, [playerId]: [...rest, top] }, skipped: { round: state.round, playerIds: [...skippers(state), playerId] } }
 }
 
 /** Plays the strongest stat for whoever ran out of time or left. Never plays a Special Action. */

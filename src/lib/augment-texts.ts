@@ -20,7 +20,7 @@ export function augmentEffect(id: AugmentId, stacks = 1): string {
     case 'fresh': return `Karten, die du gewinnst, bekommen ${FRESH_POINTS * stacks} zufällig verteilte Punkte.`
     case 'favorite': return `Ein Wert deiner Wahl zählt bei dir immer +${FAVORITE_BONUS}.`
     case 'lastsheet': return `Mit höchstens ${LAST_SHEET_CARDS} Karten zählen alle deine Werte +${LAST_SHEET_BONUS * stacks}.`
-    case 'xray': return `Bist du dran, siehst du mit ${percent(stacks)} Chance die Karten der anderen.`
+    case 'xray': return `In jeder Runde siehst du mit ${percent(stacks)} Chance die Karten der anderen, auch wenn du nicht dran bist.`
     case 'lightweight': return `Matratze wenden zählt schon Niederlagen ab ${rulesFor(many).wideGap} Punkten Abstand.`
     case 'junkplus': return stacks === 1
       ? `Du bekommst pro Spiel einen Sperrmüll mehr, mit +${JUNK_BONUS[0]}.`
@@ -28,7 +28,7 @@ export function augmentEffect(id: AugmentId, stacks = 1): string {
     case 'memory': return `Rettet dein Schutzschild eine Karte, bekommt ihr gespielter Wert +${MEMORY_BONUS * stacks}.`
     case 'blackfriday': return `Schöner Schuss ist schon nach ${rulesFor(many).shotGoal} Niederlagen in Folge bereit.`
     case 'bugs': return `Karten, die dir jemand abnimmt, verlieren ${BUGS_POINTS * stacks} zufällig verteilte Punkte.`
-    case 'sidesleeper': return `Bist du dran, darfst du mit ${percent(stacks)} Chance deine Karte nach unten legen.`
+    case 'sidesleeper': return `In jeder Runde darfst du mit ${percent(stacks)} Chance deine Karte nach unten legen, bis der Wert angesagt ist.`
     case 'blanket': return `${stacks === 1 ? 'Fehlt dir höchstens 1 Punkt' : `Fehlen dir höchstens ${blanketReach(many)} Punkte`}, gewinnst du den Stich trotzdem. Gleichstände auch.`
   }
 }

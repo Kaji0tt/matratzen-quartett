@@ -4,7 +4,7 @@
  */
 import {
   advance, allSpecialProgress, autoAugments, autoPlay, chooseAugment, createGame, finishMatch, MAX_PLAYERS, maySkip, MIN_PLAYERS,
-  passReaction, pendingReactors, playSpecial, playTrick, QuartettMoveError, renamePlayer, reactionOf, seenCards, shuffle, skipCard, STAT_KEYS, TURN_MS, winners, type MatchState, type QuartettState, type StatKey,
+  passReaction, pendingReactors, playSpecial, playTrick, QuartettMoveError, renamePlayer, reactionOf, seenCards, shuffle, skipCard, skippers, STAT_KEYS, TURN_MS, winners, type MatchState, type QuartettState, type StatKey,
 } from '../../../src/lib/quartett-engine.ts'
 import { AUGMENT_IDS, AUGMENT_MS, type AugmentId } from '../../../src/lib/augments.ts'
 import { REACT_MS, SPECIAL_IDS, type SpecialId } from '../../../src/lib/specials.ts'
@@ -222,8 +222,8 @@ export function publicGame(game: QuartettState, players: PlayerEntry[]): PublicG
       reactors: pendingReactors(game),
     } : null,
     match: game.match ? publicMatch(game.match) : null,
-    skippedBy: game.skipped?.round === game.round ? game.skipped.playerId : null,
-    seenBy: seenCards(game, game.activeId) ? game.activeId : null,
+    skippers: skippers(game),
+    watchers: game.seats.filter((id) => seenCards(game, id)),
   }
 }
 

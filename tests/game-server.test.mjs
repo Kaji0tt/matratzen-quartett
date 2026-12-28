@@ -187,3 +187,20 @@ test('the removed actions are gone', () => {
   const base = { code: 'MQ7K2', playerId: HOST.id, token: HOST.token }
   for (const action of ['settings', 'lineup', 'lay']) assert.throws(() => parseRequest({ ...base, action }), GameError)
 })
+
+test('the host picks the target in the lobby; it applies to the game and stays for the rematch', () => {
+  const base = { code: 'MQ7K2', playerId: HOST.id, token: HOST.token }
+  assert.equal(parseRequest({ ...base, action: 'target', targetTricks: 24 }).targetTricks, 24)
+  for (const targetTricks of [7, '8', undefined]) assert.throws(() => parseRequest({ ...base, action: 'target', targetTricks }), GameError)
+
+  let room = lobby()
+  assert.equal(publicRoom(room).targetTricks, 16)
+  assert.throws(() => act(room, { ...base, playerId: GUEST.id, token: GUEST.token, action: 'target', targetTricks: 8 }, { tokenHash: GUEST.hash }), GameError)
+  room = act(room, { ...base, action: 'target', targetTricks: 8 }, { tokenHash: HOST.hash }).room
+  assert.equal(publicRoom(room).targetTricks, 8)
+  room = act(room, { ...base, action: 'start' }, { tokenHash: HOST.hash, deck }).room
+  assert.equal(publicRoom(room).game.targetTricks, 8)
+  assert.throws(() => act(room, { ...base, action: 'target', targetTricks: 24 }, { tokenHash: HOST.hash }), GameError)
+  const finished = { ...room, game: { ...room.game, phase: 'finished' } }
+  assert.equal(act(finished, { ...base, action: 'rematch' }, { tokenHash: HOST.hash }).room.targetTricks, 8)
+})

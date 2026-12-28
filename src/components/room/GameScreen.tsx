@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react'
-import { Heart, Lock, LogOut, Skull, WifiOff } from 'lucide-react'
+import { Flag, Heart, Lock, LogOut, Skull, WifiOff } from 'lucide-react'
 import { CardDetailModal, type CollectionCarouselSlide } from '@/components/cards/CardDetailModal'
 import { DuelCard, type DuelOutcome } from '@/components/room/DuelCard'
 import { PlayerAvatar } from '@/components/room/play-art'
@@ -13,7 +13,7 @@ import { useRevealStage } from '@/hooks/use-reveal-stage'
 import type { Room } from '@/hooks/use-room'
 import { describeCondition, signedModifier } from '@/lib/card-condition'
 import type { PublicGame } from '@/lib/game-protocol'
-import { bestStat, statValue, STAT_KEYS, TURN_MS, type StatKey } from '@/lib/quartett-engine'
+import { bestStat, statValue, STAT_KEYS, targetReached, TURN_MS, type StatKey } from '@/lib/quartett-engine'
 import { SPECIAL_NAMES, type SpecialRules } from '@/lib/special-texts'
 import { boostedValue, isAllIn, isFlipped, REACT_MS } from '@/lib/specials'
 import { startingCards, survivalOf, type Survival } from '@/lib/survival'
@@ -63,6 +63,17 @@ function LifeBar({ cards, start, survival }: { cards: number; start: number; sur
     <span className="duel-life" aria-hidden="true">
       {survival === 'critical' || survival === 'out' ? <Skull /> : <Heart />}
       <span>{Array.from({ length: start }, (_, index) => <i key={index} className={index < cards ? 'is-left' : undefined} />)}</span>
+    </span>
+  )
+}
+
+/** Won tricks on the way to the target. */
+function GoalBar({ tricks, target }: { tricks: number; target: number }) {
+  return (
+    <span className="duel-goal" role="img" aria-label={`${tricks} von ${target} Stichen`}>
+      <Flag />
+      <span><i style={{ width: `${Math.min(1, tricks / target) * 100}%` }} /></span>
+      <b>{tricks}/{target}</b>
     </span>
   )
 }
@@ -138,6 +149,7 @@ export function GameScreen({ room, onLeave }: { room: Room; onLeave: () => void 
     const played = pending?.plays.some((play) => play.playerId === id) ? 1 : 0
     return (game.counts[id] ?? 0) + played - (pending?.winnerId === id ? pending.wonCards : 0)
   }
+  const tricksOf = (id: string) => (pending?.before?.tricks ?? game.tricks)[id] ?? 0
   const startCards = startingCards(game.counts, game.pot, game.seats.length)
   const pot = pending?.before ? pending.before.pot : pending ? (pending.winnerId ? pending.wonCards : game.pot) - pending.plays.length : game.pot
 
@@ -184,6 +196,7 @@ export function GameScreen({ room, onLeave }: { room: Room; onLeave: () => void 
             <span>· {cards}<span className={duel ? undefined : 'sr-only'}> {cards === 1 ? 'Karte' : 'Karten'}</span></span>
           </span>
           <LifeBar cards={cards} start={startCards} survival={survival} />
+          {game.targetTricks && <GoalBar tricks={tricksOf(id)} target={game.targetTricks} />}
         </span>
         {id !== me && !!specials?.ready[id]?.length && (
           <span className="duel-plate__specials" role="img" aria-label={`Bereit: ${specials.ready[id].map((special) => SPECIAL_NAMES[special]).join(', ')}`}>
@@ -197,7 +210,7 @@ export function GameScreen({ room, onLeave }: { room: Room; onLeave: () => void 
 
   const announced = settled?.stat ?? specials?.announced ?? null
   const chooserAway = players.get(game.activeId)?.away || players.get(game.activeId)?.left
-  const lastTrick = game.round >= game.maxRounds
+  const lastTrick = (game.targetTricks ? targetReached(game) : game.round >= game.maxRounds)
     || game.seats.filter((id) => (game.counts[id] ?? 0) > 0).length <= 1
 
   const status = () => {
@@ -268,7 +281,7 @@ export function GameScreen({ room, onLeave }: { room: Room; onLeave: () => void 
       <PlayScreen shellClassName="duel-shell">
         <header className="play-topbar">
           <button type="button" className="play-icon-button" aria-label="Spiel verlassen" onClick={onLeave}><LogOut aria-hidden="true" /></button>
-          <span className="duel-mode">Runde {game.round} / {game.maxRounds}</span>
+          <span className="duel-mode">{game.targetTricks ? `Ziel: ${game.targetTricks} Stiche` : `Runde ${game.round} / ${game.maxRounds}`}</span>
           <span className={`duel-pot${pot > 0 ? ' duel-pot--filled' : ''}`}>Topf {pot}</span>
         </header>
 

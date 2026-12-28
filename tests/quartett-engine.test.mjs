@@ -124,3 +124,28 @@ test('cards count before tricks in the ranking', () => {
   const state = { ...game(['1', '2', '3', '4'].map((id) => card(id))), phase: 'finished', piles: { a: ['1'], b: ['2', '3', '4'] }, tricks: { a: 3, b: 1 } }
   assert.deepEqual(rankPlayers(state), ['b', 'a'])
 })
+
+test('with a target, whoever wins that many tricks first wins, however many cards the others hold', () => {
+  const deck = Array.from({ length: 12 }, (_, index) => card(String(index), { komfort: index % 2 ? 10 : 90 }))
+  let state = game(deck, { targetTricks: 3, maxRounds: 1 })
+  state = advance(playTrick(state, 'a', 'komfort'))
+  assert.equal(state.phase, 'playing', 'the round limit no longer counts')
+  state = { ...state, piles: { a: state.piles.a.slice(0, 2), b: [...state.piles.b, ...state.piles.a.slice(2)] } }
+  state = advance(playTrick(state, 'a', 'komfort'))
+  state = playTrick(state, 'a', 'komfort')
+  assert.deepEqual([state.tricks.a, state.phase], [3, 'reveal'])
+  state = advance(state)
+  assert.equal(state.phase, 'finished')
+  assert.ok(state.piles.b.length > 0)
+  assert.deepEqual(state.ranking, ['a', 'b'])
+  assert.deepEqual(winners(state), ['a'])
+})
+
+test('with a target, the last player holding cards wins early, even with fewer tricks', () => {
+  const start = game([card('1', { komfort: 90 }), card('2', { komfort: 10 }), card('3'), card('4')], { targetTricks: 8 })
+  const state = { ...start, piles: { a: ['1', '3', '4'], b: ['2'] }, tricks: { a: 1, b: 5 } }
+  const done = advance(playTrick(state, 'a', 'komfort'))
+  assert.equal(done.phase, 'finished')
+  assert.deepEqual(done.ranking, ['a', 'b'])
+  assert.deepEqual(winners(done), ['a'])
+})

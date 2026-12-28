@@ -42,6 +42,11 @@ export function junkBonus(used: number): number {
   return JUNK_BONUS[used] ?? 0
 }
 
+/** How many Sperrmüll a player can still play in this game. */
+export function junkLeft(used: number): number {
+  return Math.max(0, JUNK_BONUS.length - used)
+}
+
 /** A card's value once its player's Special Action is applied. */
 export function boostedValue(value: number, stat: StatKey, played: PlayedSpecial | null | undefined): number {
   if (played?.special === 'shot') return value * 2

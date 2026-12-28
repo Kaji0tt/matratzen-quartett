@@ -6,6 +6,7 @@ import {
   ROOM_BROADCAST_EVENT, ROOM_CHANNEL_PREFIX, type GameResponse, type PublicPlayer, type PublicRoom, type RoomBroadcast,
 } from '@/lib/game-protocol'
 import { MAX_PLAYERS, type StatKey } from '@/lib/quartett-engine'
+import type { TargetTricks } from '@/lib/game-config'
 import { getPlayerId } from '@/lib/room'
 import type { SpecialId } from '@/lib/specials'
 import { toast } from '@/hooks/use-toast'
@@ -227,6 +228,7 @@ export function useRoom(code: string, { joined, name }: { joined: boolean; name:
   }, [game, busy, run, code])
 
   const startGame = useCallback(() => run('start', { action: 'start', code, specials: true }), [run, code])
+  const setTarget = useCallback((targetTricks: TargetTricks) => run('target', { action: 'target', code, targetTricks }), [run, code])
   const rematch = useCallback(() => run('rematch', { action: 'rematch', code }), [run, code])
   const leave = useCallback(async () => {
     await callGame({ action: 'leave', code }).catch(() => undefined)
@@ -263,7 +265,9 @@ export function useRoom(code: string, { joined, name }: { joined: boolean; name:
     /** A Special Action or a pass is on its way. */
     reacting: busy === 'special' || busy === 'pass',
     rematching: busy === 'rematch',
+    settingTarget: busy === 'target',
     startGame,
+    setTarget,
     pick,
     playSpecial,
     pass,

@@ -4,7 +4,7 @@ import { SpecialEmblem } from '@/components/room/SpecialEmblem'
 import type { PublicSpecials } from '@/lib/game-protocol'
 import { STAT_KEYS, type StatKey } from '@/lib/quartett-engine'
 import { SPECIAL_NAMES, specialCondition, specialEffect, specialTag, type SpecialRules } from '@/lib/special-texts'
-import { junkBonus, SPECIAL_GOALS, SPECIAL_IDS, type SpecialId } from '@/lib/specials'
+import { JUNK_BONUS, junkBonus, junkLeft, SPECIAL_GOALS, SPECIAL_IDS, type SpecialId } from '@/lib/specials'
 import { STAT_LABELS } from '@/types/card-stats'
 
 /**
@@ -28,6 +28,7 @@ export function SpecialBar({ specials, me, rules, mayPlay, reacting, busy, annou
   const [open, setOpen] = useState<SpecialId | null>(null)
   const ready = specials.ready[me] ?? []
   const bonus = junkBonus(rules.junkUsed)
+  const left = junkLeft(rules.junkUsed)
   const playable = (special: SpecialId) => mayPlay && !busy && ready.includes(special)
   const play = (special: SpecialId, stat?: StatKey) => {
     onPlay(special, stat)
@@ -48,10 +49,11 @@ export function SpecialBar({ specials, me, rules, mayPlay, reacting, busy, annou
             key={special}
             type="button"
             className={`special-slot special--${special}${unlocked ? ' is-ready' : ''}${playable(special) ? ' is-playable' : ''}${played ? ' is-played' : ''}`}
-            aria-label={`${SPECIAL_NAMES[special]}: ${state}${reacting && playable(special) ? ', jetzt einsetzen' : ''}`}
+            aria-label={`${SPECIAL_NAMES[special]}: ${state}${special === 'junk' && left > 0 ? `, noch ${left} in dieser Partie` : ''}${reacting && playable(special) ? ', jetzt einsetzen' : ''}`}
             onClick={() => reacting && playable(special) ? play(special) : setOpen(special)}
           >
             <SpecialEmblem special={special} />
+            {special === 'junk' && left > 0 && <span className="special-slot__left">{left}</span>}
             <span className="special-slot__tag">{played?.amount ? `Müll +${played.amount}` : specialTag(special, rules)}</span>
             {unlocked || played || empty
               ? <span className="special-slot__state">{played ? 'aktiv' : unlocked ? 'bereit' : '–'}</span>
@@ -69,6 +71,7 @@ export function SpecialBar({ specials, me, rules, mayPlay, reacting, busy, annou
             </div>
             <DialogDescription className="special-sheet__effect">{specialEffect(open, rules)}</DialogDescription>
             <p className="special-sheet__condition"><strong>Freischalten:</strong> {specialCondition(open)}</p>
+            {open === 'junk' && left > 0 && <p className="special-sheet__condition"><strong>Übrig:</strong> noch {left} von {JUNK_BONUS.length} in dieser Partie</p>}
             {!playable(open) ? (
               <p className="special-sheet__hint">
                 {ready.includes(open)

@@ -39,6 +39,8 @@ Alle Unterseiten haben einen einheitlichen, vollständig runden Zurückknopf im 
 
 **Karten pro Partie.** Jede zu Ende gespielte Partie gegen echte Menschen bringt allen, die bis zum Schluss dabei waren, neue Karten: drei für den Sieg, je zwei bei geteiltem ersten Platz, sonst eine (`MATCH_CARDS` in `src/lib/game-config.ts`). Am Spielende schreibt die Edge Function `game` je Person eine Zeile in `game_rewards`; die Aktion `reward` löst sie auf ein Konto ein (`credit_game_reward`), wiederholte Anfragen liefern dieselbe Karte. Gewürfelt wird die Seltenheit mit 78 / 17 / 4 / 1 % (gewöhnlich / selten / episch / legendär). Karten des Standarddecks fallen nie, noch fehlende Motive zuerst; Doppelte gibt es erst bei vollständiger Sammlung (`private.grant_match_card`). Die Karte gehört sofort zum Konto, das Aufdecken (`UnlockOverlay`, `unlock-store`) ist nur die Show und lässt sich später nachholen. Gäste brauchen ein Konto: Ihr Browser merkt sich die Partien 7 Tage (`pending-rewards.ts`) und löst sie nach der Anmeldung ein.
 
+**Zielstiche.** Wer zuerst die vereinbarte Zahl an Stichen gewinnt, gewinnt die Partie. Die Gastgeber:in wählt in der Lobby 8, 16 oder 24 (`TARGET_TRICKS`, Standard 16); alle am Tisch sehen die Wahl, und sie bleibt bei einer Revanche. Hat vorher nur noch eine Person Karten, gewinnt sie sofort. Ein Rundenlimit gibt es nicht mehr. In der Rangliste zählen erst die Stiche, dann die Karten. Gespeichert wird das Ziel in `game_rooms.settings`, eine Migration ist nicht nötig; die Edge Function `game` muss neu bereitgestellt werden. Bereits laufende Partien enden nach den alten Regeln.
+
 **Das Deck.** Alle spielen mit dem Standarddeck: den 12 ältesten freigegebenen gewöhnlichen Karten. Eigene Karten (0 bis 12) ersetzen darin die jeweils schwächsten Standardkarten. Bearbeitet wird es per Tipp auf das Deck in der Lobby oder über die Sammlung (`/decks`); jede Änderung speichert sofort über `save_deck`. Zu dritt spielen 8 Karten je Person, zu viert 6, die eigenen zuerst. Die gemeinsamen Regeln stehen in `src/lib/deck.ts`, ausgeteilt wird in `dealHands`; `private.standard_deck` in der Datenbank muss dieselbe Auswahl treffen.
 
 **Abgeschaltet** sind Booster, Münzen, Recycling, Handel, Bot-Training, Rangliste und die Modi „Schnell“, „Sprint“ und „Handkarten“. Die Tabellen und ihre Daten bleiben erhalten; der Zugriff auf die Funktionen ist nur entzogen.
@@ -70,7 +72,7 @@ Special Actions (`src/lib/specials.ts`, Texte in `special-texts.ts`) schaltet ma
 |---|---|---|
 | Schutzschild | Selbst 3-mal hintereinander denselben Wert ansagen; Ansagen der anderen dazwischen stören nicht | Bei einer Niederlage bleibt die gespielte Karte. |
 | Matratze wenden | 3 Stiche mit mindestens 25 Punkten Abstand zum Gewinnerwert verlieren, nicht zwingend hintereinander (`WIDE_GAP`) | Der niedrigste Wert gewinnt; zweimal Wenden hebt sich auf. |
-| Sperrmüll | 3 Stiche hintereinander verlieren | Ein Wert +30. Der zweite eigene Sperrmüll der Partie bringt +20, der dritte +10; danach ist er für diese Person verbraucht (`JUNK_BONUS`). |
+| Sperrmüll | 3 Stiche hintereinander verlieren | Ein Wert +30. Der zweite eigene Sperrmüll der Partie bringt +20, der dritte +10; danach ist er für diese Person verbraucht (`JUNK_BONUS`). Die Zahl am Symbol zeigt, wie viele noch übrig sind. |
 | All In | 3 Stiche hintereinander gewinnen | Auch die nächste Karte aller Beteiligten steht auf dem Spiel. |
 | Schöner Schuss | 5 Stiche hintereinander verlieren | Alle Werte der eigenen Karte zählen doppelt. |
 

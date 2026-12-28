@@ -309,7 +309,7 @@
 
 .duel-plates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 6px; }
 .duel-plate {
-  display: flex; align-items: center; gap: 9px; min-width: 0; min-height: 50px; padding: 0 10px; box-sizing: border-box;
+  display: flex; align-items: center; gap: 9px; min-width: 0; min-height: 50px; padding: 6px 10px; box-sizing: border-box;
   border-radius: 16px; background: #ffffff0a; box-shadow: 0 0 0 1px #ffffff1a; transition: box-shadow 250ms ease;
 }
 .duel-plate--active { box-shadow: 0 0 0 2px var(--play-cyan), 0 0 16px #22d3ee44; }
@@ -330,6 +330,13 @@
 .duel-life svg { flex: 0 0 auto; width: 13px; height: 13px; }
 .duel-life > span { display: flex; flex: 1; gap: 2px; min-width: 0; }
 .duel-life i { flex: 1; height: 8px; border-radius: 2px; background: #ffffff1f; transition: background 300ms ease; }
+.duel-goal { display: flex; align-items: center; gap: 5px; width: 100%; max-width: 132px; color: var(--play-gold); }
+.duel-goal svg { flex: 0 0 auto; width: 13px; height: 13px; }
+.duel-goal > span { flex: 1; height: 5px; overflow: hidden; border-radius: 3px; background: #ffffff1f; }
+.duel-goal i { display: block; height: 100%; border-radius: 3px; background: var(--play-gold); transition: width 400ms ease; }
+.duel-goal b { font-size: 12px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.duel-plate--right .duel-goal { flex-direction: row-reverse; }
+.duel-plate--right .duel-goal i { margin-left: auto; }
 .duel-life i.is-left { background: var(--life); }
 .duel-plate--right .duel-life, .duel-plate--right .duel-life > span { flex-direction: row-reverse; }
 .duel-plate.duel-plate--critical { background: #4a1230 !important; }
@@ -474,6 +481,9 @@
 /* Hand mode: opponents and the own laid card share one row, the hand is a table below. */
 .duel-arena--table .duel-card--slot { padding: 2px; font-size: 11px; }
 
+.play-target { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.play-target button { min-height: 44px; border: 1px solid #ffffff1f; border-radius: 14px; background: #ffffff0a; color: var(--play-soft); font-size: 18px; font-weight: 800; transition: border-color 160ms ease, background 160ms ease; }
+.play-target button[aria-pressed="true"] { border-color: var(--play-violet); background: #8c41f9; color: #fff; }
 .play-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; width: 100%; }
 .play-stat {
   display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 0 14px; box-sizing: border-box;
@@ -511,6 +521,7 @@
 }
 .special-slot .special-emblem { width: 30px; filter: grayscale(1) brightness(.75); opacity: .6; transition: filter 300ms ease, opacity 300ms ease; }
 .special-slot__tag { max-width: 100%; overflow: hidden; font-size: 11px; font-weight: 700; line-height: 1.15; white-space: nowrap; }
+.special-slot__left { position: absolute; top: -6px; right: -4px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--sp); color: #10092e; font-size: 12px; font-weight: 900; line-height: 1; }
 .special-slot__state { color: var(--sp); font-size: 10px; font-weight: 800; line-height: 1; }
 .special-slot__steps { display: flex; gap: 2px; width: 34px; height: 10px; align-items: center; }
 .special-slot__steps i { flex: 1; height: 5px; border-radius: 2px; background: #ffffff26; }

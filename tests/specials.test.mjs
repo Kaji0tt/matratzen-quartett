@@ -4,7 +4,7 @@ import {
   advance, autoPlay, createGame, mayPlaySpecial, passReaction, pendingReactors,
   playSpecial, playTrick, QuartettMoveError, REVEAL_MS, specialProgress, STAT_KEYS,
 } from '../src/lib/quartett-engine.ts'
-import { REACT_MS, SPECIAL_SHOW_MS, UNLOCK_SHOW_MS } from '../src/lib/specials.ts'
+import { junkLeft, REACT_MS, SPECIAL_SHOW_MS, UNLOCK_SHOW_MS } from '../src/lib/specials.ts'
 import { applyAction, catchUp, createRoom, GameError, handFor, parseRequest, publicGame, turnDeadline } from '../supabase/functions/game/logic.ts'
 import { catalogueCard } from './helpers/cards.mjs'
 
@@ -118,6 +118,7 @@ test('junk: three lost tricks in a row unlock it; everyone has their own three w
   }
   assert.deepEqual(amounts, [30, 30, 20, 10])
   assert.deepEqual(state.specials.junkPlayed, { a: 3, b: 1 })
+  assert.deepEqual([0, 1, 2, 3, 4].map(junkLeft), [3, 2, 1, 0, 0])
   assert.ok(state.specials.ready.b.includes('junk'), 'the others keep theirs')
 })
 
@@ -215,7 +216,7 @@ test('random games always end, never lose a card and hold at most one of each ac
   for (let run = 0; run < 400; run += 1) {
     const ids = ['a', 'b', 'c', 'd'].slice(0, 2 + run % 3)
     let state = game(Object.fromEntries(ids.map((id) => [id, Array.from({ length: 6 }, () => card(0, Object.fromEntries(STAT_KEYS.map((key) => [key, Math.floor(random() * 101)]))))])),
-      { maxRounds: 30 })
+      run % 2 ? { maxRounds: 30 } : { targetTricks: 8 })
     const total = ids.length * 6
     for (let step = 0; state.phase !== 'finished'; step += 1) {
       assert.ok(step < 1_000, 'game never ends')

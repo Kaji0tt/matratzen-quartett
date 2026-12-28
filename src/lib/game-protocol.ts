@@ -4,6 +4,7 @@
  */
 import type { Card } from '../types/index.ts'
 import type { AugmentId } from './augments.ts'
+import type { MatchRules } from './game-config.ts'
 import type { MatchState, SpecialProgress, StatKey, TrickResult } from './quartett-engine.ts'
 import type { PlayedSpecial, SpecialId } from './specials.ts'
 
@@ -23,6 +24,8 @@ export type GameRequest =
   | { action: 'sync' | 'leave' | 'away' | 'rematch'; code: string; playerId: string; token: string }
   /** `specials` and `match` say that this browser can show Special Actions and a best of seven with augments; older tabs do not send them. */
   | { action: 'start'; code: string; playerId: string; token: string; specials?: boolean; match?: boolean }
+  /** Lobby: length of the match and of a game. Host only. */
+  | { action: 'rules'; code: string; playerId: string; token: string; rules: MatchRules }
   /** Between two games: picks an offered augment. `game` is the finished game's number, `stat` only for Stammplatz. */
   | { action: 'augment'; code: string; playerId: string; token: string; augment: AugmentId; stat?: StatKey; game: number }
   /** Seitenschläfer: puts the own card back and plays the next one. */
@@ -84,6 +87,8 @@ export interface PublicGame {
   maxRounds: number
   /** Tricks it takes to win. Missing in games started before targets existed. */
   targetTricks?: number
+  roundLimit?: number
+  firstRound?: number
   tricks: Record<string, number>
   lastTrick: PublicTrick | null
   turnEndsAt: number | null
@@ -108,6 +113,8 @@ export interface PublicRoom {
   version: number
   hostId: string
   notice: string | null
+  /** Rules of the next match. Missing on a server where they cannot be set yet. */
+  rules?: MatchRules
   players: PublicPlayer[]
   game: PublicGame | null
 }

@@ -7,6 +7,7 @@ import {
 } from '@/lib/game-protocol'
 import { MAX_PLAYERS, type StatKey } from '@/lib/quartett-engine'
 import type { AugmentId } from '@/lib/augments'
+import type { MatchRules } from '@/lib/game-config'
 import { getPlayerId } from '@/lib/room'
 import type { SpecialId } from '@/lib/specials'
 import { toast } from '@/hooks/use-toast'
@@ -234,6 +235,7 @@ export function useRoom(code: string, { joined, name }: { joined: boolean; name:
   }, [game, busy, run, code])
 
   const startGame = useCallback(() => run('start', { action: 'start', code, specials: true, match: true }), [run, code])
+  const setRules = useCallback((rules: MatchRules) => run('rules', { action: 'rules', code, rules }), [run, code])
   const chooseAugment = useCallback((augment: AugmentId, stat?: StatKey) => {
     if (!game?.match || game.phase !== 'augment' || busy === 'augment') return
     void run('augment', { action: 'augment', code, augment, stat, game: game.match.number })
@@ -282,9 +284,11 @@ export function useRoom(code: string, { joined, name }: { joined: boolean; name:
     /** A Special Action or a pass is on its way. */
     reacting: busy === 'special' || busy === 'pass',
     rematching: busy === 'rematch',
+    settingRules: busy === 'rules',
     choosing: busy === 'augment',
     skipping: busy === 'skip',
     startGame,
+    setRules,
     chooseAugment,
     skip,
     pick,

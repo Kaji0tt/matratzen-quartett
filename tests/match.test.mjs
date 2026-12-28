@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { AUGMENT_IDS, AUGMENT_MS, blanketReach, offerAugments, rulesFor, seededRandom, spreadPoints, valueBonus } from '../src/lib/augments.ts'
+import { readRules } from '../src/lib/game-config.ts'
 import { AWAY_AUGMENT_MS } from '../src/lib/game-protocol.ts'
 import {
-  advance, autoAugments, autoPlay, chooseAugment, createGame, maySkip, playSpecial, playTrick, QuartettMoveError,
+  advance, autoAugments, autoPlay, chooseAugment, createGame, gameRound, maySkip, playSpecial, playTrick, QuartettMoveError,
   seenCards, skipCard, STAT_KEYS, statValue, trickWinner, winners,
 } from '../src/lib/quartett-engine.ts'
-import { applyAction, catchUp, createRoom, GameError, gameRewards, parseRequest, privateView, publicRoom, turnDeadline } from '../supabase/functions/game/logic.ts'
+import { applyAction, catchUp, createRoom, GameError, gameRewards, parseRequest, privateView, publicGame, publicRoom, turnDeadline } from '../supabase/functions/game/logic.ts'
 import { catalogueCard } from './helpers/cards.mjs'
 
 let serial = 0
@@ -166,6 +167,48 @@ test('random matches always end and never lose a card', () => {
   }
 })
 
+test('the length of the match decides how many wins it takes', () => {
+  for (const [bestOf, needed] of [[3, 2], [5, 3], [7, 4]]) {
+    let state = game({ a: cards(50, 50), b: cards(40, 40) }, { bestOf })
+    for (let win = 1; win < needed; win += 1) state = autoAugments(finishGame(state, 'a'))
+    assert.equal(state.phase, 'playing')
+    assert.equal(finishGame(state, 'a').phase, 'finished')
+  }
+  let state = game({ a: cards(50, 50), b: cards(40, 40), c: cards(30, 30) }, { bestOf: 3 })
+  for (const winner of ['a', 'b']) state = autoAugments(finishGame(state, winner))
+  assert.equal(finishGame(state, 'c').phase, 'finished', 'never more than three games')
+})
+
+test('round limit: most tricks win, even without cards; it starts over with every game', () => {
+  let state = game({ a: cards(50, 50, 50, 50), b: cards(40, 60, 40, 40), c: cards(30, 30, 30, 30) }, { roundLimit: 3 })
+  for (let trick = 0; trick < 3; trick += 1) {
+    assert.equal(state.phase, 'playing')
+    state = advance(settle(playTrick(state, state.activeId, 'komfort')))
+  }
+  assert.deepEqual([state.phase, state.match.lastWinner], ['augment', 'a'])
+  state = autoAugments(state)
+  assert.deepEqual([state.round, gameRound(state)], [4, 1])
+  const last = { ...state, phase: 'reveal', round: 6, tricks: { a: 5, b: 4, c: 4 }, piles: { ...state.piles, a: [] }, pot: state.piles.a }
+  assert.equal(advance(last).match.lastWinner, 'a')
+  const draw = advance({ ...state, phase: 'reveal', round: 6, tricks: { a: 5, b: 5, c: 1 } })
+  assert.equal(draw.match.lastWinner, null, 'same tricks and same cards')
+})
+
+test('an All In counts as two tricks for whoever wins it', () => {
+  const start = give(game({ a: cards(50, 50, 50), b: cards(60, 60, 60) }), { a: ['allin'] })
+  assert.deepEqual(playTrick(playSpecial(start, 'a', 'allin'), 'a', 'komfort').tricks, { a: 0, b: 2 })
+  assert.deepEqual(playTrick(start, 'a', 'komfort').tricks, { a: 0, b: 1 })
+})
+
+test('gained points keep their source, and a trick shows its cards as they were compared', () => {
+  const start = own(game({ a: cards(50, 50, 50), b: cards(40, 40, 40) }), { a: ['fresh'], b: ['bugs'] })
+  const taken = start.piles.b[0]
+  const state = playTrick(start, 'a', 'komfort')
+  assert.deepEqual(Object.keys(state.cards[taken].game_bonuses).sort(), ['bugs', 'fresh'])
+  const shown = publicGame(state, []).lastTrick.plays.find((play) => play.playerId === 'b').card
+  assert.equal(total(shown), 200)
+})
+
 // ── Server ───────────────────────────────────────────────────────────
 
 const HOST = { id: '11111111-1111-4111-8111-111111111111', token: 'a'.repeat(64), hash: 'hash-host' }
@@ -223,4 +266,22 @@ test('server: only the lucky player sees the other card', () => {
   assert.deepEqual(Object.keys(privateView(lucky, active)).sort(), ['canSkip', 'hand', 'seen'])
   assert.deepEqual(Object.keys(privateView(lucky, other)), ['hand'])
   assert.ok(!JSON.stringify(publicRoom(lucky)).includes('stats'))
+})
+
+test('server: the host sets the rules in the lobby; they stay for the rematch', () => {
+  const base = { code: 'MQ7K2', playerId: HOST.id, token: HOST.token, action: 'rules' }
+  const rules = { bestOf: 3, roundLimit: 20 }
+  assert.deepEqual(parseRequest({ ...base, rules }).rules, rules)
+  for (const wrong of [undefined, { bestOf: 4, roundLimit: 20 }, { bestOf: 3 }]) assert.throws(() => parseRequest({ ...base, rules: wrong }), GameError)
+  let current = createRoom('MQ7K2', { id: HOST.id, name: 'Ana', tokenHash: HOST.hash }, 0)
+  current = act(current, GUEST, { action: 'join', name: 'Ben' }).room
+  assert.deepEqual(publicRoom(current).rules, { bestOf: 7, roundLimit: 30 })
+  assert.throws(() => act(current, GUEST, { action: 'rules', rules }), GameError)
+  current = act(current, HOST, { action: 'rules', rules }).room
+  current = act(current, HOST, { action: 'start', specials: true, match: true }).room
+  assert.deepEqual([current.game.match.bestOf, publicRoom(current).game.roundLimit], [3, 20])
+  assert.throws(() => act(current, HOST, { action: 'rules', rules }), GameError)
+  const finished = { ...current, game: { ...current.game, phase: 'finished' } }
+  assert.deepEqual(act(finished, HOST, { action: 'rematch' }).room.rules, rules)
+  assert.deepEqual(readRules({ targetTricks: 8 }), { bestOf: 7, roundLimit: 30 }, 'rooms from before')
 })

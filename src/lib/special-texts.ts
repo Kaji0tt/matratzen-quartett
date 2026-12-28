@@ -1,6 +1,6 @@
 import type { StatKey } from '@/lib/quartett-engine'
 import type { PlayerRules } from '@/lib/augments'
-import { junkBonus, SPECIAL_GOALS, type PlayedSpecial, type SpecialId } from '@/lib/specials'
+import { ALL_IN_TRICKS, junkBonus, SPECIAL_GOALS, type PlayedSpecial, type SpecialId } from '@/lib/specials'
 import { STAT_LABELS } from '@/types/card-stats'
 
 /** Wording of the Special Actions. The rules are in `quartett-engine.ts`. */
@@ -31,7 +31,7 @@ export function specialEffect(special: SpecialId, { junk, junkUsed }: SpecialRul
     case 'junk': return junkBonus(junkUsed, junk) > 0
       ? `Ein Wert deiner Karte bekommt +${junkBonus(junkUsed, junk)}.`
       : `Deine ${junk.length} Sperrmüll sind verbraucht.`
-    case 'allin': return 'Der Stich geht um zwei Karten: die aktuelle und die nächste.'
+    case 'allin': return `Der Stich zählt als ${ALL_IN_TRICKS} Stiche und geht um zwei Karten: die aktuelle und die nächste.`
     case 'shot': return 'Alle Werte deiner Karte zählen doppelt.'
   }
 }
@@ -61,7 +61,7 @@ export function playedEffect(played: PlayedSpecial, all: readonly PlayedSpecial[
       return flips % 2 === 1 ? 'Jetzt gewinnt der niedrigste Wert!' : 'Zurückgewendet: Der höchste Wert gewinnt!'
     }
     case 'junk': return `+${played.amount ?? 0} auf ${STAT_LABELS[played.stat as StatKey]}`
-    case 'allin': return 'Dieser Stich geht um 2 Karten!'
+    case 'allin': return `Dieser Stich zählt als ${ALL_IN_TRICKS} und geht um 2 Karten!`
     case 'shot': return owner ? `Die Karte von ${owner} zählt doppelt!` : 'Deine Karte zählt doppelt!'
   }
 }

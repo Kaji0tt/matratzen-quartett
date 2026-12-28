@@ -6,7 +6,7 @@ import { MatchScore } from '@/components/room/MatchScore'
 import { PlayerAvatar } from '@/components/room/play-art'
 import { PlayScreen } from '@/components/room/PlayScreen'
 import type { Room } from '@/hooks/use-room'
-import { AUGMENT_NAMES, offerEffect } from '@/lib/augment-texts'
+import { AUGMENT_NAMES, augmentEffect } from '@/lib/augment-texts'
 import { stacksOf, type AugmentId } from '@/lib/augments'
 import type { PublicMatch } from '@/lib/game-protocol'
 import { STAT_KEYS, targetReached, type StatKey } from '@/lib/quartett-engine'
@@ -26,7 +26,8 @@ export function AugmentScreen({ room, match, onLeave }: { room: Room; match: Pub
 
   const name = (id: string) => id === me ? 'Du' : game.names[id] ?? 'Jemand'
   const offer = match.offers[me]
-  const mine = match.augments[me]
+  /** How many the player would have after picking this one. */
+  const stacksWith = (id: AugmentId) => stacksOf(match.augments[me], id) + 1
   const secondsLeft = Math.ceil(Math.max(0, (game.turnEndsAt ?? 0) - (now + room.clockOffset)) / 1000)
   const waitingFor = Object.keys(match.offers).filter((id) => id !== me).map(name)
   const needsStat = picked === 'favorite' && !stat
@@ -60,18 +61,15 @@ export function AugmentScreen({ room, match, onLeave }: { room: Room; match: Pub
         <>
           <h2 className="augment-heading">Wähle dein Augment</h2>
           <div className="augment-offers" role="group" aria-label="Augments zur Auswahl">
-            {offer.map((id) => {
-              const stacks = stacksOf(mine, id)
-              return (
-                <button key={id} type="button" className={`augment-offer augment--${id}`} aria-pressed={picked === id} disabled={room.choosing} onClick={() => setPicked(id)}>
-                  <AugmentEmblem augment={id} />
-                  <span>
-                    <strong>{AUGMENT_NAMES[id]}{stacks > 0 && <small>Stufe {stacks + 1}</small>}</strong>
-                    {offerEffect(id, mine)}
-                  </span>
-                </button>
-              )
-            })}
+            {offer.map((id) => (
+              <button key={id} type="button" className={`augment-offer augment--${id}`} aria-pressed={picked === id} disabled={room.choosing} onClick={() => setPicked(id)}>
+                <AugmentEmblem augment={id} />
+                <span>
+                  <strong>{AUGMENT_NAMES[id]}{stacksWith(id) > 1 && <small>Stufe {stacksWith(id)}</small>}</strong>
+                  {augmentEffect(id, stacksWith(id))}
+                </span>
+              </button>
+            ))}
           </div>
           {picked === 'favorite' && (
             <div className="augment-stats" role="group" aria-label="Wert für deinen Stammplatz">

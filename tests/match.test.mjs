@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { AUGMENT_IDS, AUGMENT_MS, blanketReach, offerAugments, rulesFor, seededRandom, spreadPoints, valueBonus } from '../src/lib/augments.ts'
+import { AUGMENT_IDS, AUGMENT_MS, blanketReach, offerAugments, rulesFor, seededRandom, spreadPoints, STACKABLE, valueBonus } from '../src/lib/augments.ts'
 import { readRules } from '../src/lib/game-config.ts'
 import { AWAY_AUGMENT_MS } from '../src/lib/game-protocol.ts'
 import {
@@ -123,22 +123,24 @@ test('Special Actions: easier to unlock, down to a limit, and more Sperrmüll', 
   assert.deepEqual([state.specials.ready.b, state.specials.streaks.b.flip], [['shot'], 2])
 })
 
-test('offers leave out what would change nothing', () => {
-  const picked = [...many({ id: 'lightweight' }, 4), ...many({ id: 'blackfriday' }, 3)]
+test('only stackable augments are offered twice, and only up to 100 percent', () => {
+  const picked = [...AUGMENT_IDS.filter((id) => !STACKABLE.includes(id)).slice(0, 5).map((id) => ({ id }))]
+  assert.ok(Array.from({ length: 50 }, (_, run) => offerAugments([...picked, { id: 'xray' }], seededRandom(`${run}`))).some((offer) => offer.includes('xray')))
+  picked.push(...many({ id: 'xray' }, 5))
   for (let run = 0; run < 200; run += 1) {
     const offer = offerAugments(picked, seededRandom(`${run}`))
     assert.equal(new Set(offer).size, 3)
-    assert.ok(!offer.includes('lightweight') && !offer.includes('blackfriday'))
+    assert.ok(offer.every((id) => !picked.some((augment) => augment.id === id)))
   }
 })
 
-test('Röntgenblick and Seitenschläfer: ten percent each, only on the own turn, always the same for one round', () => {
+test('Röntgenblick and Seitenschläfer: twenty percent each, only on the own turn, always the same for one round', () => {
   const start = game({ a: cards(50, 60, 70), b: cards(40, 40, 40) })
   const hits = (augment, count, lucky) => Array.from({ length: 4_000 }, (_, round) => lucky({ ...own(start, { a: many(augment, count) }), round })).filter(Boolean).length / 4_000
   for (const [augment, lucky] of [['xray', (state) => seenCards(state, 'a')], ['sidesleeper', (state) => maySkip(state, 'a')]]) {
     assert.equal(hits(augment, 0, lucky), 0)
-    assert.ok(Math.abs(hits(augment, 1, lucky) - 0.1) < 0.02)
-    assert.ok(Math.abs(hits(augment, 3, lucky) - 0.3) < 0.03)
+    assert.ok(Math.abs(hits(augment, 1, lucky) - 0.2) < 0.02)
+    assert.ok(Math.abs(hits(augment, 3, lucky) - 0.6) < 0.03)
   }
   const sure = own(start, { a: [...many('xray', 10), ...many('sidesleeper', 10)], b: many('xray', 10) })
   assert.deepEqual(Object.keys(seenCards(sure, 'a')), ['b'])
@@ -266,6 +268,7 @@ test('server: only the lucky player sees the other card', () => {
   assert.deepEqual(Object.keys(privateView(lucky, active)).sort(), ['canSkip', 'hand', 'seen'])
   assert.deepEqual(Object.keys(privateView(lucky, other)), ['hand'])
   assert.ok(!JSON.stringify(publicRoom(lucky)).includes('stats'))
+  assert.deepEqual([publicRoom(lucky).game.seenBy, publicRoom(current).game.seenBy], [active, null], 'the others learn who sees their cards')
 })
 
 test('server: the host sets the rules in the lobby; they stay for the rematch', () => {

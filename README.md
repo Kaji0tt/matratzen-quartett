@@ -42,23 +42,25 @@ Alle Unterseiten haben einen einheitlichen, vollständig runden Zurückknopf im 
 
 **Match.** Die Gastgeber:in wählt in der Lobby Best of 3, 5 oder 7, 8, 12 oder 16 Stiche und höchstens 20, 30 oder 40 Runden je Spiel (`MatchRules` in `src/lib/game-config.ts`, Standard 7, 16 und 30, gespeichert in `game_rooms.settings`). So viele gewonnene Stiche, wie eingestellt sind, gewinnen ein Spiel, die Mehrheit der Spiele das Match. Hat vorher nur noch eine Person Karten, gewinnt sie das Spiel sofort. Ist das Rundenlimit erreicht, gewinnen die meisten Stiche, bei Gleichstand die meisten Karten. Länger als die gewählte Zahl an Spielen dauert ein Match auch zu dritt oder viert nicht; dann zählen erst die Siege, danach alle Stiche des Matches. Ein unentschiedenes Spiel bringt niemandem einen Sieg. Zwischen den Spielen bekommen alle ihre eigenen Karten neu gemischt, freigeschaltete Special Actions und Punkte aus Augments verfallen, und wer am schlechtesten abgeschnitten hat, beginnt. Ist nach einem Spiel nur noch eine Person da, gewinnt sie das Match. Karten gibt es einmal am Ende des Matches.
 
-**Augments** (`src/lib/augments.ts`, Texte in `augment-texts.ts`). Nach jedem Spiel wählen alle eines von drei zufälligen Augments (Phase `augment`, 45 Sekunden, sonst entscheidet der Zufall). Sie gelten für den Rest des Matches, sind für alle sichtbar und stapelbar:
+**Augments** (`src/lib/augments.ts`, Texte in `augment-texts.ts`). Nach jedem Spiel wählen alle eines von drei zufälligen Augments (Phase `augment`, 45 Sekunden, sonst entscheidet der Zufall). Sie gelten für den Rest des Matches, sind für alle sichtbar. Röntgenblick und Seitenschläfer lassen sich mehrfach wählen, ihre Chancen addieren sich (`STACKABLE`: 20, 40, 60 % …). Alle anderen gibt es je Person nur einmal pro Match, danach werden sie ihr nicht mehr angeboten:
 
 | Augment | Wirkung |
 |---|---|
 | Neu bezogen | Gewonnene Karten, auch aus dem Topf, bekommen 10 zufällig verteilte Punkte. |
 | Stammplatz | Ein Wert nach Wahl zählt immer +5. |
 | Letztes Laken | Mit höchstens 3 Karten zählen alle Werte +15. |
-| Röntgenblick | Wer dran ist, sieht mit 10 % Chance die Karten der anderen. |
-| Leichtgewicht | Matratze wenden zählt Niederlagen ab 5 Punkten weniger Abstand, mindestens 5. |
+| Röntgenblick | Wer dran ist, sieht mit 20 % Chance (`LUCK_CHANCE`) die Karten der anderen. |
+| Leichtgewicht | Matratze wenden zählt Niederlagen schon ab 20 statt 25 Punkten Abstand. |
 | Sperrmüll-Abo | Ein Sperrmüll mehr pro Spiel, mit +30. |
 | Memory-Schaum | Rettet der Schutzschild eine Karte, bekommt ihr gespielter Wert +10. |
-| Black Friday | Schöner Schuss braucht eine Niederlage weniger, mindestens 2. |
+| Black Friday | Schöner Schuss braucht eine Niederlage weniger. |
 | Bettwanzen | Karten, die einem jemand direkt abnimmt, verlieren 10 zufällig verteilte Punkte. |
-| Seitenschläfer | Wer dran ist, darf mit 10 % Chance die eigene Karte nach unten legen, einmal pro Zug. |
-| Decke klauen | Gleichstände und Niederlagen mit 1 Punkt Abstand werden gewonnen, jeder Stapel erhöht den Abstand um 1. |
+| Seitenschläfer | Wer dran ist, darf mit 20 % Chance die eigene Karte nach unten legen, einmal pro Zug. |
+| Decke klauen | Gleichstände und Niederlagen mit 1 Punkt Abstand werden gewonnen. |
 
 Die Augments stehen am Rand der Arena neben der Karte ihrer Person. Was eine Karte stärker oder schwächer macht, steht mit dem Symbol der Quelle auf der Karte und an jedem Wert (`src/lib/bonus-sources.ts`); nach der Ansage zeigt die Karte nur, was für diesen Wert zählt. Punkte je Karte liegen getrennt nach Quelle in `game_bonuses`.
+
+Löst Röntgenblick aus, erscheint zuerst groß die Ankündigung (`XrayShow`), dann drehen sich die Karten der anderen um und behalten einen türkisen Rand (`use-seen-cards.ts`). Zu zweit stehen ihre Werte direkt in den Wertezeilen, ab drei Personen zeigt sie ein Tipp auf die Karte. Die anderen lesen, wer gerade Röntgenblick hat (`seenBy`); welche Karten zu sehen sind, erfährt nur der Browser dieser Person.
 
 Der Zufall eines Matches kommt aus einem Startwert, der nur auf dem Server liegt (`seededRandom`). So liefert eine verspätete Anfrage immer dasselbe Ergebnis. Ein Match startet nur, wenn der startende Browser es kennt (`match` bei `start`); laufende Spiele enden nach den alten Regeln. Eine Migration ist nicht nötig, aber die Edge Function `game` muss neu bereitgestellt werden: Vorher läuft weiter ein einzelnes Spiel. Test: `node --test tests/match.test.mjs`.
 
@@ -97,7 +99,7 @@ Special Actions (`src/lib/specials.ts`, Texte in `special-texts.ts`) schaltet ma
 | All In | 3 Stiche hintereinander gewinnen | Der Stich zählt als zwei Stiche, und auch die nächste Karte aller Beteiligten steht auf dem Spiel. |
 | Schöner Schuss | 5 Stiche hintereinander verlieren | Alle Werte der eigenen Karte zählen doppelt. |
 
-Jeder hat höchstens eine Aktion jeder Art auf Vorrat und setzt pro Stich höchstens eine ein. Ein Gleichstand unterbricht Serien. Wer dran ist, spielt sie vor der Ansage. Danach haben die anderen fünf Sekunden zum Reagieren (Phase `reacting`, `REACT_MS`), aber nur, wenn jemand eine Aktion bereit hat. Bei Zeitablauf wird nie eine Aktion eingesetzt. Freigeschaltetes und eingesetzte Aktionen sind für alle sichtbar. Der Server gibt jeder Aktion ein eigenes Zeitfenster (`showAt`) und verlängert das Aufdecken entsprechend (`introMs`, `revealMs`), damit alle die Animationen vollständig sehen. Eine Partie hat nur dann Special Actions, wenn der startende Browser sie kennt (`specials` bei `start`); so bleiben alte Tabs und laufende Spiele heil. Eine Migration ist nicht nötig, aber die Edge Function `game` muss neu bereitgestellt werden: Vorher läuft das Spiel ohne Special Actions weiter. Test: `node --test tests/specials.test.mjs`.
+Jeder hat höchstens eine Aktion jeder Art auf Vorrat und setzt pro Stich höchstens eine ein. Ein Gleichstand unterbricht Serien. Wer dran ist, spielt sie vor der Ansage. Danach haben die anderen fünf Sekunden zum Reagieren (Phase `reacting`, `REACT_MS`), aber nur, wenn jemand eine Aktion bereit hat. Alle wählen verdeckt (`chosen`): Die anderen sehen nur, wer noch fehlt. Erst wenn alle gewählt haben oder die Zeit um ist, wird nacheinander gezeigt, wer was einsetzt. Bei Zeitablauf wird nie eine Aktion eingesetzt. Freigeschaltetes und die Aktion der Person, die ansagt, sind sofort für alle sichtbar. Der Server gibt jeder Aktion ein eigenes Zeitfenster (`showAt`) und verlängert das Aufdecken entsprechend (`introMs`, `revealMs`), damit alle die Animationen vollständig sehen. Eine Partie hat nur dann Special Actions, wenn der startende Browser sie kennt (`specials` bei `start`); so bleiben alte Tabs und laufende Spiele heil. Eine Migration ist nicht nötig, aber die Edge Function `game` muss neu bereitgestellt werden: Vorher läuft das Spiel ohne Special Actions weiter. Test: `node --test tests/specials.test.mjs`.
 
 Miniatur und Großansicht verwenden dieselbe `StreetCard`; `CardDetailModal` zeigt sie ohne zusätzlichen Rahmen im Viewport. Der Titel steht mittig über dem Foto. Das Foto behält immer das quadratische Format (1:1) des Zuschnitts, unabhängig von Beschreibung und Werteanzeige. Der Fundort liegt als lesbarer Stempel direkt auf dem Foto; in der Großansicht folgt darunter die Beschreibung. Im Fuß steht der Fotograf. Ein separater Matratzenzustand wird weder erfasst noch gespeichert oder angezeigt; der spielrelevante Zustand der einzelnen Besitzkopie bleibt bestehen. Die Migration `20261024093433_remove_mattress_condition.sql` entfernt das alte Feld aus Karten, Einreichungen und den zugehörigen Schreibfunktionen.
 

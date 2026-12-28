@@ -394,6 +394,8 @@
 .duel-card__face, .duel-card__back { box-sizing: border-box; padding: 4px; border-radius: 14px; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
 .duel-card__face { background: linear-gradient(135deg, var(--rarity), var(--deep) 40%, #16132a 65%, var(--rarity)); box-shadow: 0 14px 28px #000000a0, 0 0 20px color-mix(in srgb, var(--rarity) 33%, transparent); }
 .duel-card--win .duel-card__face { box-shadow: 0 0 0 3px var(--play-gold), 0 0 44px #ffb03b; }
+/* Röntgenblick: only the viewer sees this card. */
+.duel-card--seen .duel-card__face { background: #22d3ee; box-shadow: 0 0 0 3px #67e8f9, 0 0 30px #22d3eeaa; }
 .duel-card__inner { display: flex; flex-direction: column; height: 100%; overflow: hidden; border-radius: 10px; background: #0d1028; }
 .duel-card__name { display: grid; place-items: center; flex: 0 0 auto; height: 34px; padding: 0 5px; color: #fff4ff; font-size: clamp(11px, calc(var(--card-h) * .055), 12.5px); font-weight: 800; line-height: 1.2; text-align: center; overflow-wrap: anywhere; }
 .duel-card__name > span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
@@ -508,6 +510,7 @@
 .special--junk { --sp: #bef264; --sp-deep: #33520f; }
 .special--allin { --sp: #ffb04a; --sp-deep: #7a2e08; }
 .special--shot { --sp: #ff8296; --sp-deep: #7a0f2c; }
+.special--xray { --sp: #67e8f9; --sp-deep: #0b4a66; }
 .special-emblem { display: block; width: 100%; height: auto; overflow: visible; }
 
 .special-dock { position: relative; display: flex; gap: 6px; margin-bottom: 8px; }

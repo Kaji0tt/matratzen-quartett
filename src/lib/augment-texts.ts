@@ -67,8 +67,3 @@ export function groupAugments(augments: readonly PickedAugment[] | undefined): A
     return { id, stacks, effect: `Zählt immer mehr: ${parts.join(', ')}.` }
   })
 }
-
-/** What choosing it (again) changes. */
-export function offerEffect(id: AugmentId, owned: readonly PickedAugment[] | undefined): string {
-  return augmentEffect(id, id === 'favorite' ? 1 : stacksOf(owned, id) + 1)
-}

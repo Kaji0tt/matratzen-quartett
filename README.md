@@ -43,7 +43,7 @@ Alle Unterseiten haben einen einheitlichen, vollständig runden Zurückknopf im 
 
 **Abgeschaltet** sind Booster, Münzen, Recycling, Handel, Bot-Training, Rangliste und die Modi „Schnell“, „Sprint“ und „Handkarten“. Die Tabellen und ihre Daten bleiben erhalten; der Zugriff auf die Funktionen ist nur entzogen.
 
-Reihenfolge beim Bereitstellen: Migration `20261228015849_core_gameloop.sql`, Edge Function `game`, Frontend. Tests: `node --test tests/*.mjs`, SQL: `supabase/tests/game_rewards.sql` und `supabase/tests/player_decks.sql`.
+Reihenfolge beim Bereitstellen: Migration `20261228022459_winner_gets_three_cards.sql`, Edge Function `game`, Frontend. Tests: `node --test tests/*.mjs`, SQL: `supabase/tests/game_rewards.sql` und `supabase/tests/player_decks.sql`.
 
 Startseite, Einladung, Lobby, Spiel und Ergebnis liegen im Rahmen `PlayScreen` und kommen ohne Scrollen aus: Er ist genau `100dvh` hoch und folgt damit der ein- und ausfahrenden Adressleiste. Flexible Bereiche (Kartenfächer, Arena, Wertezeilen) wachsen und schrumpfen per CSS; passt der Inhalt trotzdem nicht, wird er bis auf 62 % verkleinert. Erst darunter, etwa auf einem Handy im Querformat, lässt er sich ohne sichtbaren Scrollbalken wischen.
 

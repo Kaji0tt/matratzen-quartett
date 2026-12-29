@@ -5,10 +5,11 @@ import type { Card } from '@/types'
 /** Owner of the cards that are opened without an account. */
 export const GUEST = 'guest'
 
-/** A card from a finished game. It already belongs to the player; opening it is only the show. */
+/** A card from a finished game or an exchange. It already belongs to the player; opening it is only the show. */
 export interface Unlock {
-  /** Game and position, as a win brings several cards. */
+  /** Source and position, as a win brings several cards. */
   id: string
+  /** Id of the game, or of the exchange. */
   gameId: string
   /** Account id or GUEST. */
   userId: string
@@ -22,7 +23,8 @@ interface UnlockState {
   /** The cards being opened right now. Survives a rematch that somebody else starts meanwhile. */
   showing: Unlock[] | null
   add: (gameId: string, userId: string, cards: Card[]) => void
-  show: (userId: string) => void
+  /** With gameId only the cards from there. */
+  show: (userId: string, gameId?: string) => void
   markOpened: (id: string) => void
   close: () => void
 }
@@ -42,8 +44,8 @@ export const useUnlockStore = create<UnlockState>()(
         const waiting = state.waiting.map((unlock) => unlock.gameId === gameId ? { ...unlock, userId } : unlock)
         return { waiting: [...waiting, ...fresh].slice(-100) }
       }),
-      show: (userId) => set((state) => {
-        const mine = state.waiting.filter((unlock) => unlock.userId === userId)
+      show: (userId, gameId) => set((state) => {
+        const mine = state.waiting.filter((unlock) => unlock.userId === userId && (!gameId || unlock.gameId === gameId))
         return mine.length > 0 ? { showing: mine } : state
       }),
       markOpened: (id) => set((state) => ({

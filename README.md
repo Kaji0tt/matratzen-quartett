@@ -66,7 +66,9 @@ Der Zufall eines Matches kommt aus einem Startwert, der nur auf dem Server liegt
 
 **Das Deck.** Alle spielen mit dem Standarddeck: den 12 ältesten freigegebenen gewöhnlichen Karten. Eigene Karten (0 bis 12) ersetzen darin die jeweils schwächsten Standardkarten. Bearbeitet wird es per Tipp auf das Deck in der Lobby oder über die Sammlung (`/decks`); jede Änderung speichert sofort über `save_deck`. Zu dritt spielen 8 Karten je Person, zu viert 6, die eigenen zuerst. Die gemeinsamen Regeln stehen in `src/lib/deck.ts`, ausgeteilt wird in `dealHands`; `private.standard_deck` in der Datenbank muss dieselbe Auswahl treffen.
 
-**Abgeschaltet** sind Booster, Münzen, Recycling, Handel, Bot-Training, Rangliste und die Modi „Schnell“, „Sprint“ und „Handkarten“. Die Tabellen und ihre Daten bleiben erhalten; der Zugriff auf die Funktionen ist nur entzogen.
+**Fünf gegen eine.** Unter `/exchange` (erreichbar über die Sammlung) tauschen Angemeldete fünf beliebige eigene Exemplare, auch gemischter Seltenheit, gegen eine neue Karte. Gezogen wird sie in der Datenbank wie nach einer Partie (`exchange_cards` ruft `private.grant_match_card` auf) und dann im `UnlockOverlay` aufgedeckt. Editor- und Creator-Exemplare sind ausgenommen; das letzte Exemplar eines Motivs darf weg, die Oberfläche warnt aber vorher. Wiederholte Anfragen liefern dieselbe Karte (`card_exchanges`). Reihenfolge beim Bereitstellen: Migration `20261229005000_exchange_cards.sql`, dann Frontend. Tests: `node --test tests/exchange.test.mjs`, SQL: `supabase/tests/exchange_cards.sql`.
+
+**Abgeschaltet** sind Booster, Münzen, Recycling gegen Münzen, Handel, Bot-Training, Rangliste und die Modi „Schnell“, „Sprint“ und „Handkarten“. Die Tabellen und ihre Daten bleiben erhalten; der Zugriff auf die Funktionen ist nur entzogen.
 
 Reihenfolge beim Bereitstellen: Migration `20261228022459_winner_gets_three_cards.sql`, Edge Function `game`, Frontend. Tests: `node --test tests/*.mjs`, SQL: `supabase/tests/game_rewards.sql` und `supabase/tests/player_decks.sql`.
 

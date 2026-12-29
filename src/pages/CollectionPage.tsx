@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, Layers, Search, SlidersHorizontal, X } from 'lucide-react'
+import { ArrowLeft, Layers, Repeat, Search, SlidersHorizontal, X } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { StreetCard } from '@/components/cards/StreetCard'
@@ -98,6 +98,11 @@ export function CollectionPage() {
         </Link>
       </section>
       <UnlockButton />
+      {user && (
+        <Link to="/exchange" className="street-secondary collection-exchange">
+          <Repeat aria-hidden="true" />5 Karten gegen 1 neue tauschen
+        </Link>
+      )}
       {!user && ownedCounts.size > 0 && (
         <p className="deck-hint collection-guest-hint">
           Deine Karten sind nur in diesem Browser gespeichert. <Link to="/auth/register">Konto erstellen</Link>, um sie dauerhaft zu behalten.

@@ -8,6 +8,7 @@ import { NewPasswordPage, PasswordResetPage } from '@/pages/PasswordPages'
 import { openedFromRecoveryLink } from '@/lib/supabase'
 import { CollectionPage } from '@/pages/CollectionPage'
 import { DecksPage } from '@/pages/DecksPage'
+import { ExchangePage } from '@/pages/ExchangePage'
 import { ProfilePage } from '@/pages/ProfilePage'
 import { NotificationsPage } from '@/pages/NotificationsPage'
 import { AdminPage } from '@/pages/AdminPage'
@@ -53,6 +54,7 @@ function AppRoutes() {
         </Route>
         <Route path="/collection" element={<CollectionPage />} />
         <Route path="/decks" element={<DecksPage />} />
+        <Route path="/exchange" element={<ExchangePage />} />
         <Route path="/profile" element={<ProfilePage />} />
         <Route path="/notifications" element={<NotificationsPage />} />
         <Route path="/admin" element={<AdminPage />} />

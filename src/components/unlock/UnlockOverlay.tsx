@@ -8,7 +8,7 @@ import { useDeck } from '@/hooks/use-deck'
 import { DECK_SIZE } from '@/lib/game-config'
 import { GUEST, useUnlockStore, type Unlock } from '@/store/unlock-store'
 
-/** Opens the cards of finished games, one after the other. Lives above all pages. */
+/** Opens the cards of finished games and exchanges, one after the other. Lives above all pages. */
 export function UnlockOverlay() {
   const showing = useUnlockStore((state) => state.showing)
   const closeShow = useUnlockStore((state) => state.close)

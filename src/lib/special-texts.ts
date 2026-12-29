@@ -26,7 +26,7 @@ export function specialTag(special: SpecialId, { junk, junkUsed }: SpecialRules)
 
 export function specialEffect(special: SpecialId, { junk, junkUsed }: SpecialRules): string {
   switch (special) {
-    case 'shield': return 'Verlierst du den Stich, behältst du deine Karte. Warst du dran, bleibst du am Zug.'
+    case 'shield': return 'Verlierst du, behältst du deine Karte, und der Sieg über dich bringt keinen Stich. Warst du dran, bleibst du am Zug.'
     case 'flip': return 'In diesem Stich gewinnt der niedrigste Wert.'
     case 'junk': return junkBonus(junkUsed, junk) > 0
       ? `Ein Wert deiner Karte bekommt +${junkBonus(junkUsed, junk)}.`

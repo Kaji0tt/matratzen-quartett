@@ -50,6 +50,8 @@ export interface TrickResult {
   /** Everything below is missing in tricks played before Special Actions existed. */
   /** Cards the winner took from others or the pot. */
   gained?: number
+  /** What the trick added to the winner's score: 0 when every loser was shielded. */
+  points?: number
   /** Special Actions played in this trick. */
   specials?: PlayedSpecial[]
   unlocked?: UnlockedSpecial[]
@@ -416,6 +418,7 @@ function settleTrick(state: QuartettState, stat: StatKey, autoPicked: boolean, n
   let pot = [...state.pot]
   let wonCards = 0
   let gained = 0
+  let points = 0
   const tricks = { ...state.tricks }
   if (winnerId) {
     // Winner's own card first, so the order in their pile stays readable.
@@ -437,7 +440,10 @@ function settleTrick(state: QuartettState, stat: StatKey, autoPicked: boolean, n
       }
     }
     piles[winnerId].push(...loot)
-    tricks[winnerId] += allIn ? ALL_IN_TRICKS : 1
+    // A shield also denies the trick, unless someone without one was beaten as well.
+    const beaten = contenders.some((id) => id !== winnerId && !isShielded(active, id))
+    points = !beaten ? 0 : allIn ? ALL_IN_TRICKS : 1
+    tricks[winnerId] += points
     pot = []
   } else {
     pot.push(...contenders.flatMap((id) => stakes[id]))
@@ -463,7 +469,7 @@ function settleTrick(state: QuartettState, stat: StatKey, autoPicked: boolean, n
     specials,
     lastTrick: {
       round: state.round, stat, chooserId: state.activeId, plays, winnerId, wonCards, autoPicked,
-      gained, specials: active, unlocked, introMs, revealMs, ...(effects.length > 0 ? { augments: effects } : {}),
+      gained, points, specials: active, unlocked, introMs, revealMs, ...(effects.length > 0 ? { augments: effects } : {}),
       before: {
         counts: Object.fromEntries(state.seats.map((id) => [id, state.piles[id].length])),
         tricks: state.tricks, pot: state.pot.length,

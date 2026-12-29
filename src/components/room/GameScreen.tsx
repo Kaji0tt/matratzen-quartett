@@ -285,16 +285,20 @@ export function GameScreen({ room, onLeave }: { room: Room; onLeave: () => void 
     }
     if (trick) {
       const gained = cardCount(trick.gained ?? trick.wonCards - 1)
-      const saved = trick.winnerId !== me && playedBy(me)?.special === 'shield' ? 'Dein Schild hat deine Karte gerettet. ' : ''
-      if (!saved && trick.winnerId && trick.winnerId !== me && trick.winnerId === game.activeId && !lastTrick) {
+      const saved = trick.winnerId !== me && playedBy(me)?.special === 'shield' ? 'Dein Schild hat deine Karte gerettet.' : ''
+      const denied = trick.winnerId !== null && trick.points === 0
+      if (!saved && !denied && trick.winnerId && trick.winnerId !== me && trick.winnerId === game.activeId && !lastTrick) {
         return `${name(game, trick.winnerId)} bekommt ${gained} und wählt als Nächstes.`
       }
-      const doubled = trick.winnerId && isAllIn(played) ? ` Zählt als ${ALL_IN_TRICKS} Stiche.` : ''
+      const counts = !denied && trick.winnerId && isAllIn(played) ? ` Zählt als ${ALL_IN_TRICKS} Stiche.` : ''
       const result = trick.winnerId === null ? 'Alle gespielten Karten wandern in den Topf.'
         : trick.winnerId === me ? `+${gained} für dich.` : `${name(game, trick.winnerId)} bekommt ${gained}.`
+      const winner = trick.winnerId === me ? 'dich' : name(game, trick.winnerId ?? '')
+      const held = saved ? `Dein Schild hält: Karte gerettet, kein Stich für ${winner}.`
+        : trick.gained ? `+${gained} für ${winner}, aber kein Stich.` : `Der Schild hält: kein Stich für ${winner}.`
       const next = lastTrick ? 'Das war der letzte Stich!'
         : game.activeId === me ? 'Du wählst als Nächstes.' : `${name(game, game.activeId)} wählt als Nächstes.`
-      return `${saved || result}${doubled} ${next}`
+      return `${denied ? held : saved || result}${counts} ${next}`
     }
     const watchers = (game.watchers ?? []).filter((id) => id !== me).map((id) => name(game, id))
     const watched = watchers.length > 0 && `${watchers.join(' und ')} ${watchers.length > 1 ? 'haben' : 'hat'} Röntgenblick und ${watchers.length > 1 ? 'sehen' : 'sieht'} ${seated ? 'deine Karte' : 'die Karten'}`
@@ -321,7 +325,7 @@ export function GameScreen({ room, onLeave }: { room: Room; onLeave: () => void 
     </div>
   )
 
-  const verdict = !trick ? '' : trick.winnerId === null ? 'Gleichstand!' : trick.winnerId === me ? 'Dein Stich!' : `${name(game, trick.winnerId)} sticht!`
+  const verdict = !trick ? '' : trick.winnerId === null ? 'Gleichstand!' : trick.points === 0 ? 'Schild hält!' : trick.winnerId === me ? 'Dein Stich!' : `${name(game, trick.winnerId)} sticht!`
   const banner = trick && (decided
     ? (
       <h2

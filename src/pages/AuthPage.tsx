@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
-import { Mail, Lock, User, Loader2, MailCheck, ArrowRight } from 'lucide-react'
+import { Mail, Lock, User, Loader2, ArrowRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -16,29 +16,14 @@ export function AuthPage({ mode = 'login' }: { mode?: 'login' | 'register' }) {
   const [passwordConfirmation, setPasswordConfirmation] = useState('')
   const [username, setUsername] = useState('')
   const [isLoading, setIsLoading] = useState(false)
-  const [confirmationEmail, setConfirmationEmail] = useState<string | null>(null)
-  const [resendCooldown, setResendCooldown] = useState(0)
-  const [resendAvailableAt, setResendAvailableAt] = useState(0)
   const [errorMessage, setErrorMessage] = useState<string | null>(() => {
     const params = new URLSearchParams(window.location.hash.slice(1))
     const search = new URLSearchParams(window.location.search)
     const description = params.get('error_description') ?? search.get('error_description')
     const code = params.get('error_code') ?? search.get('error_code')
-    return description || code ? getAuthErrorMessage(Object.assign(new Error(description ?? 'Bestätigung fehlgeschlagen.'), { code })) : null
+    return description || code ? getAuthErrorMessage(Object.assign(new Error(description ?? 'Anmeldung fehlgeschlagen.'), { code })) : null
   })
   const { user, isLoading: isAuthLoading } = useAuthStore()
-  const emailRedirectTo = `${window.location.origin}/auth`
-
-  useEffect(() => {
-    const updateCooldown = () => setResendCooldown(Math.max(0, Math.ceil((resendAvailableAt - Date.now()) / 1000)))
-    updateCooldown()
-    if (resendAvailableAt <= Date.now()) return
-    const timer = window.setInterval(() => {
-      updateCooldown()
-      if (Date.now() >= resendAvailableAt) window.clearInterval(timer)
-    }, 1000)
-    return () => window.clearInterval(timer)
-  }, [resendAvailableAt])
 
   if (user && !isAuthLoading) return <Navigate to="/" replace />
 
@@ -58,30 +43,18 @@ export function AuthPage({ mode = 'login' }: { mode?: 'login' | 'register' }) {
 
     try {
       if (mode === 'register') {
-        const normalizedEmail = email.trim()
         const { data, error } = await supabase.auth.signUp({
-          email: normalizedEmail,
+          email: email.trim(),
           password,
-          options: {
-            data: { username: username.trim() },
-            emailRedirectTo,
-          },
+          options: { data: { username: username.trim() } },
         })
         if (error) throw error
-        setPassword('')
-        setPasswordConfirmation('')
-        if (data.session) {
-          toast({ title: 'Willkommen! Dein Account wurde erstellt.' })
-        } else {
-          setConfirmationEmail(normalizedEmail)
-          setResendAvailableAt(Date.now() + 60_000)
-        }
+        // Only without a session if "Confirm email" is switched on in the Supabase project.
+        if (!data.session) throw new Error('Die Registrierung ist gerade nicht möglich. Bitte versuche es später erneut.')
+        toast({ title: 'Willkommen! Dein Account wurde erstellt.' })
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
-        if (error) {
-          if (error.code === 'email_not_confirmed') setConfirmationEmail(email.trim())
-          throw error
-        }
+        if (error) throw error
         toast({ title: 'Willkommen zurück!', variant: 'default' })
       }
     } catch (err) {
@@ -91,151 +64,101 @@ export function AuthPage({ mode = 'login' }: { mode?: 'login' | 'register' }) {
     }
   }
 
-  const handleResend = async () => {
-    if (!confirmationEmail || isLoading || Date.now() < resendAvailableAt) return
-    setErrorMessage(null)
-    setIsLoading(true)
-    setResendAvailableAt(Date.now() + 60_000)
-    try {
-      const { error } = await supabase.auth.resend({
-        type: 'signup',
-        email: confirmationEmail,
-        options: { emailRedirectTo },
-      })
-      if (error) throw error
-      toast({ title: 'Bestätigung angefordert', description: 'Bitte prüfe dein Postfach und deinen Spam-Ordner.' })
-    } catch (err) {
-      setErrorMessage(getAuthErrorMessage(err))
-    } finally {
-      setIsLoading(false)
-    }
-  }
-
   return (
     <AuthDialog
-      title={confirmationEmail ? 'E-Mail bestätigen' : mode === 'login' ? 'Anmelden' : 'Registrieren'}
-      description={confirmationEmail
-        ? 'Nur noch ein Schritt bis zu deinem Account.'
-        : mode === 'login'
-          ? 'Deine Sammlung wartet auf dich.'
-          : 'Dein Fund. Deine Karten. Dein Quartett.'}
+      title={mode === 'login' ? 'Anmelden' : 'Registrieren'}
+      description={mode === 'login' ? 'Deine Sammlung wartet auf dich.' : 'Dein Fund. Deine Karten. Dein Quartett.'}
       error={errorMessage}
     >
-      {confirmationEmail ? (
-        <div className="space-y-4">
-          <div className="auth-dialog__confirmation space-y-4" role="status">
-            <MailCheck aria-hidden="true" className="h-10 w-10 text-cyan-300" />
-            <p className="text-sm">
-              Wenn die Adresse noch nicht registriert ist, erhältst du eine Bestätigungsmail an{' '}
-              <strong className="break-all">{confirmationEmail}</strong>.
-              Öffne den Link in der E-Mail, um deinen Account zu aktivieren.
-            </p>
-            <p className="text-sm text-muted-foreground">
-              Prüfe auch deinen Spam-Ordner. Bereits bestätigt? Melde dich mit deinem Passwort an.
-            </p>
-          </div>
-          <div className="flex flex-col gap-3">
-            <Button type="button" variant="outline" className="auth-dialog__submit" onClick={handleResend} disabled={isLoading || resendCooldown > 0}>
-              {isLoading && <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" />}
-              {resendCooldown > 0 ? `Erneut senden in ${resendCooldown} s` : 'Bestätigungsmail erneut senden'}
-            </Button>
-            <Button type="button" variant="ghost" onClick={() => { setConfirmationEmail(null); setErrorMessage(null) }} disabled={isLoading}>
-              Zurück zum Formular
-            </Button>
-            {mode === 'register' && <Link to="/auth" className="auth-dialog__link">Zur Anmeldung</Link>}
-          </div>
-        </div>
-      ) : (
-        <form onSubmit={handleSubmit} aria-busy={isLoading || isAuthLoading}>
-          <fieldset disabled={isLoading || isAuthLoading} className="space-y-4">
-            {mode === 'register' && (
-              <div className="space-y-2">
-                <Label htmlFor="username">Benutzername</Label>
-                <div className="relative">
-                  <User aria-hidden="true" className="auth-dialog__input-icon" />
-                  <Input
-                    id="username"
-                    autoComplete="username"
-                    placeholder="MatratzenKönig"
-                    value={username}
-                    onChange={(e) => setUsername(e.target.value)}
-                    className="auth-dialog__input"
-                    required
-                    minLength={3}
-                    maxLength={20}
-                  />
-                </div>
-              </div>
-            )}
+      <form onSubmit={handleSubmit} aria-busy={isLoading || isAuthLoading}>
+        <fieldset disabled={isLoading || isAuthLoading} className="space-y-4">
+          {mode === 'register' && (
             <div className="space-y-2">
-              <Label htmlFor="email">E-Mail</Label>
+              <Label htmlFor="username">Benutzername</Label>
               <div className="relative">
-                <Mail aria-hidden="true" className="auth-dialog__input-icon" />
+                <User aria-hidden="true" className="auth-dialog__input-icon" />
                 <Input
-                  id="email"
-                  type="email"
-                  autoComplete="email"
-                  placeholder="du@beispiel.de"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  id="username"
+                  autoComplete="username"
+                  placeholder="MatratzenKönig"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
                   className="auth-dialog__input"
                   required
-                  aria-describedby={mode === 'register' ? 'email-hint' : undefined}
+                  minLength={3}
+                  maxLength={20}
                 />
               </div>
-              {mode === 'register' && <p id="email-hint" className="text-xs text-muted-foreground">Nur dafür da, dein Passwort zurückzusetzen, falls du es vergisst.</p>}
             </div>
+          )}
+          <div className="space-y-2">
+            <Label htmlFor="email">E-Mail</Label>
+            <div className="relative">
+              <Mail aria-hidden="true" className="auth-dialog__input-icon" />
+              <Input
+                id="email"
+                type="email"
+                autoComplete="email"
+                placeholder="du@beispiel.de"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="auth-dialog__input"
+                required
+                aria-describedby={mode === 'register' ? 'email-hint' : undefined}
+              />
+            </div>
+            {mode === 'register' && <p id="email-hint" className="text-xs text-muted-foreground">Nur dafür da, dein Passwort zurückzusetzen, falls du es vergisst.</p>}
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="password">Passwort</Label>
+            <div className="relative">
+              <Lock aria-hidden="true" className="auth-dialog__input-icon" />
+              <Input
+                id="password"
+                type="password"
+                autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
+                placeholder="Dein Passwort"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="auth-dialog__input"
+                required
+                minLength={6}
+                aria-describedby={mode === 'register' ? 'password-hint' : undefined}
+              />
+            </div>
+          </div>
+          {mode === 'register' && (
             <div className="space-y-2">
-              <Label htmlFor="password">Passwort</Label>
+              <Label htmlFor="password-confirmation">Passwort wiederholen</Label>
               <div className="relative">
                 <Lock aria-hidden="true" className="auth-dialog__input-icon" />
                 <Input
-                  id="password"
+                  id="password-confirmation"
                   type="password"
-                  autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
-                  placeholder="Dein Passwort"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  autoComplete="new-password"
+                  placeholder="Noch einmal dein Passwort"
+                  value={passwordConfirmation}
+                  onChange={(e) => setPasswordConfirmation(e.target.value)}
                   className="auth-dialog__input"
                   required
                   minLength={6}
-                  aria-describedby={mode === 'register' ? 'password-hint' : undefined}
+                  aria-describedby="password-hint"
                 />
               </div>
+              <p id="password-hint" className="text-xs text-muted-foreground">Mindestens 6 Zeichen. Verwende am besten ein langes, einzigartiges Passwort.</p>
             </div>
-            {mode === 'register' && (
-              <div className="space-y-2">
-                <Label htmlFor="password-confirmation">Passwort bestätigen</Label>
-                <div className="relative">
-                  <Lock aria-hidden="true" className="auth-dialog__input-icon" />
-                  <Input
-                    id="password-confirmation"
-                    type="password"
-                    autoComplete="new-password"
-                    placeholder="Noch einmal dein Passwort"
-                    value={passwordConfirmation}
-                    onChange={(e) => setPasswordConfirmation(e.target.value)}
-                    className="auth-dialog__input"
-                    required
-                    minLength={6}
-                    aria-describedby="password-hint"
-                  />
-                </div>
-                <p id="password-hint" className="text-xs text-muted-foreground">Mindestens 6 Zeichen. Verwende am besten ein langes, einzigartiges Passwort.</p>
-              </div>
-            )}
-            <Button type="submit" variant="outline" className="auth-dialog__submit" disabled={isLoading || isAuthLoading}>
-              {(isLoading || isAuthLoading) && <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" />}
-              {mode === 'login' ? 'Anmelden' : 'Account erstellen'}
-              {!isLoading && !isAuthLoading && <ArrowRight aria-hidden="true" />}
-            </Button>
-          </fieldset>
-          {mode === 'login' && <Link to="/auth/reset" className="auth-dialog__link">Passwort vergessen?</Link>}
-          <Link to={mode === 'login' ? '/auth/register' : '/auth'} className="auth-dialog__link">
-            {mode === 'login' ? 'Noch kein Account? Jetzt registrieren' : 'Bereits registriert? Anmelden'}
-          </Link>
-        </form>
-      )}
+          )}
+          <Button type="submit" variant="outline" className="auth-dialog__submit" disabled={isLoading || isAuthLoading}>
+            {(isLoading || isAuthLoading) && <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" />}
+            {mode === 'login' ? 'Anmelden' : 'Account erstellen'}
+            {!isLoading && !isAuthLoading && <ArrowRight aria-hidden="true" />}
+          </Button>
+        </fieldset>
+        {mode === 'login' && <Link to="/auth/reset" className="auth-dialog__link">Passwort vergessen?</Link>}
+        <Link to={mode === 'login' ? '/auth/register' : '/auth'} className="auth-dialog__link">
+          {mode === 'login' ? 'Noch kein Account? Jetzt registrieren' : 'Bereits registriert? Anmelden'}
+        </Link>
+      </form>
     </AuthDialog>
   )
 }

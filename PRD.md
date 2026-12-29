@@ -188,7 +188,7 @@ App
 ### Flow 1: Neuer User
 1. Landing Page → "Jetzt starten" → `/auth`
 2. Registrierung (Username, E-Mail, Passwort)
-3. E-Mail-Bestätigung
+3. Sofort angemeldet, ohne E-Mail-Bestätigung
 4. Weiterleitung Home → 500 Startmünzen erhalten
 5. Tutorial: Ersten Booster öffnen
 
@@ -382,7 +382,7 @@ R_A_new = R_A + K × (S_A - E_A)
 
 ### Authentifizierung
 - Supabase Auth (JWT-basiert)
-- E-Mail-Bestätigung Pflicht
+- Keine E-Mail-Bestätigung; die Adresse dient nur zum Zurücksetzen des Passworts
 - Passwort-Mindestlänge: 8 Zeichen
 - Auto-Refresh Tokens
 

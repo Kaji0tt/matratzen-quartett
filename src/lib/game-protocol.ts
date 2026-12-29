@@ -104,8 +104,6 @@ export interface PublicGame {
   match?: PublicMatch | null
   /** Seitenschläfer: who put a card back in this round. */
   skippers?: string[]
-  /** Röntgenblick: everyone who sees the others' cards in this round. */
-  watchers?: string[]
 }
 
 /** Score, augments and offers of a match are public. */

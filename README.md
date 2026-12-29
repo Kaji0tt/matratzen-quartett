@@ -60,7 +60,7 @@ Alle Unterseiten haben einen einheitlichen, vollständig runden Zurückknopf im 
 
 Die Augments stehen am Rand der Arena neben der Karte ihrer Person. Was eine Karte stärker oder schwächer macht, steht mit dem Symbol der Quelle auf der Karte und an jedem Wert (`src/lib/bonus-sources.ts`); nach der Ansage zeigt die Karte nur, was für diesen Wert zählt. Punkte je Karte liegen getrennt nach Quelle in `game_bonuses`.
 
-Löst Röntgenblick aus, erscheint zuerst groß die Ankündigung (`XrayShow`), dann drehen sich die Karten der anderen um und behalten einen türkisen Rand (`use-seen-cards.ts`). Zu zweit stehen ihre Werte direkt in den Wertezeilen, ab drei Personen zeigt sie ein Tipp auf die Karte. Die anderen lesen, wer gerade Röntgenblick hat (`watchers`); welche Karten zu sehen sind, erfährt nur der Browser dieser Person.
+Löst Röntgenblick aus, erscheint zuerst groß die Ankündigung (`XrayShow`), dann drehen sich die Karten der anderen um und behalten einen türkisen Rand (`use-seen-cards.ts`). Zu zweit stehen ihre Werte direkt in den Wertezeilen, ab drei Personen zeigt sie ein Tipp auf die Karte. Die anderen erfahren davon nichts, auch nicht aus den Raumdaten; welche Karten zu sehen sind, erfährt nur der Browser dieser Person.
 
 Der Zufall eines Matches kommt aus einem Startwert, der nur auf dem Server liegt (`seededRandom`). So liefert eine verspätete Anfrage immer dasselbe Ergebnis. Ein Match startet nur, wenn der startende Browser es kennt (`match` bei `start`); laufende Spiele enden nach den alten Regeln. Eine Migration ist nicht nötig, aber die Edge Function `game` muss neu bereitgestellt werden: Vorher läuft weiter ein einzelnes Spiel. Test: `node --test tests/match.test.mjs`.
 
@@ -93,7 +93,7 @@ Special Actions (`src/lib/specials.ts`, Texte in `special-texts.ts`) schaltet ma
 
 | Aktion | Freischalten | Wirkung im laufenden Stich |
 |---|---|---|
-| Schutzschild | Selbst 3-mal hintereinander denselben Wert ansagen; Ansagen der anderen dazwischen stören nicht | Bei einer Niederlage bleibt die gespielte Karte. Wer den Wert ansagt und dabei den Schutzschild einsetzt, bleibt auch nach einer Niederlage am Zug. |
+| Schutzschild | Selbst 3-mal hintereinander denselben Wert ansagen; Ansagen der anderen dazwischen stören nicht | Bei einer Niederlage bleibt die gespielte Karte, und der Stich zählt für den Gewinner nicht, auch nicht mit All In. Wurde zu dritt oder viert auch jemand ohne Schutzschild geschlagen, zählt er normal. Wer den Wert ansagt und dabei den Schutzschild einsetzt, bleibt auch nach einer Niederlage am Zug. |
 | Matratze wenden | 3 Stiche mit mindestens 25 Punkten Abstand zum Gewinnerwert verlieren, nicht zwingend hintereinander (`WIDE_GAP`) | Der niedrigste Wert gewinnt; zweimal Wenden hebt sich auf. |
 | Sperrmüll | 3 Stiche hintereinander verlieren | Ein Wert +30. Der zweite eigene Sperrmüll des Spiels bringt +20, der dritte +10; danach ist er für diese Person verbraucht (`JUNK_BONUS`). Die Zahl am Symbol zeigt, wie viele noch übrig sind. |
 | All In | 3 Stiche hintereinander gewinnen | Der Stich zählt als zwei Stiche, und auch die nächste Karte aller Beteiligten steht auf dem Spiel. |

@@ -77,6 +77,18 @@ test('shield: whoever chose the value stays on turn after losing; as a reaction 
   assert.equal(next(playSpecial(playTrick(start, 'a', 'komfort'), 'c', 'shield')), 'b')
 })
 
+test('shield: the winner gets no trick, unless someone without a shield lost as well', () => {
+  const duel = give(game({ a: cards(90, 90, 90), b: cards(10, 10, 10) }), { a: ['allin'], b: ['shield'] })
+  const held = playSpecial(playTrick(duel, 'a', 'komfort'), 'b', 'shield')
+  assert.deepEqual([held.lastTrick.winnerId, held.lastTrick.points, held.tricks.a], ['a', 0, 0])
+  const allIn = playSpecial(playTrick(playSpecial(duel, 'a', 'allin'), 'a', 'komfort'), 'b', 'shield')
+  assert.deepEqual([allIn.lastTrick.points, allIn.tricks.a], [0, 0])
+  const open = autoPlay(playTrick(duel, 'a', 'komfort'))
+  assert.deepEqual([open.lastTrick.points, open.tricks.a], [1, 1])
+  const three = give(game({ a: cards(90, 90), b: cards(10, 10), c: cards(20, 20) }), { b: ['shield'] })
+  assert.equal(playSpecial(playTrick(three, 'a', 'komfort'), 'b', 'shield').tricks.a, 1)
+})
+
 test('shield on the last card prevents being knocked out', () => {
   let state = give(game({ a: cards(10, 10), b: cards(90, 90) }), { a: ['shield'] })
   state = { ...state, piles: { a: state.piles.a.slice(0, 1), b: [...state.piles.b, state.piles.a[1]] } }

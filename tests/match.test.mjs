@@ -271,7 +271,7 @@ test('server: only the lucky player sees the other card', () => {
   assert.deepEqual(Object.keys(privateView(lucky, active)).sort(), ['canSkip', 'hand', 'seen'])
   assert.deepEqual(Object.keys(privateView(lucky, other)), ['hand'])
   assert.ok(!JSON.stringify(publicRoom(lucky)).includes('stats'))
-  assert.deepEqual([publicRoom(lucky).game.watchers, publicRoom(current).game.watchers], [[active], []], 'the others learn who sees their cards')
+  assert.ok(!('watchers' in publicRoom(lucky).game), 'the others do not learn who sees their cards')
 })
 
 test('server: the host sets the rules in the lobby; they stay for the rematch', () => {

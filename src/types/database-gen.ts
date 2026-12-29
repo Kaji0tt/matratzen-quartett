@@ -1372,6 +1372,10 @@ export type Database = {
         Args: { p_coins?: number; p_copy_id: string; p_offered: string[] }
         Returns: string
       }
+      exchange_cards: {
+        Args: { p_copy_ids: string[]; p_request_id: string }
+        Returns: Json
+      }
       recycle_cards: {
         Args: { p_copy_ids: string[]; p_request_id: string }
         Returns: Json

@@ -992,3 +992,17 @@ button.deck-button:disabled, .street-screen button.deck-button:disabled { opacit
 @media (prefers-reduced-motion: reduce) {
   .deck-slot--own, .deck-panel--spare .deck-panel__card--add { animation: none; }
 }
+
+/* Five cards for a new one */
+.collection-exchange { width: 100%; margin-bottom: 18px; }
+.exchange-tools { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 14px; }
+.deck-screen .exchange-tools .deck-hint { margin: 0; }
+.exchange-tools .street-secondary { flex: none; }
+.exchange-tools .street-secondary:disabled { opacity: .5; }
+.deck-screen .exchange-note { margin-top: 14px; }
+.deck-card__tag--spare { color: #8ff4ff; }
+.exchange-confirm { max-width: min(420px, calc(100% - 32px)); max-height: calc(100dvh - 32px); overflow-y: auto; border: 1px solid #ac7de680; border-radius: 20px; background: #171331; color: #f5f3ff; }
+.exchange-confirm ul { display: grid; gap: 6px; font-size: 14px; }
+.exchange-confirm li { display: flex; justify-content: space-between; gap: 12px; }
+.exchange-confirm li span { color: #b9c9d9; white-space: nowrap; }
+.exchange-confirm__warning { padding: 10px 12px; border: 1px solid #ffcf7066; border-radius: 12px; background: #ffcf7014; color: #ffe08a; font-size: 13px; line-height: 1.5; }

@@ -223,7 +223,6 @@ export function publicGame(game: QuartettState, players: PlayerEntry[]): PublicG
     } : null,
     match: game.match ? publicMatch(game.match) : null,
     skippers: skippers(game),
-    watchers: game.seats.filter((id) => seenCards(game, id)),
   }
 }
 

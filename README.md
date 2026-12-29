@@ -60,7 +60,7 @@ Alle Unterseiten haben einen einheitlichen, vollständig runden Zurückknopf im 
 
 Die Augments stehen am Rand der Arena neben der Karte ihrer Person. Was eine Karte stärker oder schwächer macht, steht mit dem Symbol der Quelle auf der Karte und an jedem Wert (`src/lib/bonus-sources.ts`); nach der Ansage zeigt die Karte nur, was für diesen Wert zählt. Punkte je Karte liegen getrennt nach Quelle in `game_bonuses`.
 
-Löst Röntgenblick aus, erscheint zuerst groß die Ankündigung (`XrayShow`), dann drehen sich die Karten der anderen um und behalten einen türkisen Rand (`use-seen-cards.ts`). Zu zweit stehen ihre Werte direkt in den Wertezeilen, ab drei Personen zeigt sie ein Tipp auf die Karte. Die anderen lesen, wer gerade Röntgenblick hat (`watchers`); welche Karten zu sehen sind, erfährt nur der Browser dieser Person.
+Löst Röntgenblick aus, erscheint zuerst groß die Ankündigung (`XrayShow`), dann drehen sich die Karten der anderen um und behalten einen türkisen Rand (`use-seen-cards.ts`). Zu zweit stehen ihre Werte direkt in den Wertezeilen, ab drei Personen zeigt sie ein Tipp auf die Karte. Die anderen erfahren davon nichts, auch nicht aus den Raumdaten; welche Karten zu sehen sind, erfährt nur der Browser dieser Person.
 
 Der Zufall eines Matches kommt aus einem Startwert, der nur auf dem Server liegt (`seededRandom`). So liefert eine verspätete Anfrage immer dasselbe Ergebnis. Ein Match startet nur, wenn der startende Browser es kennt (`match` bei `start`); laufende Spiele enden nach den alten Regeln. Eine Migration ist nicht nötig, aber die Edge Function `game` muss neu bereitgestellt werden: Vorher läuft weiter ein einzelnes Spiel. Test: `node --test tests/match.test.mjs`.
 

@@ -300,13 +300,10 @@ export function GameScreen({ room, onLeave }: { room: Room; onLeave: () => void 
         : game.activeId === me ? 'Du wählst als Nächstes.' : `${name(game, game.activeId)} wählt als Nächstes.`
       return `${denied ? held : saved || result}${counts} ${next}`
     }
-    const watchers = (game.watchers ?? []).filter((id) => id !== me).map((id) => name(game, id))
-    const watched = watchers.length > 0 && `${watchers.join(' und ')} ${watchers.length > 1 ? 'haben' : 'hat'} Röntgenblick und ${watchers.length > 1 ? 'sehen' : 'sieht'} ${seated ? 'deine Karte' : 'die Karten'}`
     if (myTurn && room.seen) return duel ? 'Röntgenblick! Du siehst, was die anderen haben.' : 'Röntgenblick! Tippe die Karten an und sieh dir ihre Werte an.'
     const skippers = (game.skippers ?? []).filter((id) => id !== me)
     if (!myTurn && skippers.includes(game.activeId)) return `${name(game, game.activeId)} hat eine Karte nach unten gelegt und wählt\u00a0…`
     if (room.seen) return `Röntgenblick! ${duel ? '' : 'Tippe die Karten an. '}${name(game, game.activeId)} wählt gerade einen Wert\u00a0…`
-    if (watched && !(myTurn && room.picking)) return myTurn ? `Du bist dran! ${watched}.` : `${watched}\u00a0…`
     if (myTurn && skippers.length > 0 && !room.picking) return `Du bist dran! ${skippers.map((id) => name(game, id)).join(' und ')} ${skippers.length > 1 ? 'haben' : 'hat'} eine Karte nach unten gelegt.`
     if (myTurn) return room.picking ? 'Wert gewählt …' : 'Du bist dran! Mit welchem Wert greifst du an?'
     if (chooserAway) return `${name(game, game.activeId)} ist nicht da – wird gleich automatisch gespielt …`

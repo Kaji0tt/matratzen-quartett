@@ -3,7 +3,7 @@ export function getAuthErrorMessage(error: unknown): string {
   const code = typeof error === 'object' && error !== null && 'code' in error ? error.code : undefined
   switch (code) {
     case 'invalid_credentials': return 'E-Mail-Adresse oder Passwort ist falsch.'
-    case 'email_not_confirmed': return 'Bitte bestätige zuerst deine E-Mail-Adresse.'
+    case 'email_not_confirmed': return 'Dieser Account ist noch nicht freigeschaltet. Setze dein Passwort zurück, dann kannst du dich anmelden.'
     case 'user_already_exists': return 'Für diese E-Mail-Adresse besteht bereits ein Account. Bitte melde dich an.'
     case 'signup_disabled':
     case 'email_provider_disabled': return 'Die Registrierung per E-Mail ist derzeit deaktiviert.'
